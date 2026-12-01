@@ -1,5 +1,5 @@
 import {expectTypeOf} from 'nz';
-import type {SharedUnionFieldsDeep} from '../index.d.ts';
+import type {SharedUnionFieldsDeep, TupleOf} from '../index.d.ts';
 
 type TestingType = {
 	function: (() => void);
@@ -347,3 +347,21 @@ expectTypeOf<SharedUnionFieldsDeepRecurseIntoArrays<readonly [LeftArrayEntry, Le
 // Nested optional tuples select their own minimum lengths after outer tuple reconstruction.
 expectTypeOf<SharedUnionFieldsDeepRecurseIntoArrays<[[string, number?], boolean] | [Date[], number, symbol]>>().toBe<[[string | Date], boolean | number]>();
 expectTypeOf<SharedUnionFieldsDeepRecurseIntoArrays<{rows: readonly [readonly [string?, number?]]} | {rows: readonly [readonly Date[], boolean?]}>>().toBe<{rows: readonly [readonly []]}>();
+
+// A branded broad length does not guarantee any fixed positions.
+type ArrayWithBrandedLength = string[] & {length: number & {readonly countBrand: unique symbol}};
+expectTypeOf<SharedUnionFieldsDeepRecurseIntoArrays<ArrayWithBrandedLength>>().toBe<[]>();
+
+// A wide fixed tuple can retain every shared position without a recursive step per index.
+type WideExport =
+	| readonly [...TupleOf<1024, {value: string; encoding: 'text'}>, {version: 'current'}]
+	| readonly [...TupleOf<1024, {value: number; locale: string}>, {version: 'legacy'}];
+expectTypeOf<SharedUnionFieldsDeepRecurseIntoArrays<WideExport>>()
+	.toBe<readonly [...TupleOf<1024, {value: string | number}>, {version: 'current' | 'legacy'}]>();
+
+// Wide variadic rows retain the final fixed column and share the checksum fields in the rest array.
+type WideVariadicExport =
+	| readonly [...TupleOf<1100, {value: string; encoding: 'text'}>, {version: 'current'}, ...Array<{checksum: string; writer: string}>]
+	| readonly [...TupleOf<1100, {value: number; locale: string}>, {version: 'legacy'}, ...Array<{checksum: number; reader: string}>];
+expectTypeOf<SharedUnionFieldsDeepRecurseIntoArrays<WideVariadicExport>>()
+	.toBe<readonly [...TupleOf<1100, {value: string | number}>, {version: 'current' | 'legacy'}, ...Array<{checksum: string | number}>]>();

@@ -1,11 +1,11 @@
 import fs from 'node:fs';
-import runTest from 'node:test';
+import {after, test as runTest} from 'node:test';
 import {Linter} from 'eslint';
 import markdown from '@eslint/markdown';
 import {createRuleTester, createFixtures, dedenter} from './testing-utilities.js';
 import {readmeJSDocSyncRule} from './readme-jsdoc-sync.js';
 
-const {fixturePath} = createFixtures({
+const {fixturePath} = createFixtures(after, {
 	'source/crlf-alias.d.ts': '/**\r\nA description with Windows line endings.\r\n*/\r\nexport type CrlfAlias = string;\r\n',
 	'source/crlf-interface.d.ts': '/**\r\nLike {@link Exclude<T, U>}.\r\nSecond line.\r\n*/\r\nexport interface CrlfInterface {value: string}\r\n',
 	'source/some-type-alias.d.ts': dedenter`
@@ -238,7 +238,7 @@ ruleTester.run('readme-jsdoc-sync', readmeJSDocSyncRule, {
 });
 
 runTest('shared source files are read once per lint pass and refreshed on the next pass', t => {
-	const fixture = createFixtures({
+	const fixture = createFixtures(after, {
 		'source/shared.d.ts': '/**\nFirst description.\n*/\nexport type First = string;\n/**\nSecond description.\n*/\nexport type Second = number;\n',
 	});
 	const filename = fixture.fixturePath('readme.md');

@@ -83,6 +83,12 @@ expectTypeOf<StringSlice<LongCharacterText, 599, 602>>().toBe<'aXb'>();
 expectTypeOf<StringSlice<LongCharacterText, -601, -600>>().toBe<'X'>();
 expectTypeOf<StringSlice<LongCharacterText | 'short', 599, 602>>().toBe<'aXb' | ''>();
 
+// Bounded ranges stop before the rest of the text, even when it exceeds the tuple traversal budget.
+type VeryLongText = `${LongCharacterText}${StringRepeat<'b', 9800>}`;
+expectTypeOf<StringSlice<VeryLongText, never, 3>>().toBe<'aaa'>();
+expectTypeOf<StringSlice<VeryLongText, 599, 612>>().toBe<`aX${StringRepeat<'b', 11>}`>();
+expectTypeOf<StringSlice<VeryLongText | 'short', 599 | 600, 602>>().toBe<'aXb' | 'Xb' | ''>();
+
 declare function sliceText<Text extends string, Start extends number, End extends number>(text: Text, start: Start, end: End): StringSlice<Text, Start, End>;
 declare const longSliceInput: LongCharacterText;
 const inferredLongSlice = sliceText(longSliceInput, 599, 602);

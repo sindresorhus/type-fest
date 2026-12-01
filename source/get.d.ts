@@ -97,54 +97,57 @@ Get a property of each member of `BaseType`, with a marker for a member that lac
 type MemberPropertyOf<BaseType, Key extends string, Options extends Required<GetOptions>> =
 	BaseType extends null | undefined
 		? NullishMember
-		// Normalize declared numeric and enum members before the array-like fallback, so its index signature does not hide their more precise types. Read the declared keys, because an enum key and its literal spelling are distinct types.
-		: Key extends keyof BaseType | (BaseType extends object ? KeyAsString<OmitIndexSignature<BaseType>> : never)
-			? StrictPropertyOf<BaseType, (Key | Extract<keyof OmitIndexSignature<BaseType>, Key | MatchingKey<OmitIndexSignature<BaseType>, Key>>) & keyof BaseType, Options>
-			// Handle arrays and tuples. A numeric string must round-trip to the same property name.
-			: BaseType extends readonly unknown[]
-				? Key extends `${infer Index extends number}`
-					? `${Index}` extends Key
-						// For arrays with unknown length (regular arrays)
-						? number extends BaseType['length']
-							? Strictify<BaseType[number], Options>
-							// For tuples: check if the index is valid
-							: Key extends keyof BaseType
-								? Strictify<BaseType[Key & keyof BaseType], Options>
-								// A non-literal index can be any element, and an empty tuple has none
-								: `${number}` extends Key
-									? BaseType extends readonly []
-										? MissingKey
-										: Strictify<BaseType[number], Options>
-									// Out-of-bounds access for tuples
-									: MissingKey
-						: MissingKey
-					// Non-numeric string key for arrays/tuples
-					: MissingKey
-				// Handle array-like objects
-				: BaseType extends {
-					[n: number]: infer Item;
-					length: number; // Note: This is needed to avoid being too lax with records types using number keys like `{0: string; 1: boolean}`.
-				}
+		// Read literal keys directly. Broader index domains still need alias lookup for declared numeric enum keys.
+		: Key extends ({} extends Record<Key, never> ? never : keyof BaseType)
+			? StrictPropertyOf<BaseType, Key & keyof BaseType, Options>
+			// Normalize declared numeric and enum members before the array-like fallback, so its index signature does not hide their more precise types. Read the declared keys, because an enum key and its literal spelling are distinct types.
+			: Key extends keyof BaseType | (BaseType extends object ? KeyAsString<OmitIndexSignature<BaseType>> : never)
+				? StrictPropertyOf<BaseType, (Key | Extract<keyof OmitIndexSignature<BaseType>, Key | MatchingKey<OmitIndexSignature<BaseType>, Key>>) & keyof BaseType, Options>
+				// Handle arrays and tuples. A numeric string must round-trip to the same property name.
+				: BaseType extends readonly unknown[]
 					? Key extends `${infer Index extends number}`
 						? `${Index}` extends Key
-							// A non-literal index can be any item, and a literal one must have only digits
-							? `${number}` extends Key
-								? Strictify<Item, Options>
-								: ConsistsOnlyOf<Key, DigitCharacter> extends true
-									? Strictify<Item, Options>
-									: MissingKey
+							// For arrays with unknown length (regular arrays)
+							? number extends BaseType['length']
+								? Strictify<BaseType[number], Options>
+								// For tuples: check if the index is valid
+								: Key extends keyof BaseType
+									? Strictify<BaseType[Key & keyof BaseType], Options>
+									// A non-literal index can be any element, and an empty tuple has none
+									: `${number}` extends Key
+										? BaseType extends readonly []
+											? MissingKey
+											: Strictify<BaseType[number], Options>
+										// Out-of-bounds access for tuples
+										: MissingKey
 							: MissingKey
-						// Non-numeric key for array-like objects, including an empty key
+						// Non-numeric string key for arrays/tuples
 						: MissingKey
-					// A key that names a member of the subject is read from the subject, not from its string keys: a number index signature covers every numeric key, so `'0' extends keyof` is false for `{[k: number]: string; 0: 'x'}` even though the member is right there.
-					: BaseType extends object
-						? MatchingKey<BaseType, Key> extends infer Exact extends keyof BaseType
-							? IsNever<Exact> extends true
-								// `never` is assignable to every key set, so it has to be told apart from a key that was found, or a key the subject does not have answers `never`.
-								? MissingKey
-								: StrictPropertyOf<BaseType, Exact, Options>
+					// Handle array-like objects
+					: BaseType extends {
+						[n: number]: infer Item;
+						length: number; // Note: This is needed to avoid being too lax with records types using number keys like `{0: string; 1: boolean}`.
+					}
+						? Key extends `${infer Index extends number}`
+							? `${Index}` extends Key
+								// A non-literal index can be any item, and a literal one must have only digits
+								? `${number}` extends Key
+									? Strictify<Item, Options>
+									: ConsistsOnlyOf<Key, DigitCharacter> extends true
+										? Strictify<Item, Options>
+										: MissingKey
+								: MissingKey
+							// Non-numeric key for array-like objects, including an empty key
 							: MissingKey
-						: MissingKey;
+						// A key that names a member of the subject is read from the subject, not from its string keys: a number index signature covers every numeric key, so `'0' extends keyof` is false for `{[k: number]: string; 0: 'x'}` even though the member is right there.
+						: BaseType extends object
+							? MatchingKey<BaseType, Key> extends infer Exact extends keyof BaseType
+								? IsNever<Exact> extends true
+									// `never` is assignable to every key set, so it has to be told apart from a key that was found, or a key the subject does not have answers `never`.
+									? MissingKey
+									: StrictPropertyOf<BaseType, Exact, Options>
+								: MissingKey
+							: MissingKey;
 
 // This works by first splitting the path based on `.` and `[...]` characters into a tuple of string keys. Then it recursively uses the head key to get the next property of the current object, until there are no keys left. Number keys extract the item type from arrays, or are converted to strings to extract types from tuples and dictionaries with number keys.
 /**

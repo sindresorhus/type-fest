@@ -1097,33 +1097,23 @@ describe('jsdoc-codeblocks processor', {concurrency: true}, () => {
 	const eslint = new ESLint({cwd: root});
 	const eslintFixed = new ESLint({cwd: root, fix: true});
 
-	const writeTestFile = async (t, type, name, code) => {
-		const fileName = `test-${type}-${name.replaceAll(/\s+/gv, '-')}.d.ts`;
-		const filePath = path.join(root, fileName);
-		await fs.writeFile(filePath, code);
-		t.after(async () => {
-			await fs.unlink(filePath);
-		});
-
-		return fileName;
-	};
+	const getFilePath = (type, name) => `test-${type}-${name.replaceAll(/\s+/gv, '-')}.d.ts`;
 
 	for (const {name, code} of valid) {
 		test(`valid - ${name}`, async t => {
-			const fileName = await writeTestFile(t, 'valid', name, code);
-			const results = await eslint.lintFiles([fileName]);
+			const results = await eslint.lintText(code, {filePath: getFilePath('valid', name)});
 			t.assert.strictEqual(results[0].messages.length, 0);
 		});
 	}
 
 	for (const {name, code, errors} of invalid) {
 		test(`invalid - ${name}`, async t => {
-			const fileName = await writeTestFile(t, 'invalid', name, code);
-			const results = await eslint.lintFiles([fileName]);
+			const options = {filePath: getFilePath('invalid', name)};
+			const results = await eslint.lintText(code, options);
 			t.assert.strictEqual(results[0].messages.length, errors.length);
 			t.assert.partialDeepStrictEqual(results[0].messages, errors);
 
-			const resultsFixed = await eslintFixed.lintFiles([fileName]);
+			const resultsFixed = await eslintFixed.lintText(code, options);
 			t.assert.snapshot(resultsFixed[0].output);
 		});
 	}

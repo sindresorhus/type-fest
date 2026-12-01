@@ -134,11 +134,10 @@ expectTypeOf<Includes<[any], 1, {distributeItem: true}>>().toBe<boolean>();
 expectTypeOf<Includes<[any], any, {distributeItem: true}>>().toBe<true>();
 
 // Long tuples
-type LongTuple<Length extends number, Element, Accumulator extends unknown[] = []> = Accumulator['length'] extends Length ? Accumulator : LongTuple<Length, Element, [...Accumulator, Element]>;
-expectTypeOf<Includes<Partial<LongTuple<300, 1>>, 1>>().toBe<boolean>();
-expectTypeOf<Includes<[...LongTuple<300, number>, 1], 1, {distributeItem: true}>>().toBe<true>();
-expectTypeOf<Includes<LongTuple<300, 1 | 2>, 3, {distributeItem: true}>>().toBe<false>();
-expectTypeOf<Includes<[...string[], ...LongTuple<300, 2>], 1>>().toBe<false>();
+expectTypeOf<Includes<Partial<TupleOf<300, 1>>, 1>>().toBe<boolean>();
+expectTypeOf<Includes<[...TupleOf<300, number>, 1], 1, {distributeItem: true}>>().toBe<true>();
+expectTypeOf<Includes<TupleOf<300, 1 | 2>, 3, {distributeItem: true}>>().toBe<false>();
+expectTypeOf<Includes<[...string[], ...TupleOf<300, 2>], 1>>().toBe<false>();
 
 // Required elements that can be `undefined` keep their `undefined`.
 expectTypeOf<Includes<[string | undefined], string | undefined>>().toBe<true>();
@@ -286,6 +285,11 @@ function _readOptionalGenericMembership<Value>(value: Includes<[Value?], Value>)
 	return value;
 }
 
+function _rejectArbitraryOptionalMembership<Value>(value: boolean): Includes<readonly [Value?], Value> {
+	// @ts-expect-error If Value is `never`, no value can match.
+	return value;
+}
+
 function _readOptionalRestGenericMembership<Value>(value: Includes<[Value?, ...Value[]], Value>): boolean {
 	return value;
 }
@@ -379,7 +383,21 @@ function _readUnresolvedMembership<Distribute extends boolean>(value: Includes<r
 expectTypeOf<Includes<TupleOf<900, 1>, 2>>().toBe<false>();
 expectTypeOf<Includes<[...TupleOf<900, 1>, 2], 2>>().toBe<true>();
 expectTypeOf<Includes<[...TupleOf<900, 1>, 2?], 2>>().toBe<boolean>();
-expectTypeOf<Includes<[...string[], ...TupleOf<900, 1>], 2>>().toBe<false>();
+expectTypeOf<Includes<[...string[], ...TupleOf<1200, 1>], 2>>().toBe<false>();
+expectTypeOf<Includes<[...TupleOf<1200, 1>, ...string[]], 2>>().toBe<false>();
+expectTypeOf<Includes<[1, ...string[], ...TupleOf<1200, 1>], 2>>().toBe<false>();
+
+// A fixed suffix can give a definite match, while a rest match remains possible.
+type WideRestMembership = readonly [...fields: TupleOf<500, 1>, ...middle: Array<2 | 3>, last: 4];
+expectTypeOf<Includes<WideRestMembership, 4>>().toBe<true>();
+expectTypeOf<Includes<WideRestMembership, 2 | 3>>().toBe<boolean>();
+expectTypeOf<Includes<WideRestMembership, 2>>().toBe<false>();
+expectTypeOf<Includes<WideRestMembership, 2, {distributeItem: true}>>().toBe<boolean>();
+
+type ColumnNames<Columns extends unknown[]> = {[Key in keyof Columns]: `column:${Key & string}`};
+type TableColumns = ColumnNames<TupleOf<750>>;
+expectTypeOf<Includes<TableColumns, 'column:640'>>().toBe<true>();
+expectTypeOf<Includes<Partial<TableColumns>, 'column:640'>>().toBe<boolean>();
 
 // A definite match wins over several possible matches, regardless of their positions.
 expectTypeOf<Includes<readonly ['ready' | 'failed', 'ready', string], 'ready', {distributeItem: true}>>().toBe<true>();
@@ -407,6 +425,15 @@ expectTypeOf<Includes<readonly ['start', (string | undefined)?], string | undefi
 // A known leading marker still decides membership when a later position is generic.
 function _constructKnownPrefix<Value>(): Includes<readonly ['ready', Value], 'ready'> {
 	return true;
+}
+
+// Wide variadic tuples can prove an interior match even with an unresolved element.
+function _readWidePrefixMatch<Value>(result: Includes<readonly [0, 1, Value, ...TupleOf<47, 0>, ...string[]], 1>): true {
+	return result;
+}
+
+function _readWideSuffixMatch<Before, After>(result: Includes<readonly [...string[], Before, 1, After, ...TupleOf<160, 0>], 1>): true {
+	return result;
 }
 
 // Generic code that wraps the result and infers it back still resolves after instantiation.

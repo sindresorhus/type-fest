@@ -339,5 +339,31 @@ function _readPastGenericTuple<Values extends readonly [1, 2]>(value: ArrayAt<Va
 	return value;
 }
 
-expectTypeOf<ArrayAt<readonly ['first', ...TupleOf<200, 'middle'>, 'last'], -202>>().toBe<'first'>();
-expectTypeOf<ArrayAt<readonly ['first', ...TupleOf<200, 'middle'>, 'last'], -203>>().toBe<undefined>();
+type LongRequiredTuple = readonly ['first', ...TupleOf<1100, 'middle'>, 'last'];
+expectTypeOf<ArrayAt<LongRequiredTuple, -1102>>().toBe<'first'>();
+expectTypeOf<ArrayAt<LongRequiredTuple, -1103>>().toBe<undefined>();
+
+// Deep offsets can reach the start of a wide suffix, cross the rest element, or miss the whole array.
+type LongVariadicTuple = readonly ['header', 'revision', ...number[], 'first', ...TupleOf<1098, 'field'>, 'last'];
+expectTypeOf<ArrayAt<LongVariadicTuple, -1100>>().toBe<'first'>();
+expectTypeOf<ArrayAt<LongVariadicTuple, -1099>>().toBe<'field'>();
+expectTypeOf<ArrayAt<LongVariadicTuple, -1102>>().toBe<'header' | 'revision' | number>();
+expectTypeOf<ArrayAt<LongVariadicTuple, -1103>>().toBe<'header' | 'revision' | number | undefined>();
+
+// A short suffix leaves the full recursion budget available for a long prefix.
+expectTypeOf<ArrayAt<readonly ['first', ...TupleOf<996, 'column'>, ...number[], 'end'], -998>>().toBe<'first' | 'column' | number>();
+
+function _readGenericSuffix<Prefix extends readonly unknown[], Value>(value: ArrayAt<readonly [...Prefix, Value], -1>): Value {
+	return value;
+}
+
+function _readSecondToLastGenericSuffix<Prefix extends readonly unknown[], Value>(value: ArrayAt<readonly [...Prefix, Value, 1], -2>): Value {
+	return value;
+}
+
+function _readWideGenericSuffix<Prefix extends readonly unknown[], Value>(value: ArrayAt<readonly [...Prefix, Value, ...TupleOf<49, 1>], -50>): Value {
+	return value;
+}
+
+// A tuple with metadata keeps the existing inference behavior.
+expectTypeOf<ArrayAt<Tagged<readonly [1, 2, 3], 'Row'>, -2>>().toBe<unknown>();

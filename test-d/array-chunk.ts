@@ -60,6 +60,9 @@ expectTypeOf<ArrayChunk<typeof values, 2>>().toBe<readonly [readonly [1, 2], rea
 // Arrays of unknown length.
 expectTypeOf<ArrayChunk<never[], 2>>().toBe<never[][]>();
 expectTypeOf<ArrayChunk<Array<string | number>, 3>>().toBe<Array<Array<string | number>>>();
+// A literal length does not declare any tuple positions.
+expectTypeOf<ArrayChunk<number[] & {length: 3}, 2>>().toBe<number[][]>();
+expectTypeOf<ArrayChunk<readonly string[] & {readonly length: 3}, 1>>().toBe<ReadonlyArray<readonly string[]>>();
 expectTypeOf<ArrayChunk<[...string[], 1], 2>>().toBe<Array<Array<string | 1>>>();
 expectTypeOf<ArrayChunk<[1, ...string[], 2], 2>>().toBe<Array<Array<1 | string | 2>>>();
 expectTypeOf<ArrayChunk<readonly [1, ...string[]], 2>>().toBe<ReadonlyArray<ReadonlyArray<1 | string>>>();
@@ -90,6 +93,15 @@ expectTypeOf<ArrayChunk<TupleOf<101, 0>, 10>[10]>().toBe<[0]>();
 expectTypeOf<ArrayChunk<TupleOf<500, 0>, 1>['length']>().toBe<500>();
 expectTypeOf<ArrayChunk<TupleOf<500, 0>, 500>>().toBe<[TupleOf<500, 0>]>();
 
+// Chunking takes one step per chunk, so a tuple with more than 1000 positions stays within the recursion limit.
+type EventFields = readonly [header: 'header', ...events: TupleOf<1000, 'event'>, checksum: 'checksum'];
+type EventChunk = Readonly<TupleOf<16, 'event'>>;
+expectTypeOf<ArrayChunk<EventFields, 16>>().toBe<readonly [
+	readonly ['header', ...TupleOf<15, 'event'>],
+	...TupleOf<61, EventChunk>,
+	readonly [...TupleOf<9, 'event'>, 'checksum'],
+]>();
+
 // Assignability.
 expectTypeOf<[[1, 2], [3]]>().toBeAssignableTo<ArrayChunk<[1, 2, 3], 2>>();
 expectTypeOf<[[1, 2, 3]]>().not.toBeAssignableTo<ArrayChunk<[1, 2, 3], 2>>();
@@ -105,5 +117,9 @@ const _missing: unknown = rows[1][1];
 expectTypeOf<ArrayChunk<TupleOf<900, 0>, 1>['length']>().toBe<900>();
 
 function _readSingletonChunk<Value>(chunks: ArrayChunk<readonly [{value: Value}, string], 1>): Value {
+	return chunks[0][0].value;
+}
+
+function _readCompleteChunk<Value>(chunks: ArrayChunk<readonly [{value: Value}, string, number], 2>): Value {
 	return chunks[0][0].value;
 }

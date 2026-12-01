@@ -66,6 +66,9 @@ expectTypeOf<ArrayFlat<readonly [1, [2]], 0>>().toBe<readonly [1, [2]]>();
 type LongTuple<Length extends number, Positions extends readonly unknown[] = IndexTuple<TupleOf<Length>>> = {[Index in keyof Positions]: [Positions[Index]]};
 expectTypeOf<ArrayFlat<LongTuple<300>>['length']>().toBe<300>();
 
+type WideRows = readonly [['header'], ...TupleOf<1200, readonly [readonly ['reading']]>, ['checksum']];
+expectTypeOf<ArrayFlat<WideRows>>().toBe<readonly ['header', ...TupleOf<1200, readonly ['reading']>, 'checksum']>();
+
 // Tuples that need no flattening preserve every position and the outer readonly.
 type FlatPositions = IndexTuple<TupleOf<500>>;
 expectTypeOf<ArrayFlat<Readonly<FlatPositions>>>().toBe<Readonly<FlatPositions>>();
@@ -179,6 +182,22 @@ expectTypeOf<ArrayFlat<readonly [readonly [1, 2], ...ReadonlyArray<readonly [3, 
 expectTypeOf<ArrayFlat<[0, ...unknown[], [1, 2]]>>().toBe<[0, ...unknown[], 1, 2]>();
 expectTypeOf<ArrayFlat<[0, ...never[], [1]]>>().toBe<[0, ...never[], 1]>();
 
+// Wide fixed parts on both sides keep their positions and depth.
+type WideRowsWithRest = readonly [
+	readonly [readonly ['start']],
+	...TupleOf<600, readonly [readonly [1]]>,
+	...Array<readonly [readonly [2 | 3]]>,
+	readonly [readonly ['checksum']],
+	...TupleOf<600, readonly [readonly [4]]>,
+];
+expectTypeOf<ArrayFlat<WideRowsWithRest, 2>>()
+	.toBe<readonly ['start', ...TupleOf<600, 1>, ...Array<2 | 3>, 'checksum', ...TupleOf<600, 4>]>();
+
+// A nested rest in a wide suffix still absorbs the values between the two rest elements.
+type WideSuffixWithRest = readonly [readonly ['start'], ...Array<readonly [boolean]>, 'between', readonly number[], ...TupleOf<500, readonly ['end']>];
+expectTypeOf<ArrayFlat<WideSuffixWithRest>>()
+	.toBe<readonly ['start', ...Array<boolean | 'between' | number>, ...TupleOf<500, 'end'>]>();
+
 // Nested optional arrays contribute a rest element; explicitly allowed undefined values remain possible.
 expectTypeOf<ArrayFlat<[0, [(1 | undefined)?, [2]?], 3], 2>>()
 	.toBe<[0, ...Array<1 | 2 | undefined>, 3]>();
@@ -193,8 +212,22 @@ expectTypeOf<ArrayFlat<[[Tagged<string, 'Name'>], readonly [{readonly id: 1}]]>>
 expectTypeOf<ArrayFlat<LongTuple<300>>[0]>().toBe<0>();
 expectTypeOf<ArrayFlat<LongTuple<300>>[299]>().toBe<299>();
 
+// Optional positions in different chunks form one rest element, with explicit undefined preserved.
+type WideOptionalTuple = readonly [
+	...rows: TupleOf<997, [1]>,
+	boundary: [2],
+	explicit?: [4] | undefined,
+	...optional: Partial<TupleOf<60, [3]>>,
+];
+expectTypeOf<ArrayFlat<WideOptionalTuple>>()
+	.toBe<readonly [...rows: TupleOf<997, 1>, boundary: 2, ...optional: Array<3 | 4 | undefined>]>();
+
 function _genericFlattenDepth<Value extends readonly unknown[], Depth extends number>(value: ArrayFlat<Value, Depth>): readonly unknown[] {
 	return value;
+}
+
+function readWideFlatPayload<Payload>(values: ArrayFlat<readonly [...TupleOf<500, readonly ['field']>, readonly [readonly [{payload: Payload}]]]>): Payload {
+	return values[500][0].payload;
 }
 
 declare function flattenTuple<const Value extends readonly unknown[], Depth extends number>(value: Value, depth: Depth): ArrayFlat<Value, Depth>;

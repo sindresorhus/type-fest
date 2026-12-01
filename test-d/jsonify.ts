@@ -911,6 +911,14 @@ expectTypeOf<Jsonify<Tree>['children'][number]['children'][number]['created']>()
 expectTypeOf<Jsonify<TupleOf<200, Date>>>().toBe<TupleOf<200, string>>();
 expectTypeOf<Jsonify<[...TupleOf<200, Date>, ...Date[]]>>().toBe<[...TupleOf<200, string>, ...string[]]>();
 
+// A wide fixed tuple preserves both its last position and the serialization of required positions.
+type WideJsonInput = readonly [...readings: TupleOf<1024, {when: Date}>, missing: never, label: string | undefined];
+expectTypeOf<Jsonify<WideJsonInput>>().toBe<[...TupleOf<1024, {when: string}>, null, string | null]>();
+
+// Wide tuples with optional positions still include a shorter result.
+expectTypeOf<Jsonify<readonly [...readings: TupleOf<31, Date>, flag?: true]>>()
+	.toBe<TupleOf<31, string> | [...TupleOf<31, string>, true | null]>();
+
 // A symbol-valued alternative may omit a property entirely.
 expectTypeOf<{keep: 1}>().toBeAssignableTo<Jsonify<{keep: 1; value: string | symbol}>>();
 expectTypeOf<{keep: 1}>().toBeAssignableTo<Jsonify<{keep: 1; value: {toJSON(): string | symbol}}>>();

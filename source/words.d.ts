@@ -9,13 +9,6 @@ import type {IsUppercase} from './is-uppercase.d.ts';
 
 type SkipEmptyWord<Word extends string> = Word extends '' ? [] : [Word];
 
-type RemoveLastCharacter<
-	Sentence extends string,
-	Character extends string,
-> = Sentence extends `${infer LeftSide}${Character}`
-	? SkipEmptyWord<LeftSide>
-	: never;
-
 /**
 Options for the `Words` type.
 
@@ -118,49 +111,72 @@ export type Words<Sentence extends string, Options extends WordsOptions = {}> = 
 
 /**
 Splits a known unbranded string literal using resolved options. Casing types reuse this entry point after checking and normalizing their own inputs.
+
+The tuple projection gives the character traversal its full recursion budget.
 */
-export type _Words<
+export type _Words<Sentence extends string, Options extends Required<WordsOptions>> = [
+	Sentence extends Lowercase<string>
+		// Check every possible boundary so the underscore split is also valid with generic options.
+		? HasOtherWordBoundary<Sentence> extends true
+			? SplitWords<Sentence, Options>
+			: SplitUnderscores<Sentence>
+		: SplitWords<Sentence, Options>,
+][0];
+
+/**
+Checks for another possible boundary in a lowercase string. Check digits first so numbered keys can skip the separator checks.
+*/
+type HasOtherWordBoundary<Sentence extends string> = Sentence extends `${string}${DigitCharacter}${string}`
+	? true
+	: Sentence extends `${string}${Exclude<WordSeparators | AsciiPunctuationCharacter, '_'>}${string}` ? true : false;
+
+/**
+Collects each nonempty word between underscores.
+*/
+type SplitUnderscores<Sentence extends string, Result extends string[] = []> = Sentence extends `${infer Word}_${infer Rest}`
+	? SplitUnderscores<Rest, [...Result, ...SkipEmptyWord<Word>]>
+	: [...Result, ...SkipEmptyWord<Sentence>];
+
+type SplitWords<
 	Sentence extends string,
 	Options extends Required<WordsOptions>,
 	LastCharacter extends string = '',
-	CurrentWord extends string = '',
+	// The current word excludes `LastCharacter`, so an acronym can end before it without splitting that character off again.
+	WordPrefix extends string = '',
 	// The words found so far are kept in `Result`, so the recursion is in tail position and a long sentence does not hit the recursion limit.
 	Result extends string[] = [],
 > = Sentence extends `${infer FirstCharacter}${infer RemainingCharacters}`
 	? FirstCharacter extends WordSeparators | (Options['splitOnPunctuation'] extends false ? never : AsciiPunctuationCharacter)
 		// Skip word separator
-		? _Words<RemainingCharacters, Options, '', '', [...Result, ...SkipEmptyWord<CurrentWord>]>
+		? SplitWords<RemainingCharacters, Options, '', '', [...Result, ...SkipEmptyWord<`${WordPrefix}${LastCharacter}`>]>
 		: LastCharacter extends ''
 			// First character of word
-			? _Words<RemainingCharacters, Options, FirstCharacter, FirstCharacter, Result>
+			? SplitWords<RemainingCharacters, Options, FirstCharacter, '', Result>
 			// Case change between numeric and non-numeric characters.
 			: [IsDigit<LastCharacter>, IsDigit<FirstCharacter>] extends [false, true] | [true, false]
 				? Options['splitOnNumbers'] extends true
 					// Split on number: push word
-					? _Words<RemainingCharacters, Options, FirstCharacter, FirstCharacter, [...Result, ...SkipEmptyWord<CurrentWord>]>
+					? SplitWords<RemainingCharacters, Options, FirstCharacter, '', [...Result, ...SkipEmptyWord<`${WordPrefix}${LastCharacter}`>]>
 					// No split on number: concat word
-					: _Words<RemainingCharacters, Options, FirstCharacter, `${CurrentWord}${FirstCharacter}`, Result>
+					: SplitWords<RemainingCharacters, Options, FirstCharacter, `${WordPrefix}${LastCharacter}`, Result>
 				// No case change: concat word
 				: [true, true] extends [IsDigit<LastCharacter>, IsDigit<FirstCharacter>]
-					? _Words<RemainingCharacters, Options, FirstCharacter, `${CurrentWord}${FirstCharacter}`, Result>
+					? SplitWords<RemainingCharacters, Options, FirstCharacter, `${WordPrefix}${LastCharacter}`, Result>
 				// Case change: lower to upper, push word
 					: [true, true] extends [IsLowercase<LastCharacter>, IsUppercase<FirstCharacter>]
 						// Only a capital letter starts a new word. A character with no case at all, such as a Han character or an emoji, satisfies both case predicates but is its own lowercase form, so it is not one.
 						? IsCapitalLetter<FirstCharacter> extends true
-							? _Words<RemainingCharacters, Options, FirstCharacter, FirstCharacter, [...Result, ...SkipEmptyWord<CurrentWord>]>
-							: _Words<RemainingCharacters, Options, FirstCharacter, `${CurrentWord}${FirstCharacter}`, Result>
+							? SplitWords<RemainingCharacters, Options, FirstCharacter, '', [...Result, ...SkipEmptyWord<`${WordPrefix}${LastCharacter}`>]>
+							: SplitWords<RemainingCharacters, Options, FirstCharacter, `${WordPrefix}${LastCharacter}`, Result>
 					// Case change: upper to lower, brings back the last character, push word
 						: [true, true] extends [IsUppercase<LastCharacter>, IsLowercase<FirstCharacter>]
 							// Only a capital followed by a lowercase letter starts a new word. Punctuation or a character with no case after an acronym, as in `userID?`, satisfies both case predicates, so it would otherwise split off the last capital.
 							? [IsCapitalLetter<LastCharacter>, IsLowercaseLetter<FirstCharacter>] extends [true, true]
-								? _Words<
-									RemainingCharacters, Options, FirstCharacter, `${LastCharacter}${FirstCharacter}`,
-									[...Result, ...RemoveLastCharacter<CurrentWord, LastCharacter>]
-								>
-								: _Words<RemainingCharacters, Options, FirstCharacter, `${CurrentWord}${FirstCharacter}`, Result>
+								? SplitWords<RemainingCharacters, Options, FirstCharacter, LastCharacter, [...Result, ...SkipEmptyWord<WordPrefix>]>
+								: SplitWords<RemainingCharacters, Options, FirstCharacter, `${WordPrefix}${LastCharacter}`, Result>
 						// No case change: concat word
-							: _Words<RemainingCharacters, Options, FirstCharacter, `${CurrentWord}${FirstCharacter}`, Result>
-	: [...Result, ...SkipEmptyWord<CurrentWord>];
+							: SplitWords<RemainingCharacters, Options, FirstCharacter, `${WordPrefix}${LastCharacter}`, Result>
+	: [...Result, ...SkipEmptyWord<`${WordPrefix}${LastCharacter}`>];
 
 /**
 Whether the given character is an ASCII decimal digit.

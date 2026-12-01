@@ -67,6 +67,7 @@ expectTypeOf<LastArrayElement<[...TupleOf<1100>, 'last']>>().toBe<'last'>();
 expectTypeOf<LastArrayElement<readonly [...TupleOf<1100>, 'last']>>().toBe<'last'>();
 expectTypeOf<LastArrayElement<[...TupleOf<1100, 1>, 2?, 3?]>>().toBe<1 | 2 | 3>();
 expectTypeOf<LastArrayElement<readonly [...TupleOf<1100, 1>, (2 | undefined)?]>>().toBe<1 | 2 | undefined>();
+expectTypeOf<LastArrayElement<readonly [...TupleOf<700, 1>, ...number[], ...TupleOf<600, 2>, {readonly status: 'done'}]>>().toBe<{readonly status: 'done'}>();
 
 // Required values keep an explicit `undefined`, independently of optional tuple elements.
 expectTypeOf<LastArrayElement<readonly [string | undefined]>>().toBe<string | undefined>();
@@ -150,13 +151,8 @@ const inferredRequiredSuffix = lastRequiredSuffix({id: 'end', values: [1, 2]});
 expectTypeOf(inferredRequiredSuffix).toBe<{readonly id: 'end'; readonly values: readonly [1, 2]}>();
 
 // Metadata on a variadic tuple does not prevent reading its possible element values.
-function _readLabelledRestLast(value: LastArrayElement<[...string[], 2] & {label: string}>): string | 2 {
-	return value;
-}
-
-function _readTaggedRestLast(value: LastArrayElement<Tagged<readonly [...string[], 2], 'Row'>>): string | 2 {
-	return value;
-}
+expectTypeOf<LastArrayElement<[...string[], 2] & {label: string}>>().toBe<string | 2>();
+expectTypeOf<LastArrayElement<Tagged<readonly [...string[], 2], 'Row'>>>().toBe<string | 2>();
 
 // A generic required prefix remains a possible ending beside an optional position and a rest.
 function _readOptionalRestLast<Value>(value: LastArrayElement<readonly [Value, boolean?, ...number[]]>): Value | boolean | number {

@@ -1,9 +1,11 @@
 import type {If} from './if.d.ts';
 import type {IsReadonlyArray} from './is-readonly-array.d.ts';
 import type {ApplyDefaultOptions} from './apply-default-options.d.ts';
+import type {MaxLength} from './internal/array.d.ts';
 import type {IfNotAnyOrNever} from './internal/type.d.ts';
 import type {_SplitOnRestElement} from './split-on-rest-element.d.ts';
 import type {IsEqual} from './is-equal.d.ts';
+import type {TupleOf} from './tuple-of.d.ts';
 import type {UnknownArray} from './unknown-array.d.ts';
 
 /**
@@ -164,10 +166,13 @@ type _ArrayTrimStart<Array_ extends UnknownArray, Item, Options extends Required
 			// Check the boundary first so a known mismatch does not wait for later generic elements.
 			? Matches<First, Item, Options> extends true
 				? _ArrayTrimStart<
-					// Drop four more required elements at once when each matches, reducing intermediate tuple types.
-					Rest extends [infer Second, infer Third, infer Fourth, infer Fifth, ...infer Remaining]
-						? Matches<[Second, Third, Fourth, Fifth], [Item, Item, Item, Item], Options> extends true ? Remaining : Rest
-						: Rest,
+					// Drop a block of additional positions at once when each matches, reducing intermediate tuple types.
+					CanTrimFixedBlock<Rest> extends true
+						? DropMatchingFixedBlock<Rest, Item, Options, 'start'>
+						// Drop four more required elements at once when each matches, reducing intermediate tuple types.
+						: Rest extends [infer Second, infer Third, infer Fourth, infer Fifth, ...infer Remaining]
+							? Matches<[Second, Third, Fourth, Fifth], [Item, Item, Item, Item], Options> extends true ? Remaining : Rest
+							: Rest,
 					Item,
 					Options
 				>
@@ -188,10 +193,13 @@ type _ArrayTrimEnd<Array_ extends UnknownArray, Item, Options extends Required<A
 		// Check the boundary first so a known mismatch does not wait for earlier generic elements.
 		? Matches<Last, Item, Options> extends true
 			? _ArrayTrimEnd<
-				// Drop four more required elements at once when each matches, reducing intermediate tuple types.
-				Rest extends [...infer Remaining, infer First, infer Second, infer Third, infer Fourth]
-					? Matches<[First, Second, Third, Fourth], [Item, Item, Item, Item], Options> extends true ? Remaining : Rest
-					: Rest,
+				// Drop a block of additional positions at once when each matches, reducing intermediate tuple types.
+				CanTrimFixedBlock<Rest> extends true
+					? DropMatchingFixedBlock<Rest, Item, Options, 'end'>
+					// Drop four more required elements at once when each matches, reducing intermediate tuple types.
+					: Rest extends [...infer Remaining, infer First, infer Second, infer Third, infer Fourth]
+						? Matches<[First, Second, Third, Fourth], [Item, Item, Item, Item], Options> extends true ? Remaining : Rest
+						: Rest,
 				Item,
 				Options
 			>
@@ -208,8 +216,41 @@ type _ArrayTrimEnd<Array_ extends UnknownArray, Item, Options extends Required<A
 				// The array ends with an optional element.
 				: Array_ extends readonly [...infer Rest, (infer Last)?]
 					? Matches<Last, Item, Options> extends true
-						? _ArrayTrimEnd<Rest, Item, Options>
+						? _ArrayTrimEnd<CanTrimFixedBlock<Rest> extends true ? DropMatchingFixedBlock<Rest, Item, Options, 'end'> : Rest, Item, Options>
 						: Array_
 					: never; // Should never happen
+
+type TrimBlock<Item = unknown> = TupleOf<32, Item>;
+
+// The remainder must have at least 32 fixed positions. Inferring the block back from a remainder with a rest element can lose the positions.
+type CanTrimFixedBlock<Array_ extends UnknownArray> = '31' extends keyof Array_
+	? number extends Array_['length'] ? false : true
+	: false;
+
+/**
+Try to drop 32 fixed positions in one step. Match by assignability while inferring the remainder, then use it to recover the block with its original element types and optional modifiers.
+*/
+type DropMatchingFixedBlock<
+	Array_ extends UnknownArray,
+	Item,
+	Options extends Required<ArrayTrimOptions>,
+	Side extends 'start' | 'end',
+> = Side extends 'start'
+	? Array_ extends readonly [...Partial<TrimBlock<Item>>, ...infer Rest]
+		? Array_ extends readonly [...infer Block, ...Rest]
+			? IsMatchingBlock<Block, Item, Options, Side> extends true ? Rest : Array_
+			: Array_
+		: Array_
+	: Array_ extends readonly [...infer Rest, ...Partial<TrimBlock<Item>>]
+		? Array_ extends readonly [...Rest, ...infer Block]
+			? IsMatchingBlock<Block, Item, Options, Side> extends true ? Rest : Array_
+			: Array_
+		: Array_;
+
+// Trim the small block with the same rules as the original tuple, including inference for optional positions.
+type IsMatchingBlock<Block extends UnknownArray, Item, Options extends Required<ArrayTrimOptions>, Side extends 'start' | 'end'> =
+	MaxLength<Block> extends TrimBlock['length']
+		? IsEqual<Side extends 'start' ? _ArrayTrimStart<Block, Item, Options> : _ArrayTrimEnd<Block, Item, Options>, []>
+		: false;
 
 export {};

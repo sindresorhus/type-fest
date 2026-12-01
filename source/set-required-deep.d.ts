@@ -1,8 +1,8 @@
 import type {IsAny} from './is-any.d.ts';
-import type {DeepSubPaths, DeepTerminalKeys, NonRecursiveType, UnwrapPathBrand} from './internal/index.d.ts';
+import type {UnwrapPathBrand} from './internal/index.d.ts';
+import type {SetDeepOptionality} from './internal/set-deep-optionality.d.ts';
 import type {LiteralUnion} from './literal-union.d.ts';
 import type {Paths} from './paths.d.ts';
-import type {SetRequired} from './set-required.d.ts';
 import type {RequiredDeep} from './required-deep.d.ts';
 
 /**
@@ -40,23 +40,6 @@ export type SetRequiredDeep<
 	KeyPaths extends LiteralUnion<Paths<BaseType, {maxRecursionDepth: 2}>, string | number>,
 > = IsAny<KeyPaths> extends true
 	? RequiredDeep<BaseType> // `RequiredDeep` already flattens its object nodes.
-	: SetRequiredDeepHelper<BaseType, UnwrapPathBrand<KeyPaths>>;
-
-/**
-Internal helper for {@link SetRequiredDeep}.
-
-Recursively transforms the `BaseType` by applying all terminal keys together at each level, so the order of members in `KeyPaths` cannot affect tuple optionality.
-*/
-type SetRequiredDeepHelper<BaseType, KeyPaths> =
-	[KeyPaths] extends [never]
-		? BaseType
-		: BaseType extends NonRecursiveType
-			? BaseType
-			: [DeepTerminalKeys<KeyPaths, BaseType>] extends [never]
-				// Intermediate nodes only need their descendants transformed, so skip the no-op shallow setter.
-				? {[Key in keyof BaseType]: SetRequiredDeepHelper<BaseType[Key], DeepSubPaths<KeyPaths, Key, BaseType>>}
-				: SetRequired<{
-					[Key in keyof BaseType]: SetRequiredDeepHelper<BaseType[Key], DeepSubPaths<KeyPaths, Key, BaseType>>;
-				}, DeepTerminalKeys<KeyPaths, BaseType>>;
+	: SetDeepOptionality<BaseType, UnwrapPathBrand<KeyPaths>, 'required'>;
 
 export {};

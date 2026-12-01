@@ -1,3 +1,6 @@
+import type {MaxLength} from './internal/array.d.ts';
+import type {_SplitOnRestElement} from './split-on-rest-element.d.ts';
+import type {TupleOf} from './tuple-of.d.ts';
 import type {UnwrapBrandedPrimitive} from './unwrap-branded-primitive.d.ts';
 import type {IfNotAnyOrNever} from './internal/type.d.ts';
 import type {LessThan} from './less-than.d.ts';
@@ -52,7 +55,12 @@ type ArrayFlatImplementation<Array_ extends UnknownArray, Depth extends number> 
 						: [unknown extends Array_[number] ? true : false, Extract<Array_[number], UnknownArray>, [...Array_]] extends [false, never, Required<Array_>]
 							? [...Array_]
 							// Inferring the result with an array constraint lets TypeScript use that constraint for a generic `Array_`, instead of expanding the recursion without end.
-							: SpreadElements<Array_, Subtract<Depth, 1>> extends infer Result extends unknown[]
+							: ('499' extends keyof Array_
+								? FlattenWideArray<Array_, Subtract<Depth, 1>>
+								: Array_ extends readonly [...unknown[], ...TupleOf<500>]
+									? FlattenWideArray<Array_, Subtract<Depth, 1>>
+									: SpreadElements<Array_, Subtract<Depth, 1>>
+							) extends infer Result extends unknown[]
 								? Result
 								: never // Should never happen
 					: never // Should never happen
@@ -62,6 +70,49 @@ type ArrayFlatImplementation<Array_ extends UnknownArray, Depth extends number> 
 			: never // Should never happen
 		: never; // Should never happen
 }>;
+
+/**
+Flattens tuples with at least 500 fixed positions on one side in chunks when the inferred elements reconstruct the input.
+
+Each fallback uses an intersection to start with its own recursion budget.
+*/
+type FlattenWideArray<Array_ extends UnknownArray, Depth extends number> =
+	number extends Array_['length']
+		? [...Array_] extends Array_
+			// Treat the rest as one chunk so the flattened parts combine in their original order.
+			? _SplitOnRestElement<Array_, {preserveOptionalModifier: true}> extends [
+				infer Head extends UnknownArray,
+				infer Rest extends UnknownArray,
+				infer Tail extends UnknownArray,
+			]
+				? SpreadChunks<[...ChunkFixedTuple<Head>, Rest, ...ChunkFixedTuple<Tail>], Depth>
+				: never
+			: SpreadElements<Array_, Depth> & {}
+		: Array_ extends readonly [...infer Elements]
+			? Elements extends Array_
+				? SpreadChunks<ChunkFixedTuple<Elements>, Depth>
+				: SpreadElements<Array_, Depth> & {}
+			: SpreadElements<Array_, Depth> & {};
+
+/**
+Split a fixed tuple into 50-position chunks, retaining required and optional positions.
+
+Infer the remainder first, then recover the chunk from the original tuple so its optional modifiers and explicit `undefined` are retained.
+*/
+type ChunkFixedTuple<Elements extends UnknownArray, Chunks extends UnknownArray[] = []> = '50' extends keyof Elements
+	? Elements extends readonly [...Partial<TupleOf<50>>, ...infer Rest]
+		? Elements extends readonly [...infer Chunk, ...Rest]
+			? MaxLength<Chunk> extends 50 ? ChunkFixedTuple<Rest, [...Chunks, Chunk]> : [...Chunks, Elements]
+			: [...Chunks, Elements]
+		: [...Chunks, Elements]
+	: [...Chunks, Elements];
+
+/**
+Flattens each chunk to the requested depth, then spreads the resulting chunks once in order.
+*/
+type SpreadChunks<Chunks extends readonly UnknownArray[], Depth extends number> = SpreadElements<{
+	[Index in keyof Chunks]: SpreadElements<Chunks[Index], Depth>;
+}, 0>;
 
 /**
 The elements of the given array, with each element that is an array spread into its own elements. `Depth` is the number of levels to flatten after that: `0` spreads the elements once, and a negative depth keeps them as they are.

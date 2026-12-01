@@ -49,8 +49,9 @@ const defaultTypeAwareTsconfig = {
 	],
 };
 
-export const createFixtures = fixtureFiles => {
+export const createFixtures = (registerCleanup, fixtureFiles) => {
 	const fixtureRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'type-fest-fixtures-'));
+	registerCleanup(() => fs.rmSync(fixtureRoot, {recursive: true, force: true}));
 
 	const writeFixture = (relativePath, content) => {
 		const absolutePath = path.join(fixtureRoot, relativePath);
@@ -67,8 +68,8 @@ export const createFixtures = fixtureFiles => {
 	return {fixtureRoot, fixturePath, writeFixture};
 };
 
-export const createTypeAwareRuleTester = (fixtureFiles, options = {}) => {
-	const fixture = createFixtures(fixtureFiles);
+export const createTypeAwareRuleTester = (registerCleanup, fixtureFiles, options = {}) => {
+	const fixture = createFixtures(registerCleanup, fixtureFiles);
 
 	const hasRuleTesterOption = Object.hasOwn(options, 'ruleTester');
 	const hasTsconfigOption = Object.hasOwn(options, 'tsconfig');

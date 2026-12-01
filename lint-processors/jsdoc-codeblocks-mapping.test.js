@@ -210,3 +210,26 @@ test('CRLF to LF fixes in indented examples do not add a blank line before the c
 	assert.deepEqual(result.messages, []);
 	assert.equal(result.output, code.replaceAll('\r\n', '\n'));
 });
+
+test('fixes in a source with a BOM use ESLint source offsets', () => {
+	const code = '\u{FEFF}/**\n\t```ts\n\tlet value = 1;\n\tconsole.log(value);\n\t```\n*/\nexport type Example = string;\n';
+	const result = new Linter().verifyAndFix(code, [
+		{files: ['**/*.ts'], languageOptions: {parser: tsParser}},
+		{files: ['**/*.d.ts'], processor: jsdocCodeblocksProcessor},
+		{files: ['**/*.d.ts/*.ts'], rules: {'prefer-const': 'error'}},
+	], {filename: 'test-bom.d.ts', filterCodeBlock: filename => filename.endsWith('.ts')});
+	assert.deepEqual(result.messages, []);
+	assert.equal(result.output, code.replace('let value', 'const value'));
+});
+
+test('a same-line diagnostic at the start of indented code maps both endpoints', () => {
+	const filename = 'test-point.d.ts';
+	jsdocCodeblocksProcessor.preprocess('/**\n\t```ts\n\tconst value = 1;\n\t```\n*/', filename);
+	const [message] = jsdocCodeblocksProcessor.postprocess([[], [{
+		ruleId: 'test/point', severity: 2, message: 'A point.', line: 1, column: 1, endLine: 1, endColumn: 1,
+	}]], filename);
+	assert.equal(message.line, 3);
+	assert.equal(message.endLine, 3);
+	assert.equal(message.column, 2);
+	assert.equal(message.endColumn, 2);
+});

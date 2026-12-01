@@ -481,9 +481,11 @@ type InternalPaths<T, Options extends Required<PathsOptions>, CurrentDepth exten
 					: never
 				: never)
 			// Recursively generate paths for the current key
-			| (GreaterThan<Options['maxRecursionDepth'], CurrentDepth> extends true // Limit the depth to prevent infinite recursion
-				? `${TransformedKey}${_Paths<PathValue<T, Key>, Options, Sum<CurrentDepth, 1>, Seen> & (string | number)}`
-				: never)
+			| (Options['depth'] extends CurrentDepth // No deeper path can match this depth.
+				? never
+				: GreaterThan<Options['maxRecursionDepth'], CurrentDepth> extends true // Limit the depth to prevent infinite recursion
+					? `${TransformedKey}${_Paths<PathValue<T, Key>, Options, Sum<CurrentDepth, 1>, Seen> & (string | number)}`
+					: never)
 			: never
 		: never
 	}[keyof T & (T extends UnknownArray ? number : unknown)];

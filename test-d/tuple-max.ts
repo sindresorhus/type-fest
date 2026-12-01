@@ -275,6 +275,11 @@ expectTypeOf<TupleMax<[-10, -2, -5]>>().toBe<-2>();
 expectTypeOf<TupleMax<[10.001, 10.01, 10.0001]>>().toBe<10.01>();
 expectTypeOf<TupleMax<[-10.001, -10.01, -10.0001]>>().toBe<-10.0001>();
 
+// Many independent choices still produce every possible extremum.
+type ConfiguredLimits = readonly [baseline: 10, ...overrides: TupleOf<120, 5 | 15 | 20 | 30>, final: 12];
+expectTypeOf<TupleMax<ConfiguredLimits>>().toBe<12 | 15 | 20 | 30>();
+expectTypeOf<TupleMin<ConfiguredLimits>>().toBe<5 | 10>();
+
 // Public wrappers preserve inferred const tuples and return `number` for widened numeric values.
 expectTypeOf(maximumFromTuple([])).toBe<NegativeInfinity>();
 expectTypeOf(maximumFromTuple([7])).toBe<7>();

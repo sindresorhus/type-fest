@@ -1,7 +1,7 @@
-import type {GreaterThan} from './greater-than.d.ts';
-import type {NegativeInfinity} from './numeric.d.ts';
-import type {UnwrapBrandedPrimitive} from './unwrap-branded-primitive.d.ts';
-import type {IsAny} from './is-any.d.ts';
+import type {TupleExtremum} from './internal/tuple-extremum.d.ts';
+import type {GreaterThan} from './greater-than.d.ts'; // For `@link`
+import type {NegativeInfinity} from './numeric.d.ts'; // For `@link`
+import type {UnwrapBrandedPrimitive} from './unwrap-branded-primitive.d.ts'; // For `@link`
 import type {TupleMin} from './tuple-min.d.ts'; // For `@link`
 import type {UnionMax} from './union-max.d.ts'; // For `@link`
 
@@ -40,30 +40,6 @@ The implementation compares each element with the current maximum, without count
 @category Array
 @category Numeric
 */
-export type TupleMax<Tuple extends readonly number[]> = IsAny<Tuple> extends true
-	? any
-	: Tuple extends unknown
-		? number extends Tuple['length']
-			? number
-			: `${number}` extends `${UnwrapBrandedPrimitive<Tuple[number]>}`
-				// `any` is printed as `${string}`, so it reaches this branch too.
-				? IsAny<Tuple[number]> extends true ? any : number
-				: Tuple extends readonly [infer First extends number, ...infer Rest extends number[]]
-					// The comparisons accept branded values, so the brands are removed only from the result.
-					? UnwrapBrandedPrimitive<TupleMaxImplementation<Rest, First>>
-					// The empty tuple returns the identity element of the maximum, not `never`. `Math.max()` returns `-Infinity` at runtime, so `never` would mark reachable code as unreachable. `never` would also disappear from a union, so `TupleMax<[] | [2, 5]>` would be `5` and hide the empty case, and it would look like a `never` input. The identity keeps `TupleMax<[...A, ...B]>` equal in value to `TupleMax<[TupleMax<A>, TupleMax<B>]>` when `A` or `B` is empty, in the same way that `AndAll<[]>` is `true`.
-					: NegativeInfinity
-		: never;
-
-type TupleMaxImplementation<Tuple extends readonly number[], Result extends number> = Tuple extends readonly [infer First extends number, ...infer Rest extends number[]]
-	// Compare each candidate and accumulated value separately so a possible win does not disappear into `boolean`.
-	? First extends unknown
-		? Result extends unknown
-			? GreaterThan<First, Result> extends true
-				? TupleMaxImplementation<Rest, First>
-				: TupleMaxImplementation<Rest, Result>
-			: never // Should never happen
-		: never // Should never happen
-	: Result;
+export type TupleMax<Tuple extends readonly number[]> = TupleExtremum<Tuple, 'maximum'>;
 
 export {};

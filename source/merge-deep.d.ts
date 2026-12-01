@@ -14,8 +14,8 @@ import type {
 	UndefinedToOptionalObject,
 	KeyAliases,
 	NonRecursiveType,
+	SplitLeadingRequiredChunks,
 } from './internal/index.d.ts';
-import type {ArrayTail as _ArrayTail} from './array-tail.d.ts';
 import type {UnknownRecord} from './unknown-record.d.ts';
 import type {SimplifyDeep} from './simplify-deep.d.ts';
 import type {UnknownArray} from './unknown-array.d.ts';
@@ -23,12 +23,15 @@ import type {UnknownArray} from './unknown-array.d.ts';
 // Not the exported `Writable`, because its union, `Map`, `Set`, and `any` handling makes `MergeDeep` about four times as expensive to check, and only arrays reach this.
 type Writable<TArray extends UnknownArray> = {-readonly [Key in keyof TArray]: TArray[Key]};
 
-// Using the default `ArrayTail` type causes issues, refer https://github.com/sindresorhus/type-fest/pull/1175/files#r2134694728.
-type ArrayTail<TArray extends UnknownArray> = TArray extends unknown // For distributing `TArray`
-	? '0' extends keyof TArray
-		? Writable<_ArrayTail<TArray>>
-		: []
-	: never; // Should never happen
+// Infer mutable tuple tails directly so recursive merges avoid restoring readonly and removing it again. See https://github.com/sindresorhus/type-fest/pull/1175/files#r2134694728.
+type ArrayTail<ArrayType extends UnknownArray> = unknown extends ArrayType
+	// Within the array constraint, only bare `any` accepts `unknown`. A nested `any[]` can supply it.
+	? Writable<ArrayType>
+	: ArrayType extends unknown // For distributing `ArrayType`
+		? '0' extends keyof ArrayType
+			? ArrayType extends readonly [unknown?, ...infer Tail] ? Tail : []
+			: []
+		: never; // Should never happen
 
 /**
 The type declared at the first position of a tuple, or `never` if there is none.
@@ -187,52 +190,40 @@ type MergeDeepIndexSignatures<
 		[Key in keyof Source as Key extends keyof Destination ? Key : never]: SimplifyDeepExcludeArray<Destination[Key] | Source[Key] | MergeDeepRecordProperty<Destination[Key], Source[Key], false, Options>>;
 	});
 
-// Helper to avoid computing ArrayTail twice.
-type PickRestTypeHelper<Tail extends UnknownArray, Type> = Tail extends [] ? Type : PickRestType<Tail>;
-
 /**
-Get the rest element of an array type, as an array.
+Split an array or tuple into the fixed positions before the rest element and the remaining array.
 
 @example
 ```
-type Rest1 = PickRestType<[]>; // => []
-type Rest2 = PickRestType<[string]>; // => []
-type Rest3 = PickRestType<[...number[]]>; // => number[]
-type Rest4 = PickRestType<[string, ...number[]]>; // => number[]
-type Rest5 = PickRestType<string[]>; // => string[]
+type Empty = SplitMergeTuple<[]>; // => [[], []]
+type Fixed = SplitMergeTuple<[string]>; // => [[string], []]
+type RestOnly = SplitMergeTuple<[...number[]]>; // => [[], number[]]
+type Prefix = SplitMergeTuple<[string, boolean[], ...number[]]>; // => [[string, boolean[]], number[]]
+type ArrayOnly = SplitMergeTuple<string[]>; // => [[], string[]]
 ```
 */
-type PickRestType<Type extends UnknownArray> = number extends Type['length']
-	? PickRestTypeHelper<ArrayTail<Type>, Type>
-	: [];
+type SplitMergeTuple<Tuple extends UnknownArray> = number extends Tuple['length']
+	? '49' extends keyof Tuple
+		? SplitLeadingRequiredChunks<Tuple> extends infer Parts
+			? Parts extends [infer Prefix extends UnknownArray, infer Rest extends UnknownArray]
+				? SplitMergeTupleRecursively<Rest, Prefix> & {}
+				: never
+			: never
+		: SplitMergeTupleRecursively<Tuple>
+	: [Tuple, []];
 
-// Helper to avoid computing ArrayTail twice.
-type OmitRestTypeHelper<
-	Tail extends UnknownArray,
-	Type extends UnknownArray,
-	Result extends UnknownArray = [],
-> = Tail extends []
-	? Result
-	: Type extends readonly [unknown, ...unknown[]]
-		? OmitRestType<Tail, [...Result, FirstTupleElement<Type>]>
-		: OmitRestType<Tail, [...Result, FirstTupleElement<Type>?]>;
+type SplitMergeTupleRecursively<Tuple extends UnknownArray, Prefix extends UnknownArray = []> = number extends Tuple['length']
+	? ArrayTail<Tuple> extends infer Tail extends UnknownArray
+		// A leading rest element and any positions after it stay together.
+		? Tail extends []
+			? [Prefix, Tuple]
+			: Tuple extends readonly [unknown, ...unknown[]]
+				? SplitMergeTupleRecursively<Tail, [...Prefix, FirstTupleElement<Tuple>]>
+				: SplitMergeTupleRecursively<Tail, [...Prefix, FirstTupleElement<Tuple>?]>
+		: never
+	: [Tuple, []];
 
-/**
-Get the elements of an array type, without the rest element.
-
-@example
-```
-type Tuple1 = OmitRestType<[]>; // => []
-type Tuple2 = OmitRestType<[string]>; // => [string]
-type Tuple3 = OmitRestType<[...number[]]>; // => []
-type Tuple4 = OmitRestType<[string, ...number[]]>; // => [string]
-type Tuple5 = OmitRestType<[string, boolean[], ...number[]]>; // => [string, boolean[]]
-type Tuple6 = OmitRestType<string[]>; // => []
-```
-*/
-type OmitRestType<Type extends UnknownArray, Result extends UnknownArray = []> = number extends Type['length']
-	? OmitRestTypeHelper<ArrayTail<Type>, Type, Result>
-	: Type;
+type MergeTupleParts = [prefix: UnknownArray, rest: UnknownArray];
 
 /**
 Try to merge two array/tuple elements, or return the source element when their types cannot be merged.
@@ -306,10 +297,66 @@ type MergeDeepTupleAndTupleRecursive<
 	Source extends UnknownArray,
 	RemoveNever extends boolean,
 	Options extends MergeDeepInternalOptions,
+	DestinationParts extends MergeTupleParts = SplitMergeTuple<Destination>,
+	SourceParts extends MergeTupleParts = SplitMergeTuple<Source>,
 > = [
-	...DoMergeDeepTupleAndTupleRecursive<OmitRestType<Destination>, OmitRestType<Source>, PickRestType<Destination>, PickRestType<Source>, RemoveNever, Options>,
-	...MergeDeepRestArrays<PickRestType<Destination>, PickRestType<Source>, RemoveNever, Options>,
+	...MergeFixedTuplePrefixes<DestinationParts[0], SourceParts[0], DestinationParts[1], SourceParts[1], RemoveNever, Options>,
+	...MergeDeepRestArrays<DestinationParts[1], SourceParts[1], RemoveNever, Options>,
 ];
+
+/**
+Get the mutable positions of a plain required tuple. Optional positions and additional properties need the recursive merge's positional inference.
+*/
+type RequiredTuplePositions<Tuple extends UnknownArray> = Tuple extends readonly [...infer Positions]
+	? IsEqual<Readonly<Tuple>, Readonly<Required<Positions>>> extends true ? Positions : undefined
+	: undefined;
+
+/**
+Merge equal-length required prefixes by index. Other prefixes still use the recursive merge, which handles optional positions and mismatched lengths.
+*/
+type MergeFixedTuplePrefixes<
+	Destination extends UnknownArray,
+	Source extends UnknownArray,
+	DestinationRestType extends UnknownArray,
+	SourceRestType extends UnknownArray,
+	RemoveNever extends boolean,
+	Options extends MergeDeepInternalOptions,
+> = (
+	[Destination['length'], Source['length']] extends [Source['length'], Destination['length']]
+		? [RequiredTuplePositions<Destination>, RequiredTuplePositions<Source>]
+		: undefined
+) extends [infer DestinationPositions extends UnknownArray, infer SourcePositions extends UnknownArray]
+	? {
+		[Key in keyof DestinationPositions]: MergeDeepArrayOrTupleElements<DestinationPositions[Key], SourcePositions[Key & keyof SourcePositions], RemoveNever, Options>;
+	}
+	: DoMergeDeepTupleAndTupleRecursive<Destination, Source, DestinationRestType, SourceRestType, RemoveNever, Options>;
+
+/**
+Maps an array element across a plain required tuple. Other tuple shapes use the positional inference of the recursive merge.
+*/
+type MergeTupleWithArrayElement<
+	Tuple extends UnknownArray,
+	ArrayElement,
+	ArrayIsSource extends boolean,
+	RemoveNever extends boolean,
+	Options extends MergeDeepInternalOptions,
+> = RequiredTuplePositions<Tuple> extends infer Positions extends UnknownArray
+	? {
+		[Key in keyof Positions]: ArrayIsSource extends true
+			? MergeDeepArrayOrTupleElements<Positions[Key], ArrayElement, RemoveNever, Options>
+			: MergeDeepArrayOrTupleElements<ArrayElement, Positions[Key], RemoveNever, Options>;
+	}
+	: MergeTupleWithArrayElementRecursively<Tuple, ArrayElement, ArrayIsSource, RemoveNever, Options>;
+
+type MergeTupleWithArrayElementRecursively<
+	Tuple extends UnknownArray,
+	ArrayElement,
+	ArrayIsSource extends boolean,
+	RemoveNever extends boolean,
+	Options extends MergeDeepInternalOptions,
+> = ArrayIsSource extends true
+	? MergeTupleAndArrayType<Tuple, ArrayElement, RemoveNever, Options>
+	: MergeArrayTypeAndTuple<ArrayElement, Tuple, RemoveNever, Options>;
 
 /**
 Merge an array type with a tuple recursively, accumulating merged positions so the traversal stays tail-recursive.
@@ -337,9 +384,11 @@ type MergeDeepTupleAndArrayRecursive<
 	Source extends UnknownArray,
 	RemoveNever extends boolean,
 	Options extends MergeDeepInternalOptions,
+	DestinationParts extends MergeTupleParts = SplitMergeTuple<Destination>,
+	SourceParts extends MergeTupleParts = SplitMergeTuple<Source>,
 > = [
-	...MergeTupleAndArrayType<OmitRestType<Destination>, Source[number], RemoveNever, Options>,
-	...MergeDeepRestArrays<PickRestType<Destination>, PickRestType<Source>, RemoveNever, Options>,
+	...MergeTupleWithArrayElement<DestinationParts[0], Source[number], true, RemoveNever, Options>,
+	...MergeDeepRestArrays<DestinationParts[1], SourceParts[1], RemoveNever, Options>,
 ];
 
 /**
@@ -368,9 +417,11 @@ type MergeDeepArrayAndTupleRecursive<
 	Source extends UnknownArray,
 	RemoveNever extends boolean,
 	Options extends MergeDeepInternalOptions,
+	DestinationParts extends MergeTupleParts = SplitMergeTuple<Destination>,
+	SourceParts extends MergeTupleParts = SplitMergeTuple<Source>,
 > = [
-	...MergeArrayTypeAndTuple<Destination[number], OmitRestType<Source>, RemoveNever, Options>,
-	...MergeDeepRestArrays<PickRestType<Destination>, PickRestType<Source>, RemoveNever, Options>,
+	...MergeTupleWithArrayElement<SourceParts[0], Destination[number], false, RemoveNever, Options>,
+	...MergeDeepRestArrays<DestinationParts[1], SourceParts[1], RemoveNever, Options>,
 ];
 
 /**

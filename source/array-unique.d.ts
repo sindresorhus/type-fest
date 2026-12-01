@@ -49,7 +49,12 @@ type Unique<ArrayType extends UnknownArray, Result extends unknown[] = []> = num
 			Rest extends [infer Second, infer Third, infer Fourth, infer Fifth, ...infer Remaining]
 				? IsEqual<[Second, Third, Fourth, Fifth], [First, First, First, First]> extends true ? Remaining : Rest
 				: Rest,
-			true extends {[Index in keyof Result]: IsEqual<Result[Index], First>}[number] ? Result : [...Result, First]
+			Result extends []
+				? [First]
+				// An exact match must be assignable to the accumulated element union.
+				: true extends ([First] extends [Result[number]] ? {[Index in keyof Result]: IsEqual<Result[Index], First>}[number] : never)
+					? Result
+					: [...Result, First]
 		>
 		: Result;
 

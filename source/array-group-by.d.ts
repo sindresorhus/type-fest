@@ -1,5 +1,6 @@
 import type {MatchingKey} from './matching-key.d.ts';
 import type {DeduplicatedKeys, WithKeyAliases} from './internal/keys.d.ts';
+import type {NonNegativeIntegerSum} from './internal/numeric.d.ts';
 import type {IfNotAnyOrNever} from './internal/type.d.ts';
 import type {IsLiteral} from './is-literal.d.ts';
 import type {IsUnion} from './is-union.d.ts';
@@ -38,14 +39,22 @@ The group keys are mapped once, and each group collects its items in input order
 export type ArrayGroupBy<Items extends readonly object[], Key extends keyof Items[number] | keyof WithKeyAliases<Items[number]>> = IfNotAnyOrNever<Items, {
 	ifNot: Items extends unknown
 		? Key extends unknown
-			? HasGroupKeys<Items, Key> extends true
-				? GroupItems<Items, Key> extends infer Groups
-					? {[Group in keyof Groups]: Items extends unknown[] ? Groups[Group] : Readonly<Groups[Group]>}
-					: never
-				: never
+			? GroupBy<Items, Key>
 			: never
 		: never;
 }>;
+
+// Check the tuple copy so a length refinement does not make an array look like a fixed tuple.
+type GroupBy<Items extends readonly object[], Key extends PropertyKey, Tuple extends object[] = [...Items]> =
+	number extends Tuple['length']
+		? never
+		: Tuple extends Required<Tuple>
+			? HasGroupKeys<Tuple, Key> extends true
+				? GroupItems<Tuple, Key> extends infer Groups
+					? {[Group in keyof Groups]: Items extends unknown[] ? Groups[Group] : Readonly<Groups[Group]>}
+					: never
+				: never
+			: never;
 
 /**
 Checks that each item has one definite group key.
@@ -55,15 +64,16 @@ type HasGroupKey<Item extends object, Key extends keyof Item> = [Item] extends [
 	: false;
 
 /**
-Consumes required tuple positions, rejecting uncertain group keys and unknown-length inputs.
+Checks required tuple positions in order by index, rejecting the first uncertain group key.
 */
-type HasGroupKeys<Items extends readonly object[], Key extends PropertyKey> = Items extends readonly [infer First extends object, ...infer Rest extends object[]]
-	? MatchingKey<First, Key> extends infer ItemKey extends keyof First
-		? HasGroupKey<First, ItemKey> extends true
-			? HasGroupKeys<Rest, Key>
-			: false
-		: false
-	: Items extends readonly [] ? true : false;
+type HasGroupKeys<Items extends readonly object[], Key extends PropertyKey, Index extends number = 0, Item extends object = Items[Index]> =
+	Index extends Items['length']
+		? true
+		: MatchingKey<Item, Key> extends infer ItemKey extends keyof Item
+			? HasGroupKey<Item, ItemKey> extends true
+				? HasGroupKeys<Items, Key, NonNegativeIntegerSum<Index, 1>>
+				: false
+			: false;
 
 /**
 Maps group keys once, keeping each group's tuple independent of the other groups.
@@ -80,17 +90,25 @@ Reads the selected property on each item before combining the group values.
 type GroupKeyValues<Item extends object, Key extends PropertyKey> = Item extends unknown ? Item[MatchingKey<Item, Key>] & PropertyKey : never;
 
 /**
-Appends matching items to one group, using the native key resolver for numeric and string aliases.
+Appends matching items to one group by index, using the native key resolver for numeric and string aliases.
 */
 type CollectGroup<
 	Items extends readonly object[],
 	Key extends PropertyKey,
 	Group extends PropertyKey,
+	Index extends number = 0,
 	Result extends object[] = [],
-> = Items extends readonly [infer Item extends object, ...infer Rest extends object[]]
-	? MatchingKey<Record<Group, unknown>, Item[MatchingKey<Item, Key>] & PropertyKey> extends never
-		? CollectGroup<Rest, Key, Group, Result>
-		: CollectGroup<Rest, Key, Group, [...Result, Item]>
-	: Result;
+	Item extends object = Items[Index],
+> = Index extends Items['length']
+	? Result
+	: CollectGroup<
+		Items,
+		Key,
+		Group,
+		NonNegativeIntegerSum<Index, 1>,
+		MatchingKey<Record<Group, unknown>, Item[MatchingKey<Item, Key>] & PropertyKey> extends never
+			? Result
+			: [...Result, Item]
+	>;
 
 export {};

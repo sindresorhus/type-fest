@@ -124,7 +124,7 @@ type IncludesEach<Array_ extends UnknownArray, Item, Options extends Required<In
 		: never; // Should never happen
 
 /**
-Check fixed positions independently, using the existing matcher on one-element tuples to preserve required and optional element inference. Keep possible matches separate from definite matches so a later definite match still decides the result.
+Check fixed positions independently. Read required values by index and infer optional values from one-element tuples to keep explicitly declared `undefined`. Keep possible matches separate from definite matches so a later definite match still decides the result.
 */
 type IncludesFixedTuple<Array_ extends UnknownArray, Item, Options extends Required<IncludesOptions>> =
 	true extends IncludesFixedTupleMatches<Array_, Item, Options>[number]
@@ -135,18 +135,23 @@ type IncludesFixedTuple<Array_ extends UnknownArray, Item, Options extends Requi
 Keep each position's match state in a tuple, so a known match can decide the result even while other positions remain generic.
 */
 type IncludesFixedTupleMatches<Array_ extends UnknownArray, Item, Options extends Required<IncludesOptions>> = {
-	[Key in keyof Array_]-?: _Includes<
-		{} extends Pick<Array_, Key>
-			? Pick<Array_, Key> extends {[Position in Key]?: infer Element} ? [Element?] : never
-			: [Array_[Key]],
-		Item,
-		Options
-	> extends infer Matches
+	[Key in keyof Array_]-?: ({} extends Pick<Array_, Key>
+		? IncludesOptionalPosition<Pick<Array_, Key> extends {[Position in Key]?: infer Element} ? [Element?] : never, Item, Options>
+		: IsEqualOrExtend<Array_[Key], Item, Options['distributeItem']>
+	) extends infer Matches
 		? [Matches] extends [true]
 			? true
 			: true extends Matches ? 'possible' : false
 		: never;
 };
+
+/**
+An optional position can only produce a possible match.
+*/
+type IncludesOptionalPosition<Position extends UnknownArray, Item, Options extends Required<IncludesOptions>> =
+	Position extends readonly [(infer Element)?, ...unknown[]]
+		? true extends IsEqualOrExtend<Element, Item, Options['distributeItem']> ? boolean : false
+		: never;
 
 /**
 `Found` is `boolean` once an element may be the item, so a possible match is remembered while the search continues for a certain one. Carrying it along, instead of returning `true | <rest of the search>`, keeps the recursion in tail position, so long tuples do not hit the instantiation depth limit.
@@ -155,14 +160,17 @@ type _Includes<
 	Array_ extends UnknownArray, Item,
 	Options extends Required<IncludesOptions>,
 	Found extends boolean = false,
-> =
-	keyof Array_ & '0' extends never
+	Steps extends unknown[] = [],
+> = Steps['length'] extends 150
+	// Give the remaining search a fresh tail recursion budget without changing its order.
+	? _Includes<Array_, Item, Options, Found> & {}
+	: keyof Array_ & '0' extends never
 		// The array starts with a rest element, or has no elements, so its fixed elements are searched from the end.
 		? Array_ extends readonly [...infer Rest, infer Last]
 			? IsEqualOrExtend<Last, Item, Options['distributeItem']> extends infer Result
 				? [Result] extends [true]
 					? true
-					: _Includes<Rest, Item, Options, Found | (true extends Result ? boolean : false)>
+					: _Includes<Rest, Item, Options, Found | (true extends Result ? boolean : false), [...Steps, unknown]>
 				: never // Should never happen
 			// Only the rest element is left, which can hold any number of elements, including none, so a match is only possible.
 			: Array_ extends readonly []
@@ -177,8 +185,8 @@ type _Includes<
 					// Check the property directly because an intersection can make an optional tuple position required.
 					? Array_ extends {0: unknown}
 						? true
-						: _Includes<Rest, Item, Options, boolean>
-					: _Includes<Rest, Item, Options, Found | (true extends Result ? boolean : false)>
+						: _Includes<Rest, Item, Options, boolean, [...Steps, unknown]>
+					: _Includes<Rest, Item, Options, Found | (true extends Result ? boolean : false), [...Steps, unknown]>
 				: never // Should never happen
 			: never; // Should never happen
 

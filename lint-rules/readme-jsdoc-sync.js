@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import ts from 'typescript';
+import {getTypeEntry} from './readme-type-entry.js';
 
 /**
 @type {import('@eslint/markdown').MarkdownRuleDefinition}
@@ -35,22 +36,12 @@ export const readmeJSDocSyncRule = {
 
 		return {
 			listItem(node) {
-				const paragraph = node.children.find(child => child.type === 'paragraph');
-				if (!paragraph) {
+				const entry = getTypeEntry(node);
+				if (!entry) {
 					return;
 				}
 
-				const [linkNode] = paragraph.children;
-				if (linkNode?.type !== 'link' || linkNode.url.startsWith('http') || !linkNode.url.endsWith('.d.ts')) {
-					return;
-				}
-
-				const [inlineCodeNode] = linkNode.children;
-				if (inlineCodeNode?.type !== 'inlineCode') {
-					return;
-				}
-
-				const typeName = inlineCodeNode.value;
+				const {paragraph, linkNode, typeName} = entry;
 				const typeDescription = context.sourceCode.getText(paragraph).split(' - ').slice(1).join(' - ');
 
 				const absolutePath = path.resolve(path.dirname(context.filename), linkNode.url);

@@ -119,8 +119,11 @@ expectTypeOf<ExtractRestElement<readonly [never, any, unknown, undefined, null, 
 expectTypeOf<ExtractRestElement<readonly [1, 2, 3, 4, 5, (Date | undefined)?, ...RegExp[]]>>().toBe<RegExp>();
 
 // A long callback signature still exposes only its variable arguments.
-type LongCallbackArguments = readonly [...TupleOf<550, 'before'>, ...Array<{id: string}>, ...TupleOf<550, 'after'>];
+type LongCallbackArguments = readonly [...TupleOf<750, 'before'>, ...Array<{id: string}>, ...TupleOf<753, 'after'>];
 expectTypeOf<ExtractRestElement<LongCallbackArguments>>().toBe<{id: string}>();
+
+// A long suffix cannot count as part of a short fixed prefix.
+expectTypeOf<ExtractRestElement<readonly [...TupleOf<5, 'before'>, ...number[], ...TupleOf<52, 'after'>]>>().toBe<number>();
 
 function _readRestBetweenGroups<Value>(value: ExtractRestElement<readonly [1, 2, 3, 4, 5, ...Value[], 6, 7, 8, 9, 10]>): Value {
 	return value;

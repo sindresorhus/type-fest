@@ -38,6 +38,11 @@ type EventTuple = UnionToTuple<BasicEvent | DetailedEvent>;
 expectTypeOf<EventTuple['length']>().toBe<2>();
 expectTypeOf<EventTuple[number]>().toBe<BasicEvent | DetailedEvent>();
 
+// Keep overlapping members distinct when the union takes more than one batch.
+type BatchedUnion = BasicEvent | DetailedEvent | DifferentModifierUnion | 1 | 2 | 3 | 4 | 5;
+expectTypeOf<UnionToTuple<BatchedUnion>['length']>().toBe<9>();
+expectTypeOf<UnionToTuple<BatchedUnion>[number]>().toBe<BatchedUnion>();
+
 type OptionalEventTuple = UnionToTuple<{id?: string} | {id: string}>;
 expectTypeOf<OptionalEventTuple['length']>().toBe<2>();
 

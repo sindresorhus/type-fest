@@ -117,12 +117,37 @@ type LongSuffix = TupleOf<550, 'after'>;
 type LongArgumentList = readonly [...LongPrefix, ...number[], ...LongSuffix];
 expectTypeOf<SplitOnRestElement<LongArgumentList>>().toBe<readonly [LongPrefix, number[], LongSuffix]>();
 
+// Required suffix chunks follow the rest element and retain the order of every position.
+type ChunkedSuffix = [
+	0, 1, 2, 3, 4, 5, 6, 7, 8, 9,
+	10, 11, 12, 13, 14, 15, 16, 17, 18, 19,
+	20, 21, 22, 23, 24, 25, 26, 27, 28, 29,
+	30, 31, 32, 33, 34, 35, 36, 37, 38, 39,
+	40, 41, 42, 43, 44, 45, 46, 47, never, any, unknown,
+];
+expectTypeOf<SplitOnRestElement<readonly ['start', ...string[], ...ChunkedSuffix]>>()
+	.toBe<readonly [['start'], string[], ChunkedSuffix]>();
+
+// Required chunks retain their order and hand off to optional inference at the end of the prefix.
+type ChunkedPrefix = [...TupleOf<49, 'first'>, 'boundary', 'next', ...TupleOf<50, 'last'>];
+type OptionalArgumentList = readonly [...ChunkedPrefix, (Date | undefined)?, ...RegExp[]];
+expectTypeOf<SplitOnRestElement<OptionalArgumentList>>().toBe<readonly [[...ChunkedPrefix, (Date | undefined)?], RegExp[], []]>();
+expectTypeOf<SplitOnRestElement<OptionalArgumentList, {preserveOptionalModifier: false}>>().toBe<readonly [[...ChunkedPrefix, Date | undefined], RegExp[], []]>();
+
+function _readChunkedPrefix<Value>(parts: SplitOnRestElement<readonly [...TupleOf<49, 1>, Value, ...number[], 'end']>): Value {
+	return parts[0][49];
+}
+
 function _readGroupedPrefix<Value, Options extends {preserveOptionalModifier?: boolean}>(parts: SplitOnRestElement<readonly [1, 2, 3, 4, Value, string?, ...unknown[]], Options>): Value {
 	return parts[0][4];
 }
 
 function _readGroupedSuffix<Value, Options extends {preserveOptionalModifier?: boolean}>(parts: SplitOnRestElement<readonly [...unknown[], string, number, boolean, Date, Value], Options>): Value {
 	return parts[2][4];
+}
+
+function _readChunkedSuffix<Value>(parts: SplitOnRestElement<readonly [...unknown[], ...TupleOf<24, number>, Value]>): Value {
+	return parts[2][24];
 }
 
 function _constructGroupedParts<Value>(value: Value): SplitOnRestElement<readonly [1, 2, 3, 4, Value, ...string[]]> {

@@ -1,5 +1,5 @@
 import {expectTypeOf} from 'nz';
-import type {Merge} from '../index.d.ts';
+import type {Merge, TupleOf} from '../index.d.ts';
 
 type Foo = {
 	a: number;
@@ -237,6 +237,11 @@ expectTypeOf(optionalDestinationElement).toBe<[2]>();
 
 declare const optionalDestinationTail: Merge<[1, 2?, 3?], [4, 5]>;
 expectTypeOf(optionalDestinationTail).toBe<[4, 5, 3?]>();
+
+// Replacing a wide required prefix keeps the remaining required and optional positions.
+type DefaultColumns = readonly ['defaults', ...TupleOf<1060, 'column'>, ('note' | undefined)?];
+type UpdatedColumns = readonly ['updates', ...TupleOf<1059, 'updated'>];
+expectTypeOf<Merge<DefaultColumns, UpdatedColumns>>().toBe<readonly [...UpdatedColumns, 'column', ('note' | undefined)?]>();
 
 // `any` is not an array, so a merge with a tuple does not take the array branch as well as the object branch, which made the result a union with `any[]`.
 declare const anyDestinationTupleSource: Merge<any, [1]>;

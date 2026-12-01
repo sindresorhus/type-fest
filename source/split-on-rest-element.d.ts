@@ -1,6 +1,7 @@
 import type {IfNotAnyOrNever} from './internal/type.d.ts';
 import type {ApplyDefaultOptions} from './apply-default-options.d.ts';
-import type {MaxLength} from './internal/array.d.ts';
+import type {MaxLength, SplitLeadingRequiredChunks} from './internal/array.d.ts';
+import type {TupleOf} from './tuple-of.d.ts';
 import type {IsReadonlyArray} from './is-readonly-array.d.ts';
 import type {UnknownArray} from './unknown-array.d.ts';
 import type {If} from './if.d.ts';
@@ -85,11 +86,17 @@ export type _SplitOnRestElement<
 	Array_ extends UnknownArray,
 	Options extends Required<SplitOnRestElementOptions>,
 > = number extends [...Array_]['length']
-	? SplitOnRestElementImplementation<Array_, Options> & {}
+	? SplitLeadingRequiredChunks<Array_> extends infer Parts
+		? Parts extends [infer Head extends UnknownArray, infer Rest extends UnknownArray]
+			? SplitOnRestElementImplementation<Rest, Options, Head> & {}
+			: never
+		: never
 	// A required fixed tuple has no rest or optional modifier to resolve, so copy it without traversal. Inspect a copy so an array length refinement does not look like a fixed tuple.
 	: [...Array_]['length'] extends MaxLength<[...Array_]>
 		? [[...Array_], [], []]
 		: SplitOnRestElementImplementation<Array_, Options> & {};
+
+type SuffixChunk = TupleOf<25>;
 
 /**
 Walks tuple positions to separate a rest element and preserve or remove optional modifiers.
@@ -122,12 +129,20 @@ type SplitOnRestElementImplementation<
 				: never // Should never happen, since `[(infer First)?, ...infer Rest]` is a top-type for arrays.
 		// Enters this branch, if `Array_` is empty (e.g., []),
 		// or `Array_` contains no non-rest elements preceding the rest element (e.g., `[...string[]]` or `[...string[], string]`).
-		: Array_ extends readonly [...infer Rest, infer First, infer Second, infer Third, infer Fourth, infer Fifth]
-			// Keep suffix order while consuming five required positions from the end.
-			? SplitOnRestElementImplementation<Rest, Options, HeadAcc, [First, Second, Third, Fourth, Fifth, ...TailAcc]>
-			: Array_ extends readonly [...infer Rest, infer Last]
-				? SplitOnRestElementImplementation<Rest, Options, HeadAcc, [Last, ...TailAcc]> // Accumulate elements that are present after the rest element.
-				// Add the rest element between the accumulated elements. It is spread into a fresh array, because a rest-only input such as `readonly [...string[]]` is the whole array and would otherwise bake `readonly` into the middle part, which the branch above, that peels the rest off element by element, never does.
-				: [HeadAcc, Array_ extends readonly [] ? [] : [...Array_], TailAcc];
+		// Read chunks only if the input has enough suffix positions and a copy keeps its shape.
+		: [Array_, [...Array_]] extends [readonly [...unknown[], ...SuffixChunk], Array_]
+			? Array_ extends readonly [...infer Rest, ...SuffixChunk]
+				// Infer the fixed suffix separately so the compiler can use its known length.
+				? Array_ extends readonly [...unknown[], ...infer Suffix extends SuffixChunk]
+					? SplitOnRestElementImplementation<Rest, Options, HeadAcc, [...Suffix, ...TailAcc]>
+					: never
+				: never
+			: Array_ extends readonly [...infer Rest, infer First, infer Second, infer Third, infer Fourth, infer Fifth]
+				// Keep suffix order while consuming five required positions from the end.
+				? SplitOnRestElementImplementation<Rest, Options, HeadAcc, [First, Second, Third, Fourth, Fifth, ...TailAcc]>
+				: Array_ extends readonly [...infer Rest, infer Last]
+					? SplitOnRestElementImplementation<Rest, Options, HeadAcc, [Last, ...TailAcc]> // Accumulate elements that are present after the rest element.
+					// Add the rest element between the accumulated elements. It is spread into a fresh array, because a rest-only input such as `readonly [...string[]]` is the whole array and would otherwise bake `readonly` into the middle part, which the branch above, that peels the rest off element by element, never does.
+					: [HeadAcc, Array_ extends readonly [] ? [] : [...Array_], TailAcc];
 
 export {};

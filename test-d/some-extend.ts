@@ -142,12 +142,21 @@ expectTypeOf<SomeExtend<[any], unknown>>().toBe<true>();
 expectTypeOf<SomeExtend<[never], unknown>>().toBe<false>();
 
 // Recursion depth at which the previous non-tail-recursive implementation started to fail.
-// The rest-first case below stays at 200 because collapsing a long rest frontier is still expensive.
+// Check the same width for a fixed tuple and a suffix after a rest element.
 type TwoHundredZeroes = TupleOf<200, '0'>;
 expectTypeOf<SomeExtend<TwoHundredZeroes, number>>().toBe<false>();
 
 // Elements that follow a rest element are collapsed by a separate branch.
 expectTypeOf<SomeExtend<[...number[], ...TwoHundredZeroes], bigint>>().toBe<false>();
+
+// A late match decides the result even when the rest element is a possible match.
+type WideSuffix = readonly [...Array<number | string>, ...TupleOf<650, string>, 1];
+expectTypeOf<SomeExtend<WideSuffix, number>>().toBe<true>();
+expectTypeOf<SomeExtend<WideSuffix, Date>>().toBe<false>();
+
+function _nonNumericWideSuffix<Value extends string>(result: SomeExtend<readonly [...string[], ...TupleOf<100, string>, Value], number>): false {
+	return result;
+}
 
 // The first element decides this query without traversing the remaining 1,200 elements.
 type LongUndecidedTail = [...TupleOf<600, 1>, ...TupleOf<600, 1>];
@@ -184,11 +193,12 @@ type UnknownSome = SomeExtend<unknown, number>;
 expectTypeOf<SomeExtend<TupleOf<200, 1 | 2>, string>>().toBe<false>();
 
 // Normalizing a match must retain its original generic constraint.
-function _nonNumericSome<Value extends string>(value: SomeExtend<[Value], number>): false {
-	return value;
+function _nonNumericSome<Value extends string>(value: SomeExtend<[Value], number>, wide: SomeExtend<Readonly<TupleOf<32, Value>>, number>): [false, false] {
+	return [value, wide];
 }
 
 expectTypeOf<SomeExtend<Readonly<TupleOf<500, 1 | 2>>, string>>().toBe<false>();
+expectTypeOf<SomeExtend<Readonly<TupleOf<998, 1>>, string>>().toBe<false>();
 expectTypeOf<SomeExtend<readonly [...TupleOf<200, 1 | 2>, 3 | 'found'], string>>().toBe<boolean>();
 expectTypeOf<SomeExtend<[...TupleOf<200, 1 | 2>, 3 | 'found', 'found'], string>>().toBe<true>();
 

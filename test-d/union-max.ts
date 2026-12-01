@@ -6,7 +6,7 @@ expectTypeOf<UnionMax<10 | 5 | 2>>().toBe<10>();
 expectTypeOf<UnionMax<0 | 5 | 2 | 1>>().toBe<5>();
 expectTypeOf<UnionMax<1 | 2 | 5 | 3 | 7 | 9 | 0>>().toBe<9>();
 
-// Negative finite numbers are only supported as a single value. In a union the counter never matches them, so these exceed the recursion limit.
+// Negative finite numbers are only supported as a single value. A union with a negative finite member is unsupported.
 // expectTypeOf<UnionMax<-1 | -3 | -2>>().toBe<-1>();
 // expectTypeOf<UnionMax<0 | -5 | -2>>().toBe<0>();
 
@@ -41,7 +41,7 @@ expectTypeOf<UnionMax<0 | 900 | NegativeInfinity>>().toBe<900>();
 expectTypeOf<UnionMax<900 | PositiveInfinity>>().toBe<PositiveInfinity>();
 expectTypeOf<UnionMax<0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9>>().toBe<9>();
 
-// Finding a maximum should not spend a second recursion step removing each matched member.
+// Selecting the maximum of a dense union retains the exact largest value.
 type DenseCandidates = IntRange<0, 600>;
 expectTypeOf<UnionMax<DenseCandidates>>().toBe<599>();
 expectTypeOf<UnionMax<Exclude<DenseCandidates, 0>>>().toBe<599>();
@@ -76,7 +76,7 @@ expectTypeOf<UnionMax<RetryLimit | number>>().toBe<number>();
 expectTypeOf<UnionMax<RetryLimit | any>>().toBe<any>();
 expectTypeOf<UnionMax<RetryLimit | never>>().toBe<5>();
 
-// Brands must not prevent the counter from removing a smaller candidate.
+// Brands must not hide a candidate's numeric value during comparison.
 expectTypeOf<UnionMax<Tagged<1 | 3, 'Count'>>>().toBe<3>();
 expectTypeOf<UnionMax<Tagged<number, 'Count'>>>().toBe<number>();
 expectTypeOf<UnionMax<Tagged<Tagged<number, 'Count'>, 'Validated'>>>().toBe<number>();
@@ -112,7 +112,7 @@ expectTypeOf<UnionMax<Tagged<900, 'Count'>>>().toBe<900>();
 expectTypeOf<UnionMax<Tagged<10_000, 'Count'>>>().toBe<10_000>();
 expectTypeOf<UnionMax<Tagged<1 | 3, 'Count'>>>().not.toBeAssignableTo<Tagged<3, 'Count'>>();
 
-// A single candidate is returned without counting, even when it is negative or fractional.
+// A single candidate is returned without comparison, even when it is negative or fractional.
 expectTypeOf<UnionMax<1_000_000>>().toBe<1_000_000>();
 expectTypeOf<UnionMax<-4>>().toBe<-4>();
 expectTypeOf<UnionMax<1.5>>().toBe<1.5>();
@@ -167,10 +167,11 @@ expectTypeOf(maximumRetryCount([80, 101, 99] as const)).toBe<101>();
 // A dense interval need not begin at zero or include every leading digit.
 expectTypeOf<UnionMax<IntRange<128, 256>>>().toBe<255>();
 
-// The documented counting limit stays within the recursion limit, including branded candidates.
+// Compare candidates near 1,000 and candidates that exceed it, including brands.
 expectTypeOf<UnionMax<997 | 998>>().toBe<998>();
 expectTypeOf<UnionMax<998 | NegativeInfinity>>().toBe<998>();
 expectTypeOf<UnionMax<Tagged<997 | 998, 'Count'>>>().toBe<998>();
+expectTypeOf<UnionMax<Tagged<1024 | 4096 | 16_383 | 16_384 | NegativeInfinity, 'Capacity'>>>().toBe<16_384>();
 
 // Every candidate must be a primitive number.
 // @ts-expect-error Every union member must be numeric.

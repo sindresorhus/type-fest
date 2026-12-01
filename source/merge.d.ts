@@ -1,4 +1,4 @@
-import type {CallSignatureOf, KeyAliases, SimplifyObject} from './internal/index.d.ts';
+import type {CallSignatureOf, DropLeadingElements, DropLeadingElementsFromFixedArray, KeyAliases, SimplifyObject} from './internal/index.d.ts';
 import type {IsReadonlyArray} from './is-readonly-array.d.ts';
 import type {OmitIndexSignature} from './omit-index-signature.d.ts';
 import type {PickIndexSignature} from './pick-index-signature.d.ts';
@@ -121,21 +121,27 @@ type CombineTwoArrays<Destination extends readonly unknown[], Source extends rea
 			: Array<Destination[number] | Source[number]>
 		: IsReadonlyArray<Destination> extends true
 			? IsReadonlyArray<Source> extends true
-				? readonly [...Source, ...DropLeading<Destination, Source['length']>]
-				: [...Source, ...DropLeading<Destination, Source['length']>]
-			: [...Source, ...DropLeading<Destination, Source['length']>];
+				? readonly [...CombineFixedArrays<Destination, Source>]
+				: CombineFixedArrays<Destination, Source>
+			: CombineFixedArrays<Destination, Source>;
 
-/**
-The elements of an array once the given number of leading ones is removed. An optional element counts as a position too.
-*/
-type DropLeading<Array extends readonly unknown[], Length extends number, Dropped extends unknown[] = []> =
-	Dropped['length'] extends Length
-		? Array
-		: Array extends readonly []
-			? []
-			: Array extends readonly [unknown?, ...infer Rest]
-				? DropLeading<Rest, Length, [...Dropped, unknown]>
-				: [];
+type CombineFixedArrays<Destination extends readonly unknown[], Source extends readonly unknown[]> = [
+	...Source,
+	...DropOverwrittenPositions<Destination, Source>,
+];
+
+type DropOverwrittenPositions<Destination extends readonly unknown[], Source extends readonly unknown[]> = (
+	// Small tuples can keep the per-position walk without preparing a full prefix.
+	Source | Destination extends {readonly 15: unknown}
+		// An index or the exact length confirms the destination can fit the prefix.
+		? `${Source['length']}` extends keyof Destination | `${Destination['length']}`
+			// A spread must keep the original tuple shape, including its length.
+			? [[...Destination], [...Source]] extends [Destination, Source] ? true : false
+			: false
+		: false
+) extends true
+	? DropLeadingElementsFromFixedArray<Destination, Source['length'], []>
+	: DropLeadingElements<Destination, Source['length'], []>;
 
 export type _Merge<Destination, Source> =
 	// The mapped types in `MergeObjects` drop call signatures, so the source's call signature, or else the destination's, is added back. Each branch has its own intersection, so that tooltips show the result rather than `_Merge`.

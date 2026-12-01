@@ -180,6 +180,9 @@ expectTypeOf<Words<Tagged<Tagged<'hello:world', 'Text'>, 'Validated'>, {splitOnP
 // A long sentence does not hit the recursion limit.
 expectTypeOf<Words<StringRepeat<'ab ', 200>>>().toBe<TupleOf<200, 'ab'>>();
 expectTypeOf<Words<StringRepeat<'Ab', 200>>>().toBe<TupleOf<200, 'Ab'>>();
+expectTypeOf<Words<StringRepeat<'aB', 499>>>().toBe<['a', ...TupleOf<498, 'Ba'>, 'B']>();
+expectTypeOf<Words<StringRepeat<'field_', 250>>>().toBe<TupleOf<250, 'field'>>();
+expectTypeOf<Words<'__café__straße_世界__'>>().toBe<['café', 'straße', '世界']>();
 
 // Sentinel options use the defaults; non-literal inputs retain their existing open-ended result.
 expectTypeOf<Words<'a1b', never>>().toBe<['a', '1', 'b']>();
@@ -217,6 +220,10 @@ function _readNumericBoundary<Input extends 'a1' | '1a'>(words: Words<Input>): [
 }
 
 function _readJoinedNumericBoundary<Input extends 'a1' | '1a'>(words: Words<Input, {splitOnNumbers: false}>): ['a1'] | ['1a'] {
+	return words;
+}
+
+function _readNumericOption<Options extends {splitOnNumbers: true}>(words: Words<'api_key_2e', Options>): ['api', 'key', '2', 'e'] {
 	return words;
 }
 

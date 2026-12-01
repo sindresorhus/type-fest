@@ -770,6 +770,33 @@ expectTypeOf<MergeDeep<LongMergeDestination, Array<{enabled: true}>, {recurseInt
 expectTypeOf<MergeDeep<Array<{id: 'base'}>, LongMergeSource, {recurseIntoArrays: true}>>()
 	.toBe<[...TupleOf<61, {id: 'base'; enabled: true}>, ...Array<{id: 'base'}>]>();
 
+// Mapping both directions keeps a wide tuple's fixed positions, marker, and array tail.
+type WideMergeLayout = readonly [...TupleOf<1024, {readonly kind: 'cell'; width: number}>, {readonly checksum: true}];
+type WideMergeDefaults = Array<{width: 80}>;
+expectTypeOf<MergeDeep<WideMergeLayout, WideMergeDefaults, {recurseIntoArrays: true}>>()
+	.toBe<[...TupleOf<1024, {readonly kind: 'cell'; width: 80}>, {readonly checksum: true; width: 80}, ...WideMergeDefaults]>();
+expectTypeOf<MergeDeep<WideMergeDefaults, WideMergeLayout, {recurseIntoArrays: true}>>()
+	.toBe<[...TupleOf<1024, {readonly kind: 'cell'; width: number}>, {readonly checksum: true; width: 80}, ...WideMergeDefaults]>();
+
+// Two equal-width tuples retain every merged position and their distinct final fields.
+type WideAlignedOverrides = readonly [...TupleOf<1024, {width: 80}>, {readonly audited: true}];
+expectTypeOf<MergeDeep<WideMergeLayout, WideAlignedOverrides, {recurseIntoArrays: true}>>()
+	.toBe<[...TupleOf<1024, {readonly kind: 'cell'; width: 80}>, {readonly checksum: true; readonly audited: true}]>();
+
+// A wide variadic tuple retains its merged marker and nested rest element type.
+type WideVariadicLayout = readonly [...TupleOf<1200, {before: string}>, {readonly checksum: true}, ...Array<{tail: {before: string}}>];
+type WideVariadicOverrides = readonly [...TupleOf<1200, {after: number}>, {readonly audited: true}, ...Array<{tail: {after: number}}>];
+expectTypeOf<MergeDeep<WideVariadicLayout, WideVariadicOverrides, {recurseIntoArrays: true}>>()
+	.toBe<[...TupleOf<1200, {before: string; after: number}>, {readonly checksum: true; readonly audited: true}, ...Array<{tail: {before: string; after: number}}>]>();
+
+// A nested any array can contribute a rest to the recursively merged tuple.
+type NestedAnyVariadicMerge = MergeDeep<{rows: any[]}, {rows: Array<[1, ...Array<[2]>]>}, {recurseIntoArrays: true}>;
+expectTypeOf<{rows: [[1, [2, 'extra']]]}>().toBeAssignableTo<NestedAnyVariadicMerge>();
+
+// Keep the declared optional-position inference when applying array elements.
+expectTypeOf<MergeDeep<[{id: string}, never?], Array<{enabled: true}>, {recurseIntoArrays: true}>>()
+	.toBe<[{id: string; enabled: true}, {enabled: true}?, ...Array<{enabled: true}>]>();
+
 // Unequal tuple lengths switch to the other traversal after merging the shared prefix.
 expectTypeOf<MergeDeep<[{id: 'first'}, ...Array<{fromRest: true}>], LongMergeSource, {recurseIntoArrays: true}>>()
 	.toBe<[{id: 'first'; enabled: true}, ...TupleOf<60, {fromRest: true; enabled: true}>, ...Array<{fromRest: true}>]>();

@@ -2,7 +2,7 @@ import type {MatchingKey} from './matching-key.d.ts';
 import type {OmitIndexSignature} from './omit-index-signature.d.ts';
 import type {TupleOf} from './tuple-of.d.ts';
 import type {ExcludeRestElement} from './exclude-rest-element.d.ts';
-import type {BuildObject, NonRecursiveType, SimplifyObject, KeyToString, UnwrapPathBrand} from './internal/index.d.ts';
+import type {BuildObject, NonRecursiveType, SimplifyObject, KeyToString, ObjectSubPaths, UnwrapPathBrand} from './internal/index.d.ts';
 import type {IsNever} from './is-never.d.ts';
 import type {IsUnion} from './is-union.d.ts';
 import type {LiteralUnion} from './literal-union.d.ts';
@@ -119,6 +119,12 @@ type SubPaths<PathUnion extends string | number, Key extends string | number> =
 			: never
 		: never;
 
+type PickedObjectSubPaths<PathUnion extends string | number, Key extends string | number> =
+	// An indexed lookup can resolve overlapping patterns through their broader signatures, so match those heads exactly.
+	{} extends Record<Key, never>
+		? SubPaths<PathUnion, Key>
+		: ObjectSubPaths<PathUnion>[Key & keyof ObjectSubPaths<PathUnion>] & string;
+
 /**
 Pick an object from the given object by all the paths together, so that the paths under the same key are picked from that key's value at once.
 */
@@ -139,7 +145,7 @@ type PickDeepObjectKey<RecordType extends object, Key extends string | number, P
 			: never
 		: RecordType[PickedKey<RecordType, Key>] extends infer ObjectV
 			? IsNever<ObjectV> extends false
-				? PickDeepUnderKey<RecordType, Key, ObjectV, SubPaths<PathUnion, Key>>
+				? PickDeepUnderKey<RecordType, Key, ObjectV, PickedObjectSubPaths<PathUnion, Key>>
 				: never
 			: never;
 

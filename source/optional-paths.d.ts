@@ -99,23 +99,24 @@ export type OptionalPaths<BaseType extends object, Options extends OptionalPaths
 	// The paths are always strings. The intersection tells TypeScript so for a generic `BaseType`, which makes `OmitDeep<BaseType, OptionalPaths<BaseType>>` valid.
 	_OptionalPaths<BaseType, ApplyDefaultOptions<OptionalPathsOptions, DefaultOptionalPathsOptions, Options>> & string;
 
-type _OptionalPaths<BaseType, Options extends Required<OptionalPathsOptions>, Accumulator extends string = '', CurrentDepth extends number = 0> =
+type _OptionalPaths<BaseType, Options extends Required<OptionalPathsOptions>, CurrentDepth extends number = 0> =
 	BaseType extends Exclude<NonRecursiveType, Function> | Exclude<UnknownCollection, UnknownArray> // Also, distributes `BaseType`
 		? never
 		: IsAny<BaseType> extends true
 			? never
 			: BaseType extends object
-				? RetrieveOptionalPaths<ComputeOptionalPaths<BaseType, Options, Accumulator, CurrentDepth>>
+				? RetrieveOptionalPaths<ComputeOptionalPaths<BaseType, Options, CurrentDepth>>
 				: never;
 
-type ComputeOptionalPaths<BaseType extends object, Options extends Required<OptionalPathsOptions>, Accumulator extends string = '', CurrentDepth extends number = 0> = {
+type ComputeOptionalPaths<BaseType extends object, Options extends Required<OptionalPathsOptions>, CurrentDepth extends number> = {
 	[Key in keyof BaseType]-?:
 		// Only string paths are produced, not number keys like `Paths` does, so the result can always be passed to `PickDeep` and `OmitDeep`.
 		| (IsOptionalKeyOf<BaseType, Key> extends true
-			? `${Accumulator}${Key & (string | number)}`
+			? `${Key & (string | number)}`
 			: never)
+		// Add the prefix after recursion so TypeScript can reuse paths for the same type at the same depth.
 		| (GreaterThan<Options['maxRecursionDepth'], CurrentDepth> extends true // Limit the depth to prevent infinite recursion.
-			? _OptionalPaths<BaseType[Key], Options, `${Accumulator}${Key & (string | number)}.`, Sum<CurrentDepth, 1>>
+			? `${Key & (string | number)}.${_OptionalPaths<BaseType[Key], Options, Sum<CurrentDepth, 1>> & string}`
 			: never)
 };
 

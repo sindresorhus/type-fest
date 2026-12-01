@@ -111,6 +111,7 @@ expectTypeOf<Split<'a\r\nb\nc\r\n', '\r\n'>>().toBe<['a', 'b\nc', '']>();
 // Normalized literal inputs retain independent union members and generic option reductions.
 expectTypeOf<Split<Flavor<'api.v1' | 'api.v2', 'Text'>, '.'>>().toBe<['api', 'v1'] | ['api', 'v2']>();
 expectTypeOf<Split<any, any>>().toBe<string[]>();
+expectTypeOf<Split<any, ',', {strict: false}>>().toBe<[any] | [string, string]>();
 expectTypeOf<Split<never, never>>().toBe<never>();
 
 function _readSplitWithOptions<Input extends string, Options extends SplitOptions>(parts: Split<Input, '.', Options>): string[] {
@@ -155,6 +156,7 @@ expectTypeOf<Split<'a_b', '' | '_'>>().toBe<['a', '_', 'b'] | ['a', 'b']>();
 // Non-literal fragments retain the established non-strict behavior.
 expectTypeOf<Split<`${string}ab`, '', {strict: false}>>().toBe<[string, 'a', 'b']>();
 expectTypeOf<Split<`v${number}`, '', {strict: false}>>().toBe<['v', `${number}`]>();
+expectTypeOf<Split<`head::first::second::${number}::last::${string}`, '::', {strict: false}>>().toBe<['head', 'first', 'second', `${number}`, 'last', string]>();
 expectTypeOf<Split<any, ''>>().toBe<string[]>();
 expectTypeOf<Split<never, ''>>().toBe<never>();
 
@@ -166,6 +168,10 @@ expectTypeOf<LongCharacters[599]>().toBe<'a'>();
 expectTypeOf<LongCharacters[600]>().toBe<'X'>();
 expectTypeOf<LongCharacters[601]>().toBe<'b'>();
 expectTypeOf<LongCharacters[1200]>().toBe<'b'>();
+
+// Whole batches preserve both end fields beyond the one-match recursion limit.
+type WideRecord = `header::${StringRepeat<'field::', 1200>}checksum`;
+expectTypeOf<Split<WideRecord, '::'>>().toBe<['header', ...TupleOf<1200, 'field'>, 'checksum']>();
 
 function _constructKnownCharacters<Options extends SplitOptions>(characters: ['a', 'b']): Split<'ab', '', Options> {
 	return characters;

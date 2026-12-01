@@ -1,6 +1,6 @@
 import path from 'node:path';
-import fs from 'node:fs';
 import ts from 'typescript';
+import {getProjectIndexPath} from './project-index-path.js';
 
 const LINK_COMMENT = '// For `@link`';
 
@@ -39,19 +39,6 @@ const collectJSDocReferences = (sourceFile, checker) => {
 	visit(sourceFile);
 
 	return {linkTargets, symbols};
-};
-
-const findProjectRoot = filename => {
-	let projectRoot = path.dirname(filename);
-	while (projectRoot !== path.dirname(projectRoot)) {
-		if (fs.existsSync(path.join(projectRoot, 'package.json'))) {
-			break;
-		}
-
-		projectRoot = path.dirname(projectRoot);
-	}
-
-	return projectRoot;
 };
 
 // Maps each type exported from `index.d.ts` to the file that declares it.
@@ -254,7 +241,7 @@ export const jsdocLinkImportsRule = /** @type {const} */ ({
 					}
 
 					reportedNames.add(name);
-					exportFiles ??= getIndexExportFiles(program, checker, path.join(findProjectRoot(filename), 'index.d.ts'));
+					exportFiles ??= getIndexExportFiles(program, checker, getProjectIndexPath(filename));
 
 					const exportFile = exportFiles.get(name);
 					// Highlight only the name that the message shows.

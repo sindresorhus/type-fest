@@ -330,6 +330,20 @@ type LongMarkedTuple = [...TupleOf<600, 'before'>, {marker: true}, ...TupleOf<60
 expectTypeOf<ArrayReverse<LongMarkedTuple>>().toBe<[...TupleOf<600, 'after'>, {marker: true}, ...TupleOf<600, 'before'>]>();
 
 expectTypeOf<ArrayReverse<Readonly<LongMarkedTuple>>[600]>().toBe<{marker: true}>();
+
+// Reverse the suffix across full chunks and a remainder, then place the rest element before the reversed prefix.
+type LongSuffix = ['start', ...TupleOf<599, 'left'>, 'boundary', ...TupleOf<599, 'right'>, 'end'];
+expectTypeOf<ArrayReverse<readonly ['prefix', ...number[], ...LongSuffix]>>()
+	.toBe<readonly ['end', ...TupleOf<599, 'right'>, 'boundary', ...TupleOf<599, 'left'>, 'start', ...number[], 'prefix']>();
+
+function readWideReversedSuffix<Value>(value: ArrayReverse<readonly [...number[], ...TupleOf<49, string>, Value]>): Value {
+	return value[0];
+}
+
+function readWideReversedTuple<First, Last>(value: ArrayReverse<readonly [First, ...TupleOf<1000, string>, Last]>): [Last, First] {
+	return [value[0], value[1001]];
+}
+
 expectTypeOf<ArrayReverse<[1, 2, 3, 4, 5] | readonly ['a', 'b', 'c', 'd', 'e', 'f']>>().toBe<[5, 4, 3, 2, 1] | readonly ['f', 'e', 'd', 'c', 'b', 'a']>();
 expectTypeOf<[5, 4, 3, 2, 'a']>().not.toBeAssignableTo<ArrayReverse<[1, 2, 3, 4, 5] | ['a', 'b', 'c', 'd', 'e']>>();
 

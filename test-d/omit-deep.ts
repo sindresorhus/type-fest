@@ -1,5 +1,5 @@
 import {expectTypeOf} from 'nz';
-import type {DigitCharacter, LiteralUnion, OmitDeep, Opaque, Paths, Tagged} from '../index.d.ts';
+import type {DigitCharacter, IntRange, LiteralUnion, OmitDeep, Opaque, Paths, Tagged} from '../index.d.ts';
 
 declare class ClassA {
 	a: string;
@@ -471,3 +471,9 @@ expectTypeOf<OmitDeep<readonly [{keep: 1; drop: 2}] | [{keep: 3; drop: 4}], '0.d
 expectTypeOf<OmitDeep<readonly [1, 2] | [3, 4], `${number}`>>().toBe<readonly [] | []>();
 type MixedAccessRecords = ReadonlyArray<{secret: string; id: number}> | Array<{secret: number; id: string}>;
 expectTypeOf<OmitDeep<MixedAccessRecords, `${number}.secret`>>().toBe<ReadonlyArray<{id: number}> | Array<{id: string}>>();
+
+// Many independent paths can redact each route without hitting the recursion limit.
+type RouteName = `route${IntRange<0, 80>}`;
+type RouteCatalog = {[Route in RouteName]: {readonly id: Route; response: {body: {public: string; secret: number}}}};
+expectTypeOf<OmitDeep<RouteCatalog, `${RouteName}.response.body.secret`>>()
+	.toBe<{[Route in RouteName]: {readonly id: Route; response: {body: {public: string}}}}>();

@@ -1,0 +1,20 @@
+// @ts-check
+
+/**
+Finds the local declaration link and type name at the start of a README list item.
+@param {Parameters<NonNullable<import('@eslint/markdown').MarkdownRuleVisitor['listItem']>>[0]} node The list item to check.
+*/
+export const getTypeEntry = node => {
+	const paragraph = node.children.find(child => child.type === 'paragraph');
+	if (!paragraph) {
+		return undefined;
+	}
+
+	const [linkNode] = paragraph.children;
+	if (linkNode?.type !== 'link' || linkNode.url.startsWith('http') || !linkNode.url.endsWith('.d.ts')) {
+		return undefined;
+	}
+
+	const [inlineCodeNode] = linkNode.children;
+	return inlineCodeNode?.type === 'inlineCode' ? {paragraph, linkNode, typeName: inlineCodeNode.value} : undefined;
+};

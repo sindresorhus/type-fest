@@ -4,6 +4,7 @@ import type {IsEqual} from '../is-equal.d.ts';
 import type {IsNever} from '../is-never.d.ts';
 import type {Not} from '../not.d.ts';
 import type {Or} from '../or.d.ts';
+import type {TupleOf} from '../tuple-of.d.ts';
 import type {UnknownArray} from '../unknown-array.d.ts';
 import type {IfNotAnyOrNever} from './type.d.ts';
 
@@ -37,14 +38,48 @@ type B = StaticPartOfArray<A>;
 //=> [string, number, boolean]
 ```
 */
-export type StaticPartOfArray<T extends UnknownArray, Result extends UnknownArray = []> =
-	T extends unknown
-		? number extends T['length']
-			? T extends readonly [infer U, ...infer V]
-				? StaticPartOfArray<V, [...Result, U]>
-				: Result
-			: T
+export type StaticPartOfArray<Array_ extends UnknownArray> =
+	Array_ extends unknown
+		? number extends Array_['length']
+			? PrefixKeys extends keyof Array_
+				? SplitLeadingRequiredChunks<Array_> extends [infer Head extends UnknownArray, infer Rest extends UnknownArray]
+					? ReadStaticPart<Rest, Head>
+					: never
+				: ReadStaticPart<Array_>
+			: Array_
 		: never; // Should never happen
+
+type ReadStaticPart<Array_ extends UnknownArray, Result extends UnknownArray = []> = Array_ extends readonly [infer First, ...infer Rest]
+	? ReadStaticPart<Rest, [...Result, First]>
+	: Result;
+
+type PrefixChunk = TupleOf<50>;
+type PrefixKeys = keyof PrefixChunk & `${number}`;
+
+/**
+Splits off whole chunks of required positions before the rest element, leaving the remaining positions together.
+*/
+export type SplitLeadingRequiredChunks<Array_ extends UnknownArray> =
+	// Read chunks only if the copy keeps the input's shape and declares all of the positions in a chunk.
+	[PrefixKeys, [...Array_]] extends [keyof [...Array_], Array_]
+		? ReadPrefixChunks<Array_>
+		: [[], Array_];
+
+/**
+The callers handle the remaining prefix, the rest element, and the suffix.
+*/
+type ReadPrefixChunks<Array_ extends UnknownArray, Head extends UnknownArray = []> = PrefixKeys extends keyof Array_
+	? Array_ extends readonly [...PrefixChunk, ...infer Rest]
+		? ReadPrefixChunks<Rest, [...Head, ...ReadPositions<PrefixChunk, Array_>]>
+		: [Head, Array_]
+	: [Head, Array_];
+
+/**
+Reads positions from the input while keeping the result a tuple.
+*/
+type ReadPositions<Positions extends UnknownArray, Array_ extends UnknownArray> = {
+	[Key in keyof Positions]: Key extends keyof Array_ ? Array_[Key] : never;
+};
 
 /**
 Returns the variable, non-fixed-length portion of the given array, excluding static-length parts.
@@ -243,5 +278,36 @@ export type CountExactInArray<List extends UnknownArray, SearchType, Count exten
 		: List extends readonly [infer Head, ...infer Tail]
 			? CountExactInArray<Tail, SearchType, IsEqual<Head, SearchType> extends true ? [...Count, unknown] : Count>
 			: Count['length'];
+
+/**
+Drops a required prefix in one match, falling back to element-wise traversal for optional positions.
+*/
+export type DropLeadingElementsFromFixedArray<ArrayType extends UnknownArray, Count extends number, Exhausted extends UnknownArray> =
+	// Check the exact length so building a tuple cannot truncate a fractional index.
+	[TupleOf<Count>['length'], ArrayType] extends [Count, readonly [...TupleOf<Count>, ...infer Remaining]]
+		? Remaining
+		: DropLeadingElements<ArrayType, Count, Exhausted>;
+
+/**
+The elements of an array once the given number of leading ones is removed. An optional element counts as a position too.
+
+Returns `Exhausted` if the array ends before the count is reached.
+*/
+export type DropLeadingElements<ArrayType extends UnknownArray, Count extends number, Exhausted extends UnknownArray> =
+	// Give the per-position walk its own tail-recursion budget.
+	DropLeadingElementsRecursively<ArrayType, Count, Exhausted> extends infer Remaining extends UnknownArray ? Remaining : never;
+
+type DropLeadingElementsRecursively<
+	ArrayType extends UnknownArray,
+	Count extends number,
+	Exhausted extends UnknownArray,
+	Counter extends unknown[] = [],
+> = Counter['length'] extends Count
+	? ArrayType
+	: ArrayType extends readonly []
+		? Exhausted
+		: ArrayType extends readonly [unknown?, ...infer Rest]
+			? DropLeadingElementsRecursively<Rest, Count, Exhausted, [...Counter, unknown]>
+			: [];
 
 export {};

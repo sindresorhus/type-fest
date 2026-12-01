@@ -7,6 +7,7 @@ import type {IsNegative} from './numeric.d.ts';
 import type {_SplitOnRestElement} from './split-on-rest-element.d.ts';
 import type {Subtract} from './subtract.d.ts';
 import type {Sum} from './sum.d.ts';
+import type {TupleOf} from './tuple-of.d.ts';
 import type {UnknownArray} from './unknown-array.d.ts';
 
 /**
@@ -79,7 +80,10 @@ type ArrayAtImplementation<TArray extends UnknownArray, Index extends number> = 
 				: LessThan<9_007_199_254_740_991, Absolute<Index>> extends true
 					? undefined
 					: IsNegative<Index> extends true
-						? ArrayAtNegativeIndex<TArray, Index>
+						// A last-position read already takes one step and can infer a generic suffix.
+						? Index extends -1
+							? ArrayAtNegativeIndex<TArray, Index>
+							: ArrayAtFromEnd<TArray, Index>
 						: ArrayAtPositiveIndex<TArray, Index>
 			: never // Should never happen
 		: never; // Should never happen
@@ -99,6 +103,40 @@ type ArrayAtPositiveIndex<TArray extends UnknownArray, Index extends number> =
 					: Rest[number] | AfterRest[number] | undefined
 				: never // Should never happen
 			: never; // Should never happen
+
+/**
+Reads fixed tuples directly and skips required suffix positions in variadic tuples when inference preserves their shape.
+
+The result is wrapped so the fallback starts with its own recursion budget.
+*/
+type ArrayAtFromEnd<TArray extends UnknownArray, Index extends number> = [
+	TArray extends readonly [...infer Prefix, infer Last]
+		// Inference exposes a rest element even when the original tuple's length is generic.
+		? number extends Prefix['length']
+			? LessThan<Index, -25> extends true
+				// Skip a full group before entering the helper so a short suffix uses the original walk's full recursion budget.
+				? [TArray, [...Prefix, Last], `${Index}`] extends [readonly [...infer Rest, ...VariadicSuffixChunk], TArray, `${bigint}`]
+					? ArrayAtVariadicFromEnd<Rest, Sum<Index, 25>>
+					: ArrayAtNegativeIndex<TArray, Index>
+				: ArrayAtNegativeIndex<TArray, Index>
+			: [[...Prefix, Last], `${Index}`] extends [TArray, `${bigint}`]
+				? ArrayAtRequiredTuplePosition<TArray, Sum<TArray['length'], Index>>
+				: ArrayAtNegativeIndex<TArray, Index>
+		: ArrayAtNegativeIndex<TArray, Index>,
+][0];
+
+type VariadicSuffixChunk = TupleOf<25>;
+
+type ArrayAtVariadicFromEnd<TArray extends UnknownArray, Index extends number> =
+	// Skip a group only when every position in it is closer to the end than the requested index.
+	LessThan<Index, -25> extends true
+		? TArray extends readonly [...infer Rest, ...VariadicSuffixChunk]
+			? ArrayAtVariadicFromEnd<Rest, Sum<Index, 25>>
+			: ArrayAtNegativeIndex<TArray, Index>
+		: ArrayAtNegativeIndex<TArray, Index>;
+
+type ArrayAtRequiredTuplePosition<TArray extends UnknownArray, Position extends number> =
+	`${Position}` extends keyof TArray ? TArray[Position] : undefined;
 
 /**
 Recursion order for `ArrayAtNegativeIndex<['a', 'b', 'c', ...number[], 'd', 'e'], -5>`:

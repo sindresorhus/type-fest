@@ -178,6 +178,10 @@ expectTypeOf<StringLength<`${GeneratedLongText}${number}`>>().toBe<number>();
 declare const generatedText: GeneratedLongText;
 expectTypeOf(measureFields({short: 'id', generated: generatedText})).toBe<{readonly short: 2; readonly generated: 1800}>();
 
+// A long input retains its last digit and its separate short alternative.
+type LongTextWithRemainder = `${StringRepeat<'ab', 4999>}x`;
+expectTypeOf<StringLength<LongTextWithRemainder | 'id'>>().toBe<2 | 9999>();
+
 // Normalized enum unions and empty intersections retain every finite length.
 expectTypeOf<StringLength<Tagged<LengthText, 'Text'>>>().toBe<0 | 2 | 5>();
 expectTypeOf<StringLength<('a' | 'abcd') & {}>>().toBe<1 | 4>();

@@ -552,6 +552,12 @@ expectTypeOf({foo: {name: 'Ada', id: 1}}).toBeAssignableTo<MixedHeadObjectPick>(
 expectTypeOf({}).not.toBeAssignableTo<MixedHeadObjectPick>();
 expectTypeOf({foo: {name: 'Ada', id: 'wrong'}}).not.toBeAssignableTo<MixedHeadObjectPick>();
 
+// A narrow pattern can have its own selected field alongside two overlapping broader patterns.
+type TeamDirectoryEntry = {name: string; id: number; slug: string};
+type TeamDirectory = Record<`user-${string}` | `${string}-team` | `user-${string}-team`, TeamDirectoryEntry>;
+type TeamDirectoryPick = PickDeep<TeamDirectory, `user-${string}.name` | `${string}-team.id` | `user-${string}-team.slug`>;
+expectTypeOf<TeamDirectoryPick[`user-${string}-team`]['slug']>().toBe<string>();
+
 type MixedHeadArrayPick = PickDeep<Array<{name: string; id: number}>, `${number}.name` | '0.id'>;
 declare const mixedHeadArrayPick: MixedHeadArrayPick;
 expectTypeOf(mixedHeadArrayPick[0].id).toBe<number>();

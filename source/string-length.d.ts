@@ -48,12 +48,18 @@ export type StringLength<S extends string> = IfNotAnyOrNever<S, {
 	ifAny: number;
 }>;
 
-// The input is already a literal, so count ten characters at a time, then the remainder, without retaining them.
-type StringLengthImplementation<Value extends string, Counter extends unknown[] = []> =
+// Count one entry per group of ten characters, then append the remainder as the last decimal digit.
+type StringLengthImplementation<Value extends string, Tens extends unknown[] = []> =
 	Value extends `${string}${string}${string}${string}${string}${string}${string}${string}${string}${string}${infer Rest}`
-		? StringLengthImplementation<Rest, [...Counter, unknown, unknown, unknown, unknown, unknown, unknown, unknown, unknown, unknown, unknown]>
-		: Value extends `${string}${infer Rest}`
-			? StringLengthImplementation<Rest, [...Counter, unknown]>
-			: Counter['length'];
+		? StringLengthImplementation<Rest, [...Tens, unknown]>
+		: Tens extends []
+			? CountRemainingCharacters<Value>
+			: `${Tens['length']}${CountRemainingCharacters<Value>}` extends `${infer Length extends number}` ? Length : never;
+
+// The remainder has fewer than ten characters.
+type CountRemainingCharacters<Value extends string, Counter extends unknown[] = []> =
+	Value extends `${string}${infer Rest}`
+		? CountRemainingCharacters<Rest, [...Counter, unknown]>
+		: Counter['length'];
 
 export {};

@@ -4,7 +4,7 @@ import path from 'node:path';
 import {test} from 'node:test';
 import {Linter} from 'eslint';
 import tsParser from '@typescript-eslint/parser';
-import {code1, code2, createRuleTester, dedenter, errorAt as errorAt_, exportType, exportTypeAndOption, fence, jsdoc} from './testing-utilities.js';
+import {code1, code2, createFixtures, createRuleTester, dedenter, errorAt as errorAt_, exportType, exportTypeAndOption, fence, jsdoc} from './testing-utilities.js';
 import {validateJSDocCodeblocksRule} from './validate-jsdoc-codeblocks.js';
 
 const ruleTester = createRuleTester();
@@ -19,7 +19,7 @@ const invalidCodeblockErrorAt = props => errorAt_({...props, messageId: 'invalid
 const incorrectTwoslashTypeErrorAt = props => errorAt_({...props, messageId: 'incorrectTwoslashType'});
 const incorrectTwoslashFormatErrorAt = props => errorAt_({...props, messageId: 'incorrectTwoslashFormat'});
 
-test('validates source edits before the source is first imported by an example', async () => {
+test('uses unsaved source only for the examples in that file', async () => {
 	// A fresh environment ensures earlier examples have not already loaded the source from disk.
 	const {validateJSDocCodeblocksRule: freshRule} = await import('./validate-jsdoc-codeblocks.js?unloaded-source');
 	const linter = new Linter();
@@ -31,7 +31,9 @@ test('validates source edits before the source is first imported by an example',
 	}];
 	const filename = path.resolve(import.meta.dirname, '../source/trim.d.ts');
 	const results = ['unsaved', 'edited-again'].map(result => {
-		const code = `${jsdoc(fence(`import type {Trim} from 'type-fest';\ntype Value = Trim<' value '>;\n//=> '${result}'`))}\nexport type Trim<Value extends string> = '${result}';\nexport {};`;
+		const options = result === 'edited-again' ? '// @noUncheckedIndexedAccess: false\n' : '';
+		const example = `${options}import type {Trim} from 'type-fest';\ntype Value = Trim<' value '>;\n//=> '${result}'`;
+		const code = `${jsdoc(fence(example))}\nexport type Trim<Value extends string> = '${result}';\nexport {};`;
 		const valid = linter.verify(code, configuration, {filename});
 		const messages = linter.verify(code.replace(`//=> '${result}'`, '//=> never'), configuration, {filename});
 		return {valid, messages};
@@ -40,6 +42,54 @@ test('validates source edits before the source is first imported by an example',
 	assert.deepEqual(results.map(({messages}) => messages.length), [1, 1]);
 	assert.deepEqual(results.map(({messages}) => messages[0].messageId), ['incorrectTwoslashType', 'incorrectTwoslashType']);
 	assert.deepEqual(results.map(({messages}) => messages[0].fix.text), ['//=> \'unsaved\'', '//=> \'edited-again\'']);
+
+	const otherFile = exportType(jsdoc(fence('import type {Trim} from \'type-fest\';\ntype Value = Trim<\' value \'>;\n//=> \'value\'')));
+	assert.deepEqual(linter.verify(otherFile, configuration, {filename: 'other-examples.ts'}), []);
+});
+
+test('reads saved changes to declarations without examples', async t => {
+	const {validateJSDocCodeblocksRule: freshRule} = await import('./validate-jsdoc-codeblocks.js?saved-dependency');
+	const declaration = value => `export type Model = '${value}';\nexport {};`;
+	const {fixtureRoot, fixturePath, writeFixture} = createFixtures(cleanup => t.after(cleanup), {'model.d.ts': declaration('before')});
+	const linter = new Linter({cwd: fixtureRoot});
+	const configuration = [{
+		files: ['**/*.ts'],
+		languageOptions: {parser: tsParser},
+		plugins: {test: {rules: {validate: freshRule}}},
+		rules: {'test/validate': 'error'},
+	}];
+	const dependency = fixturePath('model.d.ts').replaceAll('\\', '/');
+	const filename = fixturePath('consumer.d.ts');
+	const example = exportType(jsdoc(fence(`import type {Model} from '${dependency}';\ntype Value = Model;\n//=> 'before'`)));
+	writeFixture('consumer.d.ts', example);
+
+	t.assert.deepStrictEqual(linter.verify(example, configuration, {filename}), []);
+	writeFixture('model.d.ts', declaration('after'));
+	t.assert.deepStrictEqual(linter.verify(declaration('after'), configuration, {filename: dependency}), []);
+	const messages = linter.verify(example, configuration, {filename});
+	t.assert.deepStrictEqual(messages.map(({messageId, fix}) => [messageId, fix.text]), [['incorrectTwoslashType', '//=> \'after\'']]);
+});
+
+test('requires examples to import global augmentations in their declaration file', t => {
+	const {fixtureRoot, fixturePath, writeFixture} = createFixtures(cleanup => t.after(cleanup), {});
+	const linter = new Linter({cwd: fixtureRoot});
+	const configuration = [{
+		files: ['**/*.ts'],
+		languageOptions: {parser: tsParser},
+		plugins: {test: {rules: {validate: validateJSDocCodeblocksRule}}},
+		rules: {'test/validate': 'error'},
+	}];
+	const filename = fixturePath('observable.d.ts');
+	const declaration = `declare global { interface SymbolConstructor { readonly observable: symbol } }\n${exportType(jsdoc(
+		fence('const observable = Symbol.observable;'),
+		fence('// @noUncheckedIndexedAccess: false\nconst observable = Symbol.observable;'),
+	))}`;
+	writeFixture('observable.d.ts', declaration);
+	const getMessages = source => linter.verify(source, configuration, {filename}).map(({message}) => message);
+	const expected = Array.from({length: 2}, () => 'Property \'observable\' does not exist on type \'SymbolConstructor\'.');
+
+	t.assert.deepStrictEqual(getMessages(declaration), expected);
+	t.assert.deepStrictEqual(getMessages(`${declaration}\n`), expected);
 });
 
 test('syntax errors suppress semantic errors in the same example', () => {

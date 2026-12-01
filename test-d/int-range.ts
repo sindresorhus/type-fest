@@ -181,6 +181,7 @@ expectTypeOf<IntRange<-5, 4, 9>>().toBe<-5>();
 expectTypeOf<IntRange<-5, 5, 9>>().toBe<-5 | 4>();
 expectTypeOf<IntRange<1, 4, -2>>().toBe<1 | 2 | 3>();
 expectTypeOf<IntRange<-2, 2, -2>>().toBe<-2 | -1 | 0 | 1>();
+expectTypeOf<IntRange<1, 999, 0>>().toBe<IntRange<1, 999>>();
 expectTypeOf<IntRange<3, 3, 10_000>>().toBe<never>();
 expectTypeOf<IntRange<3, 2, 10_000>>().toBe<never>();
 expectTypeOf<IntRange<-998, 999, 1_000_000>>().toBe<-998>();
@@ -215,6 +216,10 @@ type UnknownStep = IntRange<0, 5, unknown>;
 
 // A stepped interval keeps only reached positions, including the last partial step.
 expectTypeOf<IntRange<3, 22, 4>>().toBe<3 | 7 | 11 | 15 | 19>();
+
+// A wide stepped range keeps the starting offset and exclusive endpoint.
+type OddChannels = IntRange<1, 999, 2>;
+expectTypeOf<Extract<OddChannels, 0 | 1 | 2 | 511 | 512 | 513 | 997 | 998 | 999>>().toBe<1 | 511 | 513 | 997>();
 
 function makeRangeTable<const Value>(value: Value): Record<IntRange<2, 8, 2>, Value> {
 	return {2: value, 4: value, 6: value};

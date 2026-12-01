@@ -1,10 +1,4 @@
-import type {CollapseRestElement} from './internal/array.d.ts';
-import type {ApplyDefaultOptions} from './apply-default-options.d.ts';
-import type {IfNotAnyOrNever} from './internal/type.d.ts';
-import type {Not} from './not.d.ts';
-import type {IsAny} from './is-any.d.ts';
-import type {IsNever} from './is-never.d.ts';
-import type {Or} from './or.d.ts';
+import type {ArrayExtend} from './internal/array-extend.d.ts';
 import type {UnknownArray} from './unknown-array.d.ts';
 
 /**
@@ -43,10 +37,6 @@ export type SomeExtendOptions = {
 	```
 	*/
 	strictNever?: boolean;
-};
-
-type DefaultSomeExtendOptions = {
-	strictNever: true;
 };
 
 /**
@@ -99,35 +89,6 @@ type B = SomeExtend<['1'?, (2 | undefined)?], number | undefined>;
 @category Utilities
 @category Array
 */
-export type SomeExtend<TArray extends UnknownArray, Type, Options extends SomeExtendOptions = {}> =
-	IfNotAnyOrNever<TArray, {
-		// Infer the underlying array separately from metadata so tuple inference preserves fixed positions.
-		ifNot: TArray extends (infer Array_ extends UnknownArray) & Pick<TArray, Exclude<keyof TArray, keyof unknown[] | `${number}`>>
-			? _SomeExtend<Array_, Type, ApplyDefaultOptions<SomeExtendOptions, DefaultSomeExtendOptions, Options>>
-			: never;
-		ifAny: false;
-		ifNever: false;
-	}>;
-
-// Kept free of `IfNotAnyOrNever` so that it stays tail-recursive, which allows it to handle long arrays. An element that only partly matches makes the result a union with the rest of the search, which is not tail-recursive, so a long tuple of such elements can hit the instantiation depth limit.
-type _SomeExtend<TArray extends UnknownArray, Type, Options extends Required<SomeExtendOptions>> =
-	'0' extends keyof TArray
-		? TArray extends readonly [(infer First)?, ...infer Rest]
-			? IsNever<First> extends true
-				? Or<Or<IsNever<Type>, IsAny<Type>>, Not<Options['strictNever']>> extends true
-					// If target `Type` is also `never`, or is `any`, or `strictNever` is disabled, return `true`.
-					? true
-					: _SomeExtend<Rest, Type, Options>
-				// Keep the original constraint so generic matches stay unresolved without widening known non-matches.
-				: (First extends Type ? true : false) extends infer Matches extends (First extends Type ? true : false)
-					? Matches extends true
-						? true
-						: _SomeExtend<Rest, Type, Options>
-					: never
-			: never // Should never happen, since the first fixed element can always be inferred.
-		: TArray extends readonly []
-			? false
-			// Collapse only an unconsumed rest element and its fixed suffix.
-			: _SomeExtend<CollapseRestElement<TArray>, Type, Options>;
+export type SomeExtend<TArray extends UnknownArray, Type, Options extends SomeExtendOptions = {}> = ArrayExtend<TArray, Type, Options, true>;
 
 export {};

@@ -20,16 +20,12 @@ export const requireExportRule = /** @type {const} */ ({
 			return {};
 		}
 
-		let hasEmptyExport = false;
-
 		return {
-			'Program > ExportNamedDeclaration'(node) {
+			Program(node) {
 				// Check for a top-level `export {}`, because a namespace export does not make the file a module.
-				if (!node.declaration && node.specifiers.length === 0 && !node.source) {
-					hasEmptyExport = true;
-				}
-			},
-			'Program:exit'(node) {
+				const hasEmptyExport = node.body.some(statement => statement.type === 'ExportNamedDeclaration'
+					&& !statement.declaration && statement.specifiers.length === 0 && !statement.source);
+
 				if (!hasEmptyExport) {
 					context.report({
 						node,

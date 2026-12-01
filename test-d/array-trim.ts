@@ -268,6 +268,19 @@ type OptionalPadding = Partial<TupleOf<600, 0>>;
 expectTypeOf<ArrayTrimStart<OptionalPadding, 0>>().toBe<[]>();
 expectTypeOf<ArrayTrimEnd<OptionalPadding, 0>>().toBe<[]>();
 
+// Explicit undefined and implicit absence stay distinct inside a block of optional padding.
+type OptionalBlock = Partial<TupleOf<32, 0>>;
+type UndefinedBlock = Partial<TupleOf<32, 0 | undefined>>;
+type ExplicitUndefined = [value?: 0 | undefined];
+expectTypeOf<ArrayTrimStart<readonly [...leading: UndefinedBlock, value?: 0, ...trailing: UndefinedBlock], 0 | undefined>>()
+	.toBe<readonly [value?: 0, ...trailing: UndefinedBlock]>();
+expectTypeOf<ArrayTrimEnd<readonly [...OptionalBlock, ...ExplicitUndefined, ...OptionalBlock], 0, {condition: 'extends'}>>()
+	.toBe<readonly [...OptionalBlock, ...ExplicitUndefined]>();
+
+// Trimming zeros stops at an optional never, even inside a block of padding.
+expectTypeOf<ArrayTrimStart<readonly [...leading: OptionalBlock, absent?: never, ...trailing: OptionalBlock], 0, {condition: 'extends'}>>()
+	.toBe<readonly [absent?: never, ...trailing: OptionalBlock]>();
+
 // Rest trimming and optional positions preserve each union member's access.
 expectTypeOf<ArrayTrimStart<readonly [0, ...Array<0>] | [0, 1?], 0>>().toBe<readonly [] | [1?]>();
 expectTypeOf<ArrayTrimEnd<readonly [1, 0?, ...Array<0>] | [2, 0], 0>>().toBe<readonly [1] | [2]>();

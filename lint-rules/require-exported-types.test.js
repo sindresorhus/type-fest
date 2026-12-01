@@ -1,4 +1,4 @@
-import {test as runTest} from 'node:test';
+import {after, test as runTest} from 'node:test';
 import {Linter} from 'eslint';
 import tsParser from '@typescript-eslint/parser';
 import ts from 'typescript';
@@ -14,6 +14,7 @@ const indexContent = [
 	'export {type ExportedType} from \'./source/exported-type\';',
 	'export type {RenamedType as PublicType} from \'./source/renamed-type.d.ts\';',
 	'export type {DuplicateType} from \'./source/duplicate-other.d.ts\';',
+	'export type {Shared} from \'./source/duplicate-scoped.d.ts\';',
 	'export type {ChainIntermediate as ChainPublic} from \'./source/chain-barrel.d.ts\';',
 	'export * from \'./source/star-barrel.d.ts\';',
 	'export type {PublicInterface as ApiInterface} from \'./source/interface-type.d.ts\';',
@@ -32,7 +33,7 @@ const implementationContent = 'export const value = 1;\n';
 const testDeclarationContent = 'export type Test = number;\n';
 const libDeclarationContent = 'export interface LibTest {\n\tvalue: string;\n}\n';
 
-const {ruleTester, fixturePath} = createTypeAwareRuleTester({
+const {ruleTester, fixturePath} = createTypeAwareRuleTester(after, {
 	'package.json': `${packageContent}\n`,
 	'index.d.ts': indexContent,
 	'source/default-interface.d.ts': undefined,
@@ -41,6 +42,7 @@ const {ruleTester, fixturePath} = createTypeAwareRuleTester({
 	'source/renamed-type.d.ts': undefined,
 	'source/duplicate-other.d.ts': 'export type DuplicateType = string;\n',
 	'source/duplicate-missing.d.ts': undefined,
+	'source/duplicate-scoped.d.ts': undefined,
 	'source/chain-type.d.ts': undefined,
 	'source/chain-barrel.d.ts': 'export type {ChainType as ChainIntermediate} from \'./chain-type.d.ts\';\n',
 	'source/star-type.d.ts': undefined,
@@ -212,6 +214,11 @@ ruleTester.run('require-exported-types', requireExportedTypesRule, {
 			errors: [missingExportError('DuplicateType')],
 		},
 		{
+			code: 'export type Shared = number;\nexport namespace Scope {\n\texport type Shared = string;\n}\nexport import ScopedShared = Scope.Shared;\n',
+			filename: fixturePath('source/duplicate-scoped.d.ts'),
+			errors: [{...missingExportError('Shared'), line: 3}],
+		},
+		{
 			code: 'export interface DuplicatedInterface {value: boolean}\n',
 			filename: fixturePath('source/interface-missing.d.ts'),
 			errors: [missingExportError('DuplicatedInterface')],
@@ -239,7 +246,7 @@ ruleTester.run('require-exported-types', requireExportedTypesRule, {
 });
 
 runTest('reuses index exports within a TypeScript Program', t => {
-	const fixture = createFixtures({
+	const fixture = createFixtures(after, {
 		'package.json': '{}',
 		'index.d.ts': 'export type {First} from \'./source/first.d.ts\';\nexport type {Second} from \'./source/second.d.ts\';\n',
 		'alternate.d.ts': 'export type {First} from \'./source/first.d.ts\';\n',

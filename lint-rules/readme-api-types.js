@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import ts from 'typescript';
+import {getTypeEntry} from './readme-type-entry.js';
 
 /**
 The markdown heading node type from the rule visitor.
@@ -99,6 +100,18 @@ export const readmeApiTypesRule = {
 			return {};
 		}
 
+		/**
+		Checks for a level-two API heading.
+		@param {MarkdownHeading | undefined} heading The heading to check.
+		@returns {boolean} Whether the heading starts an API section.
+		*/
+		const isApiHeading = heading => heading?.depth === 2 && heading.children.find(child => child.type === 'text')?.value === 'API';
+		const sectionHeadings = context.sourceCode.ast.children.filter(node => node.type === 'heading').filter(heading => heading.depth <= 2);
+		const apiHeading = sectionHeadings.findLast(heading => isApiHeading(heading));
+		if (!apiHeading) {
+			return {};
+		}
+
 		const indexPath = path.join(path.dirname(context.filename), 'index.d.ts');
 
 		// Reuse source files within this pass, but reload them on the next lint invocation.
@@ -137,7 +150,8 @@ export const readmeApiTypesRule = {
 				return exportedTypes;
 			}
 
-			seen.add(filePath);
+			// Each child derives its own path, so a file re-exported by different branches is still resolved in each.
+			const ancestors = new Set(seen).add(filePath);
 
 			const sourceFile = getSourceFile(filePath);
 			/**
@@ -177,8 +191,7 @@ export const readmeApiTypesRule = {
 				}
 
 				const targetPath = path.resolve(path.dirname(filePath), statement.moduleSpecifier.text);
-				// Branch the visited set so a file re-exported more than once is still resolved again.
-				const targetTypes = getExportedTypes(targetPath, new Set(seen));
+				const targetTypes = getExportedTypes(targetPath, ancestors);
 
 				if (!exportClause) {
 					for (const [typeName, declaration] of targetTypes) {
@@ -198,73 +211,38 @@ export const readmeApiTypesRule = {
 
 		/**
 		The public types that the readme API section must list. `*Options` types and deprecated types are excluded.
-		@type {Set<string> | undefined}
+		@type {Set<string>}
 		*/
-		let requiredTypes;
-
-		/**
-		Returns the public types that the readme API section must list.
-		@returns {Set<string>} The required type names.
-		*/
-		const getRequiredTypes = () => {
-			if (requiredTypes) {
-				return requiredTypes;
-			}
-
-			requiredTypes = new Set();
-			if (!fs.existsSync(indexPath)) {
-				return requiredTypes;
-			}
-
+		const requiredTypes = new Set();
+		if (fs.existsSync(indexPath)) {
 			for (const [typeName, declaration] of getExportedTypes(indexPath)) {
 				if (!isExcludedType(typeName, declaration)) {
 					requiredTypes.add(typeName);
 				}
 			}
+		}
 
-			return requiredTypes;
-		};
-
-		let isInApiSection = false;
-		/**
-		@type {MarkdownHeading | undefined}
-		*/
-		let apiHeading;
 		const listedTypes = new Set();
 
 		return {
-			heading(node) {
-				if (node.depth > 2) {
-					return;
-				}
-
-				isInApiSection = node.depth === 2 && node.children.find(child => child.type === 'text')?.value === 'API';
-				if (isInApiSection) {
-					apiHeading = node;
-				}
-			},
 			listItem(node) {
-				if (!isInApiSection) {
+				if (context.sourceCode.getAncestors(node).some(ancestor => ancestor.type === 'blockquote')) {
 					return;
 				}
 
-				const paragraph = node.children.find(child => child.type === 'paragraph');
-				if (!paragraph) {
+				const [itemStart] = context.sourceCode.getRange(node);
+				const section = sectionHeadings.findLast(heading => context.sourceCode.getRange(heading)[0] < itemStart);
+				if (!isApiHeading(section)) {
 					return;
 				}
 
-				const [linkNode] = paragraph.children;
-				if (linkNode?.type !== 'link' || linkNode.url.startsWith('http') || !linkNode.url.endsWith('.d.ts')) {
+				const entry = getTypeEntry(node);
+				if (!entry) {
 					return;
 				}
 
-				const [inlineCodeNode] = linkNode.children;
-				if (inlineCodeNode?.type !== 'inlineCode') {
-					return;
-				}
-
-				const typeName = inlineCodeNode.value;
-				if (!getRequiredTypes().has(typeName)) {
+				const {linkNode, typeName} = entry;
+				if (!requiredTypes.has(typeName)) {
 					return;
 				}
 
@@ -280,11 +258,7 @@ export const readmeApiTypesRule = {
 				listedTypes.add(typeName);
 			},
 			'root:exit'() {
-				if (!apiHeading) {
-					return;
-				}
-
-				for (const typeName of getRequiredTypes()) {
+				for (const typeName of requiredTypes) {
 					if (!listedTypes.has(typeName)) {
 						context.report({
 							node: apiHeading,

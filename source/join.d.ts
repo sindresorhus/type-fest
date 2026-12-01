@@ -1,12 +1,10 @@
 import type {UnwrapBrandedPrimitive} from './unwrap-branded-primitive.d.ts';
+import type {NonNegativeIntegerSum} from './internal/numeric.d.ts';
 import type {JoinableItem} from './internal/string.d.ts';
 
 // `null` and `undefined` are treated uniquely in the built-in join method, in a way that differs from the default `toString` that would result in the type `${undefined}`. That's why we need to handle it specifically with this helper.
 // @see https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/join#description
-type NullishCoalesce<
-	Value extends JoinableItem,
-	Fallback extends string,
-> = Value extends undefined | null ? Fallback : Value extends object ? UnwrapBrandedPrimitive<Value> : Value;
+type JoinPart<Value extends JoinableItem> = Value extends undefined | null ? '' : Value extends object ? UnwrapBrandedPrimitive<Value> : Value;
 
 /**
 Join an array of strings and/or numbers using the given string as a delimiter.
@@ -64,8 +62,31 @@ export type Join<
 	Delimiter extends string,
 > = Delimiter extends unknown
 	// Select one delimiter for the whole recursion, so a union cannot mix separators in the result.
-	? JoinHelper<Items, Delimiter extends object ? UnwrapBrandedPrimitive<Delimiter> : Delimiter>
+	? (Delimiter extends object ? UnwrapBrandedPrimitive<Delimiter> : Delimiter) extends infer Separator extends string
+		// Walk short tuples directly to avoid the cost of checking their shape.
+		? '5' extends keyof Items
+			? number extends Items['length']
+				? JoinHelper<Items, Separator>
+				: Items extends readonly [...infer Elements extends JoinableItem[]]
+					// Use direct indexing only when the inferred required tuple reconstructs the input.
+					? Elements extends readonly [...JoinableItem[], JoinableItem] & Items
+						? JoinFixed<Elements, Separator>
+						: JoinHelper<Items, Separator>
+					: JoinHelper<Items, Separator>
+			: JoinHelper<Items, Separator>
+		: never
 	: never;
+
+// Keep the tuple intact and read one position at a time instead of inferring a new tail on every step.
+type JoinFixed<
+	Items extends readonly JoinableItem[],
+	Delimiter extends string,
+	Index extends number = 0,
+	Result extends string = '',
+	NextIndex extends number = NonNegativeIntegerSum<Index, 1>,
+> = NextIndex extends Items['length']
+	? `${Result}${JoinPart<Items[Index]>}`
+	: JoinFixed<Items, Delimiter, NextIndex, `${Result}${JoinPart<Items[Index]>}${Delimiter}`>;
 
 type JoinHelper<
 	Items extends readonly JoinableItem[],
@@ -77,22 +98,22 @@ type JoinHelper<
 > = Items extends readonly []
 	? `${Result}${Suffix}`
 	: Items extends readonly [JoinableItem?]
-		? `${Result}${NullishCoalesce<Items[0], ''>}${Suffix}`
+		? `${Result}${JoinPart<Items[0]>}${Suffix}`
 		: Items extends readonly [
 			infer First extends JoinableItem,
 			...infer Tail extends readonly JoinableItem[],
 		]
 			? [] extends Tail
 				// A rest element can contain no items, in which case there is no separator after the first item.
-				? `${Result}${NullishCoalesce<First, ''>}${Delimiter}${JoinHelper<Tail, Delimiter>}${Suffix}` | `${Result}${NullishCoalesce<First, ''>}${Suffix}`
-				: JoinHelper<Tail, Delimiter, `${Result}${NullishCoalesce<First, ''>}${Delimiter}`, Suffix>
+				? `${Result}${JoinPart<First>}${Delimiter}${JoinHelper<Tail, Delimiter>}${Suffix}` | `${Result}${JoinPart<First>}${Suffix}`
+				: JoinHelper<Tail, Delimiter, `${Result}${JoinPart<First>}${Delimiter}`, Suffix>
 			: Items extends readonly [
 				...infer Head extends readonly JoinableItem[],
 				infer Last extends JoinableItem,
 			]
 				? [] extends Head
-					? `${Result}${JoinHelper<Head, Delimiter>}${Delimiter}${NullishCoalesce<Last, ''>}${Suffix}` | `${Result}${NullishCoalesce<Last, ''>}${Suffix}`
-					: JoinHelper<Head, Delimiter, Result, `${Delimiter}${NullishCoalesce<Last, ''>}${Suffix}`>
+					? `${Result}${JoinHelper<Head, Delimiter>}${Delimiter}${JoinPart<Last>}${Suffix}` | `${Result}${JoinPart<Last>}${Suffix}`
+					: JoinHelper<Head, Delimiter, Result, `${Delimiter}${JoinPart<Last>}${Suffix}`>
 				: '0' extends keyof Items
 					? Items extends readonly [JoinableItem?, ...infer Tail extends readonly JoinableItem[]]
 						// A fixed optional slot can be absent or a hole; making its read value required lets the same traversal account for both.

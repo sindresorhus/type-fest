@@ -1,8 +1,9 @@
+import {after} from 'node:test';
 import markdown from '@eslint/markdown';
 import {createRuleTester, createFixtures, dedenter, errorAt} from './testing-utilities.js';
 import {readmeApiTypesRule} from './readme-api-types.js';
 
-const {fixturePath} = createFixtures({
+const {fixturePath} = createFixtures(after, {
 	'index.d.ts': dedenter`
 		export type {Listed, SecondListed} from './source/listed.d.ts';
 		export type {Missing} from './source/missing.d.ts';
@@ -118,6 +119,15 @@ ruleTester.run('readme-api-types', readmeApiTypesRule, {
 		testCase({
 			code: `## Types\n\n${entries.join('\n')}`,
 		}),
+		testCase({
+			code: '> ## API\n\nSome quoted text.',
+		}),
+		testCase({
+			code: `## API\n\n> ## Example\n\n${entries.join('\n')}`,
+		}),
+		testCase({
+			code: `${apiList(entries)}\n\n> ## Sample\n>\n> - [\`Listed\`](source/listed.d.ts) - Sample.`,
+		}),
 		// A list item that does not start with a link is ignored.
 		testCase({
 			code: apiList([...entries, '- Some unrelated note.']),
@@ -132,6 +142,10 @@ ruleTester.run('readme-api-types', readmeApiTypesRule, {
 		// A public type without an entry.
 		testCase({
 			code: apiList(without('Missing')),
+			errors: [{messageId: 'missingType', data: {typeName: 'Missing'}}],
+		}),
+		testCase({
+			code: `${apiList(without('Missing'))}\n\n> - [\`Missing\`](source/missing.d.ts) - Sample.`,
 			errors: [{messageId: 'missingType', data: {typeName: 'Missing'}}],
 		}),
 		// A public type with more than one entry reports the later entry.

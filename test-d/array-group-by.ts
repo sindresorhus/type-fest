@@ -140,6 +140,18 @@ expectTypeOf<ArrayGroupBy<[{kind: 'a'}] | readonly [{kind: 'b'}], 'kind'>>().toB
 expectTypeOf<ArrayGroupBy<TupleOf<300, {kind: 'a'}>, 'kind'>['a']['length']>().toBe<300>();
 expectTypeOf<ArrayGroupBy<[...TupleOf<100, {kind: 'a'}>, ...TupleOf<100, {kind: 'b'}>], 'kind'>['b']['length']>().toBe<100>();
 
+// Distant numeric and string aliases share a group in input order.
+type MiddleRows = TupleOf<640, {kind: 'middle'}>;
+type WideRows = readonly [{kind: 0; path: '/first'}, ...MiddleRows, {kind: '0'; path: '/last'}];
+expectTypeOf<ArrayGroupBy<WideRows, 'kind'>>().toBe<{
+	0: readonly [{kind: 0; path: '/first'}, {kind: '0'; path: '/last'}];
+	middle: Readonly<MiddleRows>;
+}>();
+
+function rejectWideGenericGroup<Group extends PropertyKey>(groups: ArrayGroupBy<readonly [{kind: string}, ...TupleOf<60, {kind: 'fixed'}>, {kind: Group}], 'kind'>): never {
+	return groups;
+}
+
 // Assignability and access.
 expectTypeOf<ArrayGroupBy<Readonly<Routes>, 'method'>>().not.toBeAssignableTo<ArrayGroupBy<Routes, 'method'>>();
 expectTypeOf<ArrayGroupBy<Routes, 'method'>>().toBeAssignableTo<ArrayGroupBy<Readonly<Routes>, 'method'>>();

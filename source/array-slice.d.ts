@@ -3,7 +3,7 @@ import type {LessThanOrEqual} from './less-than-or-equal.d.ts';
 import type {GreaterThanOrEqual} from './greater-than-or-equal.d.ts';
 import type {GreaterThan} from './greater-than.d.ts';
 import type {IsNegative, PositiveInfinity} from './numeric.d.ts';
-import type {HasNoStaticElements, MaxLength} from './internal/index.d.ts';
+import type {DropLeadingElementsFromFixedArray, HasNoStaticElements, MaxLength} from './internal/index.d.ts';
 import type {TupleMin} from './tuple-min.d.ts';
 import type {UnwrapBrandedPrimitive} from './unwrap-branded-primitive.d.ts';
 import type {IsReadonlyArray} from './is-readonly-array.d.ts';
@@ -181,24 +181,13 @@ type ArraySliceByPositiveTuple<
 	End extends number,
 > = (Start extends 0
 	? Array_
-	// Skip a required prefix at once. The exact length check prevents `TupleOf` from truncating a fractional index.
-	: [TupleOf<Start>['length'], Array_] extends [Start, readonly [...TupleOf<Start>, ...infer Remaining]]
-		? Remaining
-		: DropLeadingElements<Array_, Start>) extends infer Dropped extends readonly unknown[]
+	// Only a fractional count runs past the end, since the range is clamped to the length.
+	: DropLeadingElementsFromFixedArray<Array_, Start, never>) extends infer Dropped extends readonly unknown[]
 	// Compare the copy's length because spreading an intersection can lose its fixed length. A complete remainder needs no element-by-element rebuild.
 	? MaxLength<[...Dropped]> extends Subtract<End, Start>
 		? [...Dropped]
 		: TakeLeadingElements<Dropped, Subtract<End, Start>>
 	: never; // Should never happen
-
-type DropLeadingElements<Array_ extends readonly unknown[], Count extends number, Counter extends unknown[] = []> =
-	Counter['length'] extends Count
-		? Array_
-		: Array_ extends readonly []
-			? never // Only a fractional count runs past the end, since the range is clamped to the length
-			: Array_ extends readonly [(unknown)?, ...infer Rest]
-				? DropLeadingElements<Rest, Count, [...Counter, unknown]>
-				: [];
 
 /**
 Copy a required prefix in one match, falling back to element-wise traversal for optional positions.

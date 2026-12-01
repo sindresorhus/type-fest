@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import {after, test} from 'node:test';
 import {Linter} from 'eslint';
 import tsParser from '@typescript-eslint/parser';
 import ts from 'typescript';
@@ -8,7 +8,7 @@ import {jsdocLinkImportsRule} from './jsdoc-link-imports.js';
 
 const linkComment = '// For `@link`';
 
-const {ruleTester, fixtureRoot, fixturePath} = createTypeAwareRuleTester({
+const {ruleTester, fixtureRoot, fixturePath} = createTypeAwareRuleTester(after, {
 	'package.json': '{\n\t"name": "jsdoc-link-imports-fixture"\n}\n',
 	'index.d.ts': dedenter`
 		export type {Target} from './source/target.d.ts';
@@ -1321,7 +1321,7 @@ test('resolves each JSDoc root once while checking complete member targets', t =
 		export type Example = string;
 		export {};
 	`;
-	const fixture = createFixtures({
+	const fixture = createFixtures(after, {
 		'package.json': '{}',
 		'source/target.d.ts': 'export type Target = string;\n',
 		'source/references.d.ts': code,

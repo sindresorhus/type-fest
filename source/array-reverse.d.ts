@@ -1,6 +1,8 @@
+import type {ArrayChunk} from './array-chunk.d.ts';
 import type {If} from './if.d.ts';
 import type {IsReadonlyArray} from './is-readonly-array.d.ts';
 import type {IfNotAnyOrNever} from './internal/type.d.ts';
+import type {TupleOf} from './tuple-of.d.ts';
 import type {UnknownArray} from './unknown-array.d.ts';
 
 /**
@@ -54,11 +56,35 @@ type E = ArrayReverse<[string?, number?, ...boolean[]]>;
 */
 export type ArrayReverse<TArray extends UnknownArray> = IfNotAnyOrNever<TArray, {
 	ifNot: TArray extends unknown // For distributing `TArray`
-		? _ArrayReverse<TArray> extends infer Result
+		// Chunking a fixed tuple pays off once there are at least 1000 declared positions.
+		? ('999' extends keyof TArray ? ReverseWideArray<TArray> : _ArrayReverse<TArray>) extends infer Result
 			? If<IsReadonlyArray<TArray>, Readonly<Result>, Result>
 			: never // Should never happen
 		: never; // Should never happen
 }>;
+
+/**
+Use chunks for wide required tuples when the inferred elements can reconstruct the input.
+*/
+type ReverseWideArray<Items extends UnknownArray> = number extends Items['length']
+	? _ArrayReverse<Items>
+	: Items extends readonly [...infer Elements]
+		? Elements extends readonly [...unknown[], unknown] & Items
+			? ReverseChunks<ArrayChunk<Elements, 50>>
+			: _ArrayReverse<Items>
+		: _ArrayReverse<Items>;
+
+/**
+Reverse each chunk with the usual traversal, then prepend it to reverse the chunk order too.
+*/
+type ReverseChunks<Chunks extends readonly UnknownArray[], Result extends UnknownArray = []> =
+	Chunks extends readonly [infer First extends UnknownArray, ...infer Rest extends readonly UnknownArray[]]
+		? _ArrayReverse<First> extends infer Reversed extends UnknownArray
+			? ReverseChunks<Rest, [...Reversed, ...Result]>
+			: never
+		: Result;
+
+type ReverseSuffixChunk = TupleOf<50>;
 
 type _ArrayReverse<
 	TArray extends UnknownArray,
@@ -84,11 +110,21 @@ type _ArrayReverse<
 				: never // Should never happen, since `readonly [(infer First)?, ...infer Rest]` is a top-type for arrays.
 		// Enters this branch, if `TArray` is empty (e.g., `[]`),
 		// or `TArray` contains no non-rest elements preceding the rest element (e.g., `[...string[]]` or `[...string[], string]`).
-		: TArray extends readonly [...infer Rest, infer First, infer Second, infer Third, infer Fourth, infer Fifth]
-			// Consume five required suffix elements at once to reduce recursion and tuple slicing.
-			? _ArrayReverse<Rest, BeforeRestAcc, [...AfterRestAcc, Fifth, Fourth, Third, Second, First], Result>
-			: TArray extends readonly [...infer Rest, infer Last]
-				? _ArrayReverse<Rest, BeforeRestAcc, [...AfterRestAcc, Last], Result> // Accumulate elements that are present after the rest element in reverse order.
-				: Result | [...AfterRestAcc, ...TArray, ...BeforeRestAcc]; // Add the rest element between the accumulated elements.
+		// Check the suffix length before copying the input to verify that its shape is preserved.
+		: (TArray extends readonly [...unknown[], ...ReverseSuffixChunk] ? [...TArray] : unknown) extends TArray
+			? TArray extends readonly [...infer Rest, ...ReverseSuffixChunk]
+				// Infer the fixed suffix separately so the compiler uses its known length.
+				? TArray extends readonly [...unknown[], ...infer Suffix extends ReverseSuffixChunk]
+					? _ArrayReverse<Suffix> extends infer Reversed extends UnknownArray
+						? _ArrayReverse<Rest, BeforeRestAcc, [...AfterRestAcc, ...Reversed], Result>
+						: never
+					: never
+				: never
+			: TArray extends readonly [...infer Rest, infer First, infer Second, infer Third, infer Fourth, infer Fifth]
+				// Consume five required suffix elements at once to reduce recursion and tuple slicing.
+				? _ArrayReverse<Rest, BeforeRestAcc, [...AfterRestAcc, Fifth, Fourth, Third, Second, First], Result>
+				: TArray extends readonly [...infer Rest, infer Last]
+					? _ArrayReverse<Rest, BeforeRestAcc, [...AfterRestAcc, Last], Result> // Accumulate elements that are present after the rest element in reverse order.
+					: Result | [...AfterRestAcc, ...TArray, ...BeforeRestAcc]; // Add the rest element between the accumulated elements.
 
 export {};

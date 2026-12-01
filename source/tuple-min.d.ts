@@ -1,7 +1,7 @@
-import type {LessThan} from './less-than.d.ts';
-import type {PositiveInfinity} from './numeric.d.ts';
-import type {UnwrapBrandedPrimitive} from './unwrap-branded-primitive.d.ts';
-import type {IsAny} from './is-any.d.ts';
+import type {TupleExtremum} from './internal/tuple-extremum.d.ts';
+import type {LessThan} from './less-than.d.ts'; // For `@link`
+import type {PositiveInfinity} from './numeric.d.ts'; // For `@link`
+import type {UnwrapBrandedPrimitive} from './unwrap-branded-primitive.d.ts'; // For `@link`
 import type {TupleMax} from './tuple-max.d.ts'; // For `@link`
 import type {UnionMin} from './union-min.d.ts'; // For `@link`
 
@@ -40,30 +40,6 @@ The implementation compares each element with the current minimum, without count
 @category Array
 @category Numeric
 */
-export type TupleMin<Tuple extends readonly number[]> = IsAny<Tuple> extends true
-	? any
-	: Tuple extends unknown
-		? number extends Tuple['length']
-			? number
-			: `${number}` extends `${UnwrapBrandedPrimitive<Tuple[number]>}`
-				// `any` is printed as `${string}`, so it reaches this branch too.
-				? IsAny<Tuple[number]> extends true ? any : number
-				: Tuple extends readonly [infer First extends number, ...infer Rest extends number[]]
-					// The comparisons accept branded values, so the brands are removed only from the result.
-					? UnwrapBrandedPrimitive<TupleMinImplementation<Rest, First>>
-					// The empty tuple returns the identity element of the minimum, not `never`. `Math.min()` returns `Infinity` at runtime, so `never` would mark reachable code as unreachable. `never` would also disappear from a union, so `TupleMin<[] | [2, 5]>` would be `2` and hide the empty case, and it would look like a `never` input. The identity keeps `TupleMin<[...A, ...B]>` equal in value to `TupleMin<[TupleMin<A>, TupleMin<B>]>` when `A` or `B` is empty, in the same way that `AndAll<[]>` is `true`.
-					: PositiveInfinity
-		: never;
-
-type TupleMinImplementation<Tuple extends readonly number[], Result extends number> = Tuple extends readonly [infer First extends number, ...infer Rest extends number[]]
-	// Compare each candidate and accumulated value separately so a possible win does not disappear into `boolean`.
-	? First extends unknown
-		? Result extends unknown
-			? LessThan<First, Result> extends true
-				? TupleMinImplementation<Rest, First>
-				: TupleMinImplementation<Rest, Result>
-			: never // Should never happen
-		: never // Should never happen
-	: Result;
+export type TupleMin<Tuple extends readonly number[]> = TupleExtremum<Tuple, 'minimum'>;
 
 export {};

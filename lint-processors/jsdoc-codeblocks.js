@@ -7,7 +7,7 @@ import {getCodeblocks} from '../lint-rules/codeblocks.js';
 */
 
 /**
-@typedef {{lineOffset: number, characterOffset: number, indent: string, originalCode: string}} CodeblockData
+@typedef {{text: string, lineOffset: number, characterOffset: number, indent: string, originalCode: string}} CodeblockData
 @type {Map<string, CodeblockData[]>}
 */
 const codeblockDataPerFile = new Map();
@@ -57,20 +57,17 @@ export const jsdocCodeblocksProcessor = {
 			return [text];
 		}
 
-		const ast = tsParser.parse(text);
+		// ESLint applies fixes to source text after removing its BOM.
+		const ast = tsParser.parse(text.replace(/^\u{FEFF}/v, ''));
 
 		const jsdocComments = ast.comments.filter(
 			comment => comment.type === 'Block' && comment.value.startsWith('*'),
 		);
 
 		/**
-		@type {(string | Linter.ProcessorFile)[]}
-		*/
-		const files = [text]; // First entry is for the entire file
-		/**
 		@type {CodeblockData[]}
 		*/
-		const allCodeblocksData = [];
+		const codeblocks = [];
 
 		// All codeblocks in all JSDoc comments in the file
 		// Consume every fenced block before filtering languages, so an ignored closing fence cannot become an opening fence.
@@ -98,13 +95,9 @@ export const jsdocCodeblocksProcessor = {
 				.map(line => line.startsWith(indent) ? line.slice(indentSize) : line)
 				.join('\n');
 
-			files.push({
-				text: dedentedCode,
-				filename: `${files.length}.ts`, // Final filename example: `/path/to/type-fest/source/and.d.ts/1_1.ts`
-			});
-
 			const linesBeforeMatch = comment.value.slice(0, match.index).split('\n').length - 1;
-			allCodeblocksData.push({
+			codeblocks.push({
+				text: dedentedCode,
 				lineOffset: comment.loc.start.line + linesBeforeMatch,
 				characterOffset: comment.range[0] + match.codeStart + 2, // +2 because `comment.value` doesn't include the starting `/*`
 				indent,
@@ -112,9 +105,10 @@ export const jsdocCodeblocksProcessor = {
 			});
 		}
 
-		codeblockDataPerFile.set(filename, allCodeblocksData);
+		codeblockDataPerFile.set(filename, codeblocks);
 
-		return files;
+		// First entry is for the entire file. A virtual filename becomes `/path/to/type-fest/source/and.d.ts/1_1.ts` in ESLint.
+		return [text, ...codeblocks.map(({text: code}, index) => ({text: code, filename: `${index + 1}.ts`}))];
 	},
 
 	/**
@@ -169,11 +163,10 @@ export const jsdocCodeblocksProcessor = {
 			for (const message of codeblockMessages) {
 				message.column += originalLines[message.line - 1]?.startsWith(indent) ? indent.length : 0;
 
-				if (typeof message.endColumn === 'number' && message.endColumn > 1) {
-					// An `endColumn` of `1` indicates the error actually ended on the previous line since it's exclusive.
-					// So, adding `indent.length` in this case would incorrectly move the error marker into the indentation.
-					// Therefore, the indentation length is only added when `endColumn` is greater than `1`.
-					message.endColumn += originalLines[(message.endLine ?? message.line) - 1]?.startsWith(indent) ? indent.length : 0;
+				const endLine = message.endLine ?? message.line;
+				if (typeof message.endColumn === 'number' && (message.endColumn > 1 || endLine === message.line)) {
+					// An exclusive endpoint at column 1 of a following line marks the end of the previous line. Keep it before the indentation.
+					message.endColumn += originalLines[endLine - 1]?.startsWith(indent) ? indent.length : 0;
 				}
 
 				message.line += lineOffset;

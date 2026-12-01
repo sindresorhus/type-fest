@@ -8,6 +8,8 @@ import type {TupleMin} from './tuple-min.d.ts';
 import type {UnwrapBrandedPrimitive} from './unwrap-branded-primitive.d.ts';
 import type {IntClosedRange} from './int-closed-range.d.ts'; // For `@link`
 import type {ArrayIndices} from './array-indices.d.ts';
+import type {NonNegativeIntegerSum} from './internal/numeric.d.ts';
+import type {PositiveNumericStringGt} from './internal/string.d.ts';
 
 /**
 Generate a union of numbers between a specified start (inclusive) and end (exclusive), with an optional step.
@@ -103,31 +105,32 @@ type PrivateNegativeIntRange<
 				: never;
 
 /**
-The actual implementation of `IntRange`. It's private because it has some arguments that don't need to be exposed.
+Build the non-negative portion of `IntRange` from the normalized endpoint tuples.
+
+A negative end is an empty tuple, so there are no indices at or above the starting offset.
 */
 type PrivateIntRange<
 	Start extends number,
 	End extends number,
 	Step extends number,
-	// The gap between each number, gap = step - 1
+	// Subtraction rejects fractional and exponential steps.
 	Gap extends number = Subtract<Step, 1>,
-	// Count positions from `Start` without storing generated values in the tuple.
-	Counter extends unknown[] = TupleOf<Start>,
-	EndLengthTuple extends unknown[] = TupleOf<End>,
-	// Compare the endpoint tuples directly instead of adding arithmetic instantiations.
-	// `TupleOf` represents a negative length as an empty tuple, so a negative `End` must be detected before comparing the tuple lengths
-	// Recursive calls pass `false` because reversal only depends on the initial bounds; the termination checks below still handle reaching or overshooting `End` without repeating this tuple comparison
-	IsReversed extends boolean = IsNegative<End> extends true ? true : Counter extends [...EndLengthTuple, unknown, ...unknown[]] ? true : false,
-	// The values reached while advancing the counter.
-	Result extends number = never,
-> = IsReversed extends true
-	? never
-	: Gap extends 0
-	// Without a step, subtract the prefix's indices from the endpoint's indices instead of building a tuple for every value. Both tuples already have normalized lengths, so branded bounds keep the same exclusive endpoint.
-		? Result | Exclude<ArrayIndices<EndLengthTuple>, ArrayIndices<Counter>>
-	// Handle the case that with `Step`; a gap larger than the end only needs enough padding to reach it.
-		: Counter extends [...EndLengthTuple, ...unknown[]] // The result of "Counter[length] >= End", because the `...TupleOf<Gap>` maybe make `Counter` too long.
-			? Result
-			: PrivateIntRange<Start, End, Step, Gap, [...Counter, unknown, ...TupleOf<TupleMin<[Gap, EndLengthTuple['length']]>>], EndLengthTuple, false, Result | Counter['length']>;
+	Prefix extends UnknownArray = TupleOf<Start>,
+	EndTuple extends UnknownArray = TupleOf<End>,
+> = Gap extends number
+	? `${UnwrapBrandedPrimitive<Step>}` extends '0' | '1' | `-${string}`
+		// Without a gap, subtract the prefix's indices from the endpoint's indices. Their normalized lengths preserve the exclusive endpoint for branded bounds.
+		? Exclude<ArrayIndices<EndTuple>, ArrayIndices<Prefix>>
+		: EndTuple extends [...Prefix, unknown, ...unknown[]]
+			// A stride larger than the end only needs to reach it.
+			? CollectSteppedIndices<Prefix['length'], EndTuple['length'], TupleMin<[Step, EndTuple['length']]>>
+			: never
+	: never;
+
+// Advance the numeric index directly to avoid rebuilding a longer counter tuple on every step.
+type CollectSteppedIndices<Current extends number, End extends number, Stride extends number, Result extends number = never> =
+	PositiveNumericStringGt<`${End}`, `${Current}`> extends true
+		? CollectSteppedIndices<NonNegativeIntegerSum<Current, Stride>, End, Stride, Result | Current>
+		: Result;
 
 export {};

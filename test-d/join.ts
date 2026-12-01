@@ -136,6 +136,7 @@ expectTypeOf<Join<['a'], never>>().toBe<never>();
 
 // A long tuple does not hit the recursion limit.
 expectTypeOf<Join<TupleOf<200, 'a'>, '.'>>().toBe<`${StringRepeat<'a.', 199>}a`>();
+expectTypeOf<Join<readonly [...segments: TupleOf<998, 'a'>, tail: 'b'], '.'>>().toBe<`${StringRepeat<'a.', 998>}b`>();
 expectTypeOf<Join<[...TupleOf<200, 'a'>, ...string[]], '.'>>().toBe<`${StringRepeat<'a.', 199>}a` | `${StringRepeat<'a.', 200>}${string}`>();
 
 // A long required suffix is handled as efficiently as a long prefix.
@@ -215,6 +216,10 @@ expectTypeOf<Join<readonly [Tagged<'a', 'Part'>?, Tagged<2, 'Part'>?], Tagged<':
 	.toBe<'' | 'a' | ':' | ':2' | 'a:' | 'a:2'>();
 
 function _readJoinedString<Items extends ReadonlyArray<string | number | bigint | boolean | null | undefined>, Delimiter extends string>(value: Join<Items, Delimiter>): string {
+	return value;
+}
+
+function _readJoinedFixedTuple<Part extends string>(value: Join<readonly ['header', Part, 1, 2, 3, 4, 'footer'], ':'>): `header:${string}:1:2:3:4:footer` {
 	return value;
 }
 

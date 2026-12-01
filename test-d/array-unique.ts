@@ -1,5 +1,5 @@
 import {expectTypeOf} from 'nz';
-import type {ArrayUnique, TupleOf} from '../index.d.ts';
+import type {ArrayUnique, IndexTuple, TupleOf} from '../index.d.ts';
 
 expectTypeOf<ArrayUnique<['id', 'name', 'id']>>().toBe<['id', 'name']>();
 expectTypeOf<ArrayUnique<[1, 2, 1, 3, 2]>>().toBe<[1, 2, 3]>();
@@ -16,6 +16,7 @@ expectTypeOf<ArrayUnique<[typeof first, typeof second, typeof first]>>().toBe<[t
 // Deduplication compares exact types, not assignability or runtime object identity.
 expectTypeOf<ArrayUnique<[string, 'a', string]>>().toBe<[string, 'a']>();
 expectTypeOf<ArrayUnique<[1 | 2, 1, 1 | 2]>>().toBe<[1 | 2, 1]>();
+expectTypeOf<ArrayUnique<[1, 2, 1 | 2, 2 | 3, 1, 2 | 1]>>().toBe<[1, 2, 1 | 2, 2 | 3]>();
 expectTypeOf<ArrayUnique<[{value: 1}, {value: 1}, {value: 2}]>>().toBe<[{value: 1}, {value: 2}]>();
 expectTypeOf<ArrayUnique<[[1], readonly [1], [1], readonly [1]]>>().toBe<[[1], readonly [1]]>();
 expectTypeOf<ArrayUnique<[any, never, unknown, any, never, unknown]>>().toBe<[any, never, unknown]>();
@@ -73,6 +74,8 @@ expectTypeOf<ArrayUnique<[1, 1] | string[]>>().toBe<[1] | string[]>();
 // Long tuples.
 expectTypeOf<ArrayUnique<TupleOf<500, 'a'>>>().toBe<['a']>();
 expectTypeOf<ArrayUnique<[...TupleOf<100, 'a'>, 'b', ...TupleOf<100, 'a'>, 'c']>>().toBe<['a', 'b', 'c']>();
+type FieldPositions = IndexTuple<TupleOf<425>>;
+expectTypeOf<ArrayUnique<readonly [...FieldPositions, 0, 100]>>().toBe<Readonly<FieldPositions>>();
 
 // Batches skip only exact adjacent duplicates, preserving distinct types within them.
 expectTypeOf<ArrayUnique<[0, 0, 0, any, 0, 0]>>().toBe<[0, any]>();
@@ -83,6 +86,10 @@ expectTypeOf<ArrayUnique<readonly [1, 1, 1, 1, 1, 2]>>().toBe<readonly [1, 2]>()
 
 function _readUniqueValue<Value>(values: ArrayUnique<readonly [...TupleOf<5, {value: Value}>, 'last']>): Value {
 	return values[0].value;
+}
+
+function _constructUniqueSingleton<Value>(value: Value): ArrayUnique<readonly [Value]> {
+	return [value];
 }
 
 // Assignability.

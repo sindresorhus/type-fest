@@ -58,6 +58,7 @@ testargs5('1', 1, 2);
 declare const testargs6: SetParameterType<(a: string, ...rest: boolean[]) => null, [Date]>;
 expectTypeOf(testargs6).toBe<(a: Date, ...rest: boolean[]) => null>();
 testargs6(new Date(), true);
+expectTypeOf<SetParameterType<(first: string, second?: number, ...rest: boolean[]) => void, [Date]>>().toBe<(first: Date, second?: number, ...rest: boolean[]) => void>();
 
 // A parameter list that is only a `...args` parameter is replaced as a whole.
 declare const testargs7: SetParameterType<(...arguments_: string[]) => null, [Date]>;

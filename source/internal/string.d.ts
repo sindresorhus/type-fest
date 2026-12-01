@@ -15,6 +15,13 @@ Keep this separate from the public `ToString`: internal key and path matching re
 export type KeyToString<Key> = Key extends string | number ? `${Key}` : never;
 
 /**
+Group descendant paths once instead of scanning the whole union for every object key.
+*/
+export type ObjectSubPaths<PathUnion extends string | number> = {
+	[Path in PathUnion as Path extends `${infer Head}.${string}` ? Head : never]: Path extends `${string}.${infer Rest}` ? Rest : never;
+};
+
+/**
 The types that `Array#join()` can stringify, and which `Join` accepts.
 
 The builtin `join` method supports all these natively in the same way that typescript handles them so we can safely accept all of them.

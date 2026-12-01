@@ -1,5 +1,6 @@
 import {expectTypeOf} from 'nz';
 import type {AllExtend, AllExtendOptions} from '../source/all-extend.d.ts';
+import type {Tagged} from '../source/tagged.d.ts';
 import type {TupleOf} from '../source/tuple-of.d.ts';
 import type {UnknownArray} from '../source/unknown-array.d.ts';
 
@@ -11,6 +12,13 @@ expectTypeOf<AllExtend<readonly [1, ...number[], 2] & {description: string}, num
 expectTypeOf<AllExtend<readonly [1, 'stop'] & {description: string}, number>>().toBe<false>();
 expectTypeOf<AllExtend<readonly [1, never] & {description: string}, number>>().toBe<false>();
 expectTypeOf<AllExtend<readonly [1, never] & {description: string}, number, {strictNever: false}>>().toBe<true>();
+
+// A branded length still uses the original element inference.
+type BrandedLength = readonly [...items: TupleOf<16, 1>, last: 2] & {readonly length: Tagged<17, 'count'>};
+expectTypeOf<AllExtend<BrandedLength, number>>().toBe<false>();
+
+// A numeric property alone does not give an array a fixed first element.
+expectTypeOf<AllExtend<string[] & {readonly '15': string}, string>>().toBe<true>();
 
 expectTypeOf<AllExtend<[], number>>().toBe<true>();
 expectTypeOf<AllExtend<[1, 2, 3], number>>().toBe<true>();
@@ -141,12 +149,17 @@ expectTypeOf<AllExtend<[any], unknown>>().toBe<true>();
 expectTypeOf<AllExtend<[never], unknown>>().toBe<false>();
 
 // Recursion depth at which the previous non-tail-recursive implementation started to fail.
-// The rest-first case below stays at 200 because collapsing a long rest frontier is still expensive.
+// Check the same width for a fixed tuple and a suffix after a rest element.
 type TwoHundredZeroes = TupleOf<200, '0'>;
 expectTypeOf<AllExtend<TwoHundredZeroes, string>>().toBe<true>();
 
 // Elements that follow a rest element are collapsed by a separate branch.
 expectTypeOf<AllExtend<[...number[], ...TwoHundredZeroes], string | number>>().toBe<true>();
+
+// A late mismatch decides the result even when the rest element is a possible match.
+type WideSuffix = readonly [...Array<number | string>, ...TupleOf<650, string>, 1];
+expectTypeOf<AllExtend<WideSuffix, string>>().toBe<false>();
+expectTypeOf<AllExtend<WideSuffix, string | number>>().toBe<true>();
 
 // The first element decides this query without traversing the remaining 1,200 elements.
 type LongUndecidedTail = [...TupleOf<600, 1>, ...TupleOf<600, 1>];
@@ -187,6 +200,7 @@ function _nonNumericAll<Value extends string>(value: AllExtend<[Value], number>)
 }
 
 expectTypeOf<AllExtend<Readonly<TupleOf<500, 1 | 2>>, number>>().toBe<true>();
+expectTypeOf<AllExtend<Readonly<TupleOf<998, 1>>, number>>().toBe<true>();
 expectTypeOf<AllExtend<readonly [...TupleOf<200, 1 | 2>, 3 | 'stop'], number>>().toBe<boolean>();
 expectTypeOf<AllExtend<[...TupleOf<200, 1 | 2>, 3 | 'stop', 'stop'], number>>().toBe<false>();
 

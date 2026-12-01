@@ -1,5 +1,5 @@
 import {expectTypeOf} from 'nz';
-import type {ExcludeValues, ExtractValues} from '../index.d.ts';
+import type {ExcludeValues, ExtractValues, TupleOf} from '../index.d.ts';
 
 // The examples from the docs
 expectTypeOf<ExtractValues<[1, 'a', 2, 'b'], number>>().toBe<[1, 2]>();
@@ -108,6 +108,10 @@ expectTypeOf<ExtractValues<Mixed, string>>().toBe<{a: string; c: string}>();
 expectTypeOf<ExcludeValues<Mixed, string>>().toBe<{a: number; b: number}>();
 expectTypeOf<ExtractValues<[1, 'a', 2 | 'b'], string>>().toBe<['a', 'b']>();
 expectTypeOf<ExcludeValues<[1, 'a', 2 | 'b'], string>>().toBe<[1, 2]>();
+
+function readWideExtractedPayload<Payload>(values: ExtractValues<readonly [...TupleOf<1000, string>, {payload: Payload}], object>): Payload {
+	return values[0].payload;
+}
 
 // A generic `Base` is not assignable to the result
 function assignGeneric<ObjectType extends {a: string | number}>(object: ObjectType) {

@@ -25,31 +25,48 @@ type JsonifyListItem<T> = JsonifyListItemResult<ToJsonResult<T>>;
 // Classify the toJSON result before Jsonify can remove undefined from a union.
 type JsonifyListItemResult<T> = T extends NotJsonable ? null : NeverToNull<Jsonify<T>>;
 
-// Handles tuples and arrays
-// The leading required elements are kept in `Result`, so the recursion over them is in tail position and a long tuple does not hit the recursion limit.
-type JsonifyList<T extends UnknownArray, Result extends UnknownArray = []> = T extends readonly [infer F, ...infer R]
-	// A tuple position always holds a value, so a `never` member becomes `null`. `JsonifyListItem` distributes, which would turn it into `never`.
-	? [F, ...R] extends T // If `string[] & ['foo']`, `R` is `unknown[]` here, making the inferred types not equal to the original one
-		? JsonifyList<R, [...Result, NeverToNull<JsonifyListItem<F>>]>
-		: [...Result, NeverToNull<JsonifyListItem<F>>]
+// Walking short tuples is cheaper. Map fixed tuples of at least 32 elements when every position is required.
+type JsonifyList<List extends UnknownArray> = '31' extends keyof List
+	? number extends List['length']
+		? JsonifyListByElement<List>
+		: List extends readonly [...infer Elements]
+			// Check that the inferred mutable tuple still matches the input, since intersections can interfere with tuple inference.
+			? Elements extends List
+				// Optional positions contribute multiple possible lengths. They need a separate result for each length.
+				? Elements['length'] extends Required<Elements>['length']
+					? {[Key in keyof Elements]: JsonifyTupleItem<Elements[Key]>}
+					: JsonifyListByElement<List>
+				: JsonifyListByElement<List>
+			: JsonifyListByElement<List>
+	: JsonifyListByElement<List>;
+
+// A required tuple position always holds a value, so a `never` member becomes `null`. `JsonifyListItem` distributes, which would turn it into `never`.
+type JsonifyTupleItem<Value> = NeverToNull<JsonifyListItem<Value>>;
+
+// Handles arrays, tuples with optional or rest elements, and intersections that cannot be mapped as plain tuples.
+// The leading required elements are kept in `Result` to keep the recursive call in tail position.
+type JsonifyListByElement<List extends UnknownArray, Result extends UnknownArray = []> = List extends readonly [infer Head, ...infer Tail]
+	? [Head, ...Tail] extends List // For `string[] & ['foo']`, `Tail` is inferred as `unknown[]`, so the reconstructed tuple does not match the input.
+		? JsonifyListByElement<Tail, [...Result, JsonifyTupleItem<Head>]>
+		: [...Result, JsonifyTupleItem<Head>]
 	// The rest is jsonified on its own, so an array that is already JSON is kept as it is, including whether it is readonly.
 	: Result extends []
-		? T extends readonly []
+		? List extends readonly []
 			? []
-			: '0' extends keyof T
+			: '0' extends keyof List
 				// Optional positions may be absent, so keep each possible tuple shape. A hole before another element is serialized as null.
-				? T extends readonly [(infer F)?, ...infer R]
-					? [] | [JsonifyListItem<F | undefined>, ...JsonifyList<R>]
+				? List extends readonly [(infer Head)?, ...infer Tail]
+					? [] | [JsonifyListItem<Head | undefined>, ...JsonifyListByElement<Tail>]
 					: never
-				: IsUnknown<T[number]> extends true
+				: IsUnknown<List[number]> extends true
 					? JsonValue[]
 					// Transforming an array that contains itself, like `JsonValue[]` in `JsonValue`, would recurse forever. Keep it when it is already JSON, and otherwise fall back to `JsonValue[]`.
-					: true extends ContainsItself<T>
-						? T extends JsonValue
-							? T
+					: true extends ContainsItself<List>
+						? List extends JsonValue
+							? List
 							: JsonValue[]
-						: Array<JsonifyListItem<T[number]>>
-		: [...Result, ...JsonifyList<T>];
+						: Array<JsonifyListItem<List[number]>>
+		: [...Result, ...JsonifyListByElement<List>];
 
 // TypeScript cannot infer the elements of a tuple that is intersected with an object type, so the tags and flavors of a tuple are removed first. `JSON.stringify` drops the tag's symbol key anyway. A tagged or flavored array of unknown length keeps its tag, so that `ContainsItself` still matches an array that contains itself.
 type UntagTuple<T extends UnknownArray> = typeof tag extends keyof T

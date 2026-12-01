@@ -1,5 +1,6 @@
 import type {NonRecursiveType, StaticPartOfArray, VariablePartOfArray, SetArrayAccess} from './internal/index.d.ts';
 import type {TupleLength} from './tuple-length.d.ts';
+import type {TupleOf} from './tuple-of.d.ts';
 import type {ApplyDefaultOptions} from './apply-default-options.d.ts';
 import type {IsReadonlyArray} from './is-readonly-array.d.ts';
 import type {OmitIndexSignature} from './omit-index-signature.d.ts';
@@ -148,48 +149,31 @@ type SharedArrayUnionFieldsDeep<Union extends UnknownArray, Options extends Requ
 	>;
 
 /**
-Internal helper for `SharedArrayUnionFieldsDeep`. Needn't care the `readonly` modifier of arrays.
+Builds the shared tuple before the caller restores its readonly modifier.
 */
 type InternalSharedArrayUnionFieldsDeep<
 	Union extends UnknownArray,
 	Options extends Required<SharedUnionFieldsDeepOptions>,
-	ResultTuple extends UnknownArray = [],
 > =
-	// We should build a minimum possible length tuple where each element in the tuple exists in the union tuple.
 	IsNever<TupleLength<Union>> extends true
-		// Rule 1: If all the arrays in the union have non-fixed lengths,
-		// like `Array<string> | [number, ...string[]]`
-		// we should build a tuple that is [the_fixed_parts_of_union, ...the_rest_of_union[]].
-		// For example: `InternalSharedArrayUnionFieldsDeep<Array<string> | [number, ...string[]]>`
-		// => `[string | number, ...string[]]`.
-		? ResultTuple['length'] extends UnionMax<StaticPartOfArray<Union>['length']>
-			? [
-				// The fixed-length part of the tuple.
-				...ResultTuple,
-				// The rest of the union.
-				// Due to `ResultTuple` is the maximum possible fixed-length part of the tuple,
-				// so we can use `StaticPartOfArray` to get the rest of the union.
-				...Array<
-					_SharedUnionFieldsDeep<VariablePartOfArray<Union>[number], Options>
-				>,
-			]
-			// Build the fixed-length tuple recursively.
-			: InternalSharedArrayUnionFieldsDeep<
-				Union, Options,
-				[...ResultTuple, _SharedUnionFieldsDeep<Union[ResultTuple['length']], Options>]
-			>
-		// Rule 2: If at least one of the arrays in the union have fixed lengths,
-		// like `Array<string> | [number, string]`,
-		// we should build a tuple of the smallest possible length to ensure any
-		// item in the result tuple exists in the union tuple.
-		// For example: `InternalSharedArrayUnionFieldsDeep<Array<string> | [number, string]>`
-		// => `[string | number, string]`.
-		: ResultTuple['length'] extends UnionMin<TupleLength<Union>>
-			? ResultTuple
-			// As above, build tuple recursively.
-			: InternalSharedArrayUnionFieldsDeep<
-				Union, Options,
-				[...ResultTuple, _SharedUnionFieldsDeep<Union[ResultTuple['length']], Options>]
-			>;
+		// If all members are unbounded, keep the longest fixed prefix. For example, `string[] | [number, ...string[]]` gives `[string | number, ...string[]]`.
+		? [
+			...SharedArrayPositions<Union, Options, TupleOf<UnionMax<StaticPartOfArray<Union>['length']>>>,
+			// The remaining element types come from the members' rest arrays.
+			...Array<_SharedUnionFieldsDeep<VariablePartOfArray<Union>[number], Options>>,
+		]
+		// The shortest possible fixed length guarantees every position in the result. For example, `string[] | [number, string]` gives `[string | number, string]`.
+		: SharedArrayPositions<Union, Options, TupleOf<UnionMin<TupleLength<Union>>>>;
+
+// Map over the finished tuple shape. Read the source at numeric indices so unbounded members contribute their element types too.
+type SharedArrayPositions<Union extends UnknownArray, Options extends Required<SharedUnionFieldsDeepOptions>, Positions extends UnknownArray> =
+	// An explicitly branded length can normalize to `number`, with no fixed positions.
+	number extends Positions['length']
+		? []
+		: {
+			[Index in keyof Positions]: Index extends `${infer Position extends number}`
+				? _SharedUnionFieldsDeep<Union[Position], Options>
+				: never;
+		};
 
 export {};

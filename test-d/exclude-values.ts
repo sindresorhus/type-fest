@@ -351,6 +351,9 @@ expectTypeOf<ExcludeValues<string[], unknown>>().toBe<[]>();
 
 // Long tuples
 expectTypeOf<ExcludeValues<IndexTuple<TupleOf<500>>, 0 | 1>['length']>().toBe<498>();
+type WideRow = readonly ['row', 1];
+type WideRows = readonly ['header', ...TupleOf<1200, WideRow | null>, never, null, 'checksum'];
+expectTypeOf<ExcludeValues<WideRows, null>>().toBe<readonly ['header', ...TupleOf<1200, WideRow>, 'checksum']>();
 
 // Required batches retain order and narrow each element independently.
 expectTypeOf<ExcludeValues<[any, unknown, never, 1 | string, 2], string>>().toBe<[any, unknown, 1, 2]>();

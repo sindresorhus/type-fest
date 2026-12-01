@@ -1,8 +1,8 @@
+import type {ArrayUnique} from './array-unique.d.ts';
 import type {IsEqual} from './is-equal.d.ts';
 import type {IsNever} from './is-never.d.ts';
 import type {LiteralList} from './literal-list.d.ts'; // For `@link`
 import type {TupleToUnion} from './tuple-to-union.d.ts'; // For `@link`
-import type {UnionMember} from './union-member.d.ts';
 import type {UnknownArray} from './unknown-array.d.ts';
 
 /**
@@ -49,13 +49,37 @@ The tuple order also does not correspond to the runtime order of `Object.keys()`
 export type UnionToTuple<Union> =
 	_UnionToTuple<Union> extends infer Result extends UnknownArray ? Result : never; // Nudges the compiler that `UnionToTuple` always yields an array.
 
-type _UnionToTuple<Union, Accumulator extends UnknownArray = [], Member = UnionMember<Union>> =
+type _UnionToTuple<Union, Accumulator extends UnknownArray = []> =
 	IsNever<Union> extends true
 		? Accumulator
-		: _UnionToTuple<
-			// `Member` is already selected; exact comparison keeps structurally covering members distinct.
-			Union extends unknown ? IsEqual<Union, Member> extends true ? never : Union : never,
-			[Member, ...Accumulator]
-		>;
+		: LastMembers<Union> extends infer Members extends UnknownArray
+			? _UnionToTuple<RemoveMembers<Union, Members>, [...Members, ...Accumulator]>
+			: never;
+
+// Give each member its own return signature so the overloads can be inferred separately.
+type MemberSignatures<Union> =
+	(Union extends unknown ? (callback: () => Union) => void : never) extends (callback: infer Signatures) => void ? Signatures : never;
+
+// TypeScript repeats the first signature when there are fewer than eight. In that case, taking the last member is cheaper than deduplicating the batch.
+type LastMembers<Union> = MemberSignatures<Union> extends {
+	(): infer First;
+	(): infer Second;
+	(): infer Third;
+	(): infer Fourth;
+	(): infer Fifth;
+	(): infer Sixth;
+	(): infer Seventh;
+	(): infer Eighth;
+} ? IsEqual<First, Second> extends true
+		? [Eighth]
+		: ArrayUnique<[First, Second, Third, Fourth, Fifth, Sixth, Seventh, Eighth]>
+	: never;
+
+// Exact comparison keeps structurally covering members distinct.
+type RemoveMembers<Union, Members extends UnknownArray> = Union extends unknown
+	? [Union] extends [Members[number]]
+		? true extends {[Index in keyof Members]: IsEqual<Union, Members[Index]>}[number] ? never : Union
+		: Union
+	: never;
 
 export {};

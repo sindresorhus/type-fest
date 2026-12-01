@@ -96,13 +96,18 @@ type _Split<
 Splits `S` on `Delimiter`.
 
 `_Split` distributes and checks both inputs before recursion, so this loop does not repeat those checks on every step. `ParsePathToStringSegments` fixes its delimiter and permits non-literal paths.
+
+Collects up to two fields per step to reduce tuple copies.
 */
 export type _SplitOnDelimiter<
 	S extends string,
 	Delimiter extends string,
 	Accumulator extends string[] = [],
 > = S extends `${infer Head}${Delimiter}${infer Tail}`
-	? _SplitOnDelimiter<Tail, Delimiter, [...Accumulator, Head]>
+	// Match one separator first so an `any` input retains the single-match inference.
+	? Tail extends `${infer Second}${Delimiter}${infer Rest}`
+		? _SplitOnDelimiter<Rest, Delimiter, [...Accumulator, Head, Second]>
+		: _SplitOnDelimiter<Tail, Delimiter, [...Accumulator, Head]>
 	: Delimiter extends ''
 		? S extends ''
 			? Accumulator

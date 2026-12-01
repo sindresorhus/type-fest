@@ -738,6 +738,7 @@ enum NumericEnumRecordKey {
 	Item = 0,
 }
 expectTypeOf<Get<{[NumericEnumRecordKey.Item]: {name: string}}, '0.name'>>().toBe<string>();
+expectTypeOf<Get<{[key: `${number}`]: number; [NumericEnumRecordKey.Item]: 'first'}, [number]>>().toBe<number | 'first'>();
 
 expectTypeOf<Get<EnumKeyedRecord, Paths<EnumKeyedRecord>>>().toBe<EnumKeyedRecord[EnumRecordKey.Profile] | string | number>();
 expectTypeOf<Get<EnumKeyedRecord, 'profile.age'>>().toBe<number>();

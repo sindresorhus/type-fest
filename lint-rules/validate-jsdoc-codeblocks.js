@@ -25,11 +25,14 @@ const compilerOptions = {
 	exactOptionalPropertyTypes: true,
 };
 
-const virtualFsMap = new Map([[FILENAME, '// Can\'t be empty']]);
-
 const rootDir = path.join(import.meta.dirname, '..');
-const system = createFSBackedSystem(virtualFsMap, rootDir, ts);
-const defaultEnv = createVirtualTypeScriptEnvironment(system, [FILENAME], ts, compilerOptions);
+let defaultEnvironment;
+
+function createExampleEnvironment(code = '// Can\'t be empty', sourceFiles = [], options = compilerOptions) {
+	const files = new Map([[FILENAME, code], ...sourceFiles]);
+	const system = createFSBackedSystem(files, rootDir, ts);
+	return createVirtualTypeScriptEnvironment(system, [FILENAME], ts, options);
+}
 
 function parseCompilerOptions(code) {
 	const options = {};
@@ -129,9 +132,7 @@ export const validateJSDocCodeblocksRule = /** @type {const} */ ({
 			return {};
 		}
 
-		// Unlike `updateFile`, `createFile` cannot throw, because it also accepts a file that no example has loaded yet.
-		defaultEnv.createFile(context.filename, context.sourceCode.getText());
-
+		const examples = [];
 		return {
 			'TSTypeAliasDeclaration, TSInterfaceDeclaration'(node) {
 				const declaration = getExportedDeclaration(context.sourceCode, node);
@@ -160,64 +161,103 @@ export const validateJSDocCodeblocksRule = /** @type {const} */ ({
 				// All codeblocks in all JSDoc comments of the type
 				// Fences occupy their own lines; inline backticks are part of the example.
 				// Consume all fenced blocks before filtering languages, so ignored closing fences cannot become opening fences.
-				const matches = previousNodes.flatMap(previousNode => getCodeblocks(previousNode.value).map(match => ({previousNode, match})).toArray());
-
-				for (const {previousNode, match} of matches) {
-					const {code, language} = match;
-
+				examples.push(...previousNodes.flatMap(previousNode => getCodeblocks(previousNode.value)
 					// Skip empty code blocks and languages that are not TypeScript.
-					if (!code || !['', 'ts', 'typescript'].includes(language.trim())) {
-						continue;
+					.filter(({code, language}) => code && ['', 'ts', 'typescript'].includes(language.trim()))
+					.map(({code, codeStart}) => ({
+						code,
+						// Add `2` because `comment` doesn't include the starting `/*`
+						startIndex: previousNode.range[0] + codeStart + 2,
+					}))
+					.toArray()));
+			},
+			'Program:exit'() {
+				const diskSource = ts.sys.readFile(filename);
+				const cachedSource = defaultEnvironment?.getSourceFile(filename);
+				// The VFS does not refresh imported files when they change on disk.
+				if (cachedSource && cachedSource.text !== diskSource) {
+					defaultEnvironment.languageService.dispose();
+					defaultEnvironment = undefined;
+				}
+
+				if (examples.length === 0) {
+					return;
+				}
+
+				const source = context.sourceCode.getText();
+				const hasUnsavedSource = source !== diskSource;
+				const sourceFiles = hasUnsavedSource ? [[filename, source]] : [];
+				// All examples resolve declarations through their imports. The unsaved source is available through the virtual file system.
+				const environment = hasUnsavedSource
+					? createExampleEnvironment(undefined, sourceFiles)
+					: (defaultEnvironment ??= createExampleEnvironment());
+
+				try {
+					for (const example of examples) {
+						validateExample(context, example, sourceFiles, environment);
 					}
-
-					const matchOffset = match.codeStart + 2; // Add `2` because `comment` doesn't include the starting `/*`
-					const codeStartIndex = previousNode.range[0] + matchOffset;
-
-					const overrides = parseCompilerOptions(code);
-					let env = defaultEnv;
-
-					if (Object.keys(overrides).length > 0) {
-						const {options, errors} = ts.convertCompilerOptionsFromJson(overrides, rootDir);
-
-						if (errors.length === 0) {
-							try {
-								// Create a new environment with overridden options
-								env = createVirtualTypeScriptEnvironment(system, [FILENAME], ts, {...compilerOptions, ...options});
-							} catch {
-								// Invalid option combinations use the default environment, like invalid option values.
-							}
-						}
-					}
-
-					env.updateFile(FILENAME, code);
-					const syntacticDiagnostics = env.languageService.getSyntacticDiagnostics(FILENAME);
-					const diagnostics = syntacticDiagnostics.length > 0 ? syntacticDiagnostics : env.languageService.getSemanticDiagnostics(FILENAME); // Show semantic errors only if there are no syntactic errors
-
-					for (const diagnostic of diagnostics) {
-						// If diagnostic location is not available, report on the entire code block
-						const diagnosticStart = codeStartIndex + (diagnostic.start ?? 0);
-						const diagnosticEnd = diagnosticStart + (diagnostic.length ?? code.length);
-
-						context.report({
-							loc: {
-								start: context.sourceCode.getLocFromIndex(diagnosticStart),
-								end: context.sourceCode.getLocFromIndex(diagnosticEnd),
-							},
-							messageId: 'invalidCodeblock',
-							data: {
-								errorMessage: ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n'),
-							},
-						});
-					}
-
-					if (diagnostics.length === 0) {
-						validateTwoslashTypes(context, env, code, codeStartIndex);
+				} finally {
+					// Unsaved source belongs to these examples. Later examples import the file from disk.
+					if (hasUnsavedSource) {
+						environment.languageService.dispose();
 					}
 				}
 			},
 		};
 	},
 });
+
+function getExampleEnvironment(code, sourceFiles, environment) {
+	const overrides = parseCompilerOptions(code);
+	if (Object.keys(overrides).length > 0) {
+		const {options, errors} = ts.convertCompilerOptionsFromJson(overrides, rootDir);
+
+		if (errors.length === 0) {
+			try {
+				// Create a new environment with overridden options and its own file snapshot.
+				return createExampleEnvironment(code, sourceFiles, {...compilerOptions, ...options});
+			} catch {
+				// Invalid option combinations use the default environment, like invalid option values.
+			}
+		}
+	}
+
+	environment.updateFile(FILENAME, code);
+	return environment;
+}
+
+function validateExample(context, {code, startIndex: codeStartIndex}, sourceFiles, environment) {
+	const env = getExampleEnvironment(code, sourceFiles, environment);
+	try {
+		const syntacticDiagnostics = env.languageService.getSyntacticDiagnostics(FILENAME);
+		const diagnostics = syntacticDiagnostics.length > 0 ? syntacticDiagnostics : env.languageService.getSemanticDiagnostics(FILENAME); // Show semantic errors only if there are no syntactic errors
+
+		for (const diagnostic of diagnostics) {
+			// If diagnostic location is not available, report on the entire code block
+			const diagnosticStart = codeStartIndex + (diagnostic.start ?? 0);
+			const diagnosticEnd = diagnosticStart + (diagnostic.length ?? code.length);
+
+			context.report({
+				loc: {
+					start: context.sourceCode.getLocFromIndex(diagnosticStart),
+					end: context.sourceCode.getLocFromIndex(diagnosticEnd),
+				},
+				messageId: 'invalidCodeblock',
+				data: {
+					errorMessage: ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n'),
+				},
+			});
+		}
+
+		if (diagnostics.length === 0) {
+			validateTwoslashTypes(context, env, code, codeStartIndex);
+		}
+	} finally {
+		if (env !== environment) {
+			env.languageService.dispose();
+		}
+	}
+}
 
 function getLeftmostQuickInfos(env, line, lineOffset, verbosityLevels) {
 	for (let i = line.length - line.trimStart().length; i < line.length; i++) {

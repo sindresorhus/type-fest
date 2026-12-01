@@ -1,6 +1,5 @@
-import path from 'node:path';
-import fs from 'node:fs';
 import ts from 'typescript';
+import {getProjectIndexPath} from './project-index-path.js';
 
 // TypeScript replaces the Program when files change, so cached symbols stay within their project snapshot.
 const indexExportsByProgram = new WeakMap();
@@ -41,7 +40,6 @@ export const requireExportedTypesRule = /** @type {const} */ ({
 		}
 
 		const options = context.options?.[0] ?? {};
-		const indexFileName = options.indexFile ?? 'index.d.ts';
 
 		// Get TypeScript type-aware services
 		const {parserServices} = context.sourceCode;
@@ -61,18 +59,12 @@ export const requireExportedTypesRule = /** @type {const} */ ({
 
 		const {program} = parserServices;
 		const checker = program.getTypeChecker();
+		// Several export names can refer to the same symbol. Distinct symbols may share a declaration name.
+		const getExportedSymbols = module => new Set(checker.getExportsOfModule(module).map(symbol =>
+			symbol.flags === ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol,
+		));
 
-		// Find project root
-		let projectRoot = path.dirname(filename);
-		while (projectRoot !== path.dirname(projectRoot)) {
-			if (fs.existsSync(path.join(projectRoot, 'package.json'))) {
-				break;
-			}
-
-			projectRoot = path.dirname(projectRoot);
-		}
-
-		const indexPath = path.join(projectRoot, indexFileName);
+		const indexPath = getProjectIndexPath(filename, options.indexFile);
 
 		let indexExportsByPath = indexExportsByProgram.get(program);
 		if (!indexExportsByPath) {
@@ -83,56 +75,34 @@ export const requireExportedTypesRule = /** @type {const} */ ({
 		// Reuse index export symbols across files in this Program, resolving aliases to their declarations.
 		let indexExports = indexExportsByPath.get(indexPath);
 		if (!indexExports) {
-			indexExports = new Set();
-
 			// Get the source file for index.d.ts
 			const indexSourceFile = program.getSourceFile(indexPath);
-			if (indexSourceFile) {
-				const indexSymbol = checker.getSymbolAtLocation(indexSourceFile);
-				if (indexSymbol) {
-					const exports = checker.getExportsOfModule(indexSymbol);
-					for (const exportSymbol of exports) {
-						indexExports.add(exportSymbol.flags === ts.SymbolFlags.Alias ? checker.getAliasedSymbol(exportSymbol) : exportSymbol);
-					}
-				}
-			}
-
+			const indexSymbol = indexSourceFile && checker.getSymbolAtLocation(indexSourceFile);
+			indexExports = indexSymbol ? getExportedSymbols(indexSymbol) : new Set();
 			indexExportsByPath.set(indexPath, indexExports);
 		}
 
-		// State to track processed nodes
-		const processed = new Set();
-
-		// Helper function to check exported type/interface
-		const checkExportedType = node => {
-			const typeName = node.id.name;
-
-			// Skip types starting with underscore (internal/private convention)
-			if (typeName.startsWith('_')) {
+		const checkExportedSymbol = (symbol, sourceFile) => {
+			if (indexExports.has(symbol)) {
 				return;
 			}
 
-			// Skip if inside declare namespace
-			const ancestors = context.sourceCode.getAncestors(node);
-			const isInsideDeclareNamespace = ancestors.some(ancestor =>
-				ancestor.type === 'TSModuleDeclaration' && ancestor.declare,
-			);
+			for (const declaration of symbol.declarations ?? []) {
+				// Re-exports belong to their original source, so only this file's declarations are checked.
+				if (declaration.getSourceFile() !== sourceFile || !(ts.isTypeAliasDeclaration(declaration) || ts.isInterfaceDeclaration(declaration))) {
+					continue;
+				}
 
-			// Skip if inside declare namespace or already processed
-			if (isInsideDeclareNamespace || processed.has(typeName)) {
+				const declarationNode = parserServices.tsNodeToESTreeNodeMap.get(declaration);
+				const typeName = declarationNode.id.name;
+
+				// Skip types starting with underscore (internal/private convention) or inside a declare namespace.
+				if (typeName.startsWith('_') || context.sourceCode.getAncestors(declarationNode).some(ancestor => ancestor.type === 'TSModuleDeclaration' && ancestor.declare)) {
+					continue;
+				}
+
+				context.report({node: declarationNode, messageId: 'missingExport', data: {typeName}});
 				return;
-			}
-
-			processed.add(typeName);
-
-			// Report if this declaration is not exported from index, even when another declaration has the same name.
-			const declaration = parserServices.esTreeNodeToTSNodeMap.get(node);
-			if (!indexExports.has(checker.getSymbolAtLocation(declaration.name))) {
-				context.report({
-					node,
-					messageId: 'missingExport',
-					data: {typeName},
-				});
 			}
 		};
 
@@ -145,15 +115,8 @@ export const requireExportedTypesRule = /** @type {const} */ ({
 					return;
 				}
 
-				// Several export names can refer to the same declaration; checkExportedType prevents duplicate reports.
-				for (const exportSymbol of checker.getExportsOfModule(sourceSymbol)) {
-					const symbol = exportSymbol.flags === ts.SymbolFlags.Alias ? checker.getAliasedSymbol(exportSymbol) : exportSymbol;
-					for (const declaration of symbol.declarations ?? []) {
-						// Re-exports belong to their original source, so only this file's declarations are checked.
-						if (declaration.getSourceFile() === sourceFile && (ts.isTypeAliasDeclaration(declaration) || ts.isInterfaceDeclaration(declaration))) {
-							checkExportedType(parserServices.tsNodeToESTreeNodeMap.get(declaration));
-						}
-					}
+				for (const symbol of getExportedSymbols(sourceSymbol)) {
+					checkExportedSymbol(symbol, sourceFile);
 				}
 			},
 		};

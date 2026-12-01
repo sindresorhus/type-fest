@@ -1,12 +1,16 @@
 import type {MatchingKey} from './matching-key.d.ts';
 import type {ArraySplice} from './array-splice.d.ts';
 import type {Except} from './except.d.ts';
-import type {NonRecursiveType, SetArrayAccess, KeyToString, UnwrapPathBrand} from './internal/index.d.ts';
+import type {NonRecursiveType, SetArrayAccess, KeyToString, ObjectSubPaths, UnwrapPathBrand} from './internal/index.d.ts';
 import type {IsReadonlyArray} from './is-readonly-array.d.ts';
 import type {OmitIndexSignature} from './omit-index-signature.d.ts';
 import type {IsEqual} from './is-equal.d.ts';
 import type {IsNever} from './is-never.d.ts';
+import type {IsStringLiteral} from './is-string-literal.d.ts';
+import type {IsUnion} from './is-union.d.ts';
+import type {KeysOfUnion} from './keys-of-union.d.ts';
 import type {LiteralUnion} from './literal-union.d.ts';
+import type {PickIndexSignature} from './pick-index-signature.d.ts';
 import type {Paths} from './paths.d.ts';
 import type {SimplifyDeep} from './simplify-deep.d.ts';
 import type {UnionToTuple} from './union-to-tuple.d.ts';
@@ -88,8 +92,30 @@ export type OmitDeep<
 	PathUnion extends LiteralUnion<Paths<T, {maxRecursionDepth: 2}>, string | number>,
 > =
 	SimplifyDeep<
-		OmitDeepHelper<T, UnionToTuple<UnwrapPathBrand<PathUnion>>>,
+		OmitDeepPaths<T, UnwrapPathBrand<PathUnion>>,
 		UnknownArray>;
+
+// Paths with distinct literal heads can be applied independently when the root has only declared object fields.
+type IndependentPathGroups<Type, PathUnion extends string | number, Groups = ObjectSubPaths<PathUnion>> =
+	[Type, PathUnion] extends [object, `${string}.${string}`]
+		? IsUnion<PathUnion> extends true
+			? IsStringLiteral<PathUnion> extends true
+				? true extends {[Head in keyof Groups]: IsUnion<Groups[Head]>}[keyof Groups]
+					? never
+					: [Extract<Type, NonRecursiveType | UnknownArray> | KeysOfUnion<PickIndexSignature<Type>>] extends [never]
+						? Groups
+						: never
+				: never
+			: never
+		: never;
+
+type OmitDeepPaths<Type, PathUnion extends string | number, Groups = IndependentPathGroups<Type, PathUnion>> = [Groups] extends [never]
+	? OmitDeepHelper<Type, UnionToTuple<PathUnion>>
+	: Groups extends Record<string, string>
+		? {[Key in keyof Type]: OmitGroupedProperty<Type[Key], Groups[KeyToString<Key> & keyof Groups]>}
+		: never;
+
+type OmitGroupedProperty<Value, Path extends string> = [Path] extends [never] ? Value : OmitDeepWithOnePath<Value, Path>;
 
 /**
 Internal helper for {@link OmitDeep}.

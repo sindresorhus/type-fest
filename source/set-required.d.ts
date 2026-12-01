@@ -94,7 +94,7 @@ Remove the optional modifier from the specified keys in an array.
 type SetArrayRequired<
 	TArray extends UnknownArray,
 	Keys,
-	Counter extends any[] = [],
+	// Only required elements are added, so the accumulated length is the current index.
 	Accumulator extends UnknownArray = [],
 > = TArray extends unknown // For distributing `TArray` when it's a union
 	? '0' extends keyof TArray
@@ -102,9 +102,9 @@ type SetArrayRequired<
 			// A tuple allows fewer than one element only when its first element is optional. Written in exactly this shape because equivalent ones, such as `[] extends TArray`, are several times slower.
 			// Unlike the other array loops, this one has no `any` guard above it, so the check is wrapped in tuples to stop `any` from matching both branches.
 			? [TArray] extends [readonly [unknown, ...unknown[]]]
-				? SetArrayRequired<Rest, Keys, [...Counter, any], [...Accumulator, First]>
-				: `${Counter['length']}` extends `${Keys & (string | number)}` // If the current index needs to be required
-					? SetArrayRequired<Rest, Keys, [...Counter, any], [...Accumulator, First]>
+				? SetArrayRequired<Rest, Keys, [...Accumulator, First]>
+				: `${Accumulator['length']}` extends `${Keys & (string | number)}` // If the current index needs to be required
+					? SetArrayRequired<Rest, Keys, [...Accumulator, First]>
 					// If the current element is optional, but it doesn't need to be required,
 					// then we can exit early, since no further elements can now be made required.
 					: [...Accumulator, ...TArray]

@@ -1,3 +1,5 @@
+import type {ArrayChunk} from '../array-chunk.d.ts';
+import type {ArrayFlat} from '../array-flat.d.ts';
 import type {If} from '../if.d.ts';
 import type {IsNever} from '../is-never.d.ts';
 import type {IsReadonlyArray} from '../is-readonly-array.d.ts';
@@ -34,11 +36,38 @@ type FilterArrayValues<ArrayType extends UnknownArray, Type, Mode extends Filter
 	ifNot: ArrayType extends unknown // For distributing `ArrayType`
 		? (
 			// No tuple traversal is needed when every possible element is removed.
-			[FilterValue<ArrayType[number], Type, Mode>] extends [never] ? [] : _FilterArrayValues<ArrayType, Type, Mode>
+			[FilterValue<ArrayType[number], Type, Mode>] extends [never]
+				? []
+				// Use the original walk for short tuples to avoid preparing chunks.
+				: '999' extends keyof ArrayType
+					? FilterWideArrayValues<ArrayType, Type, Mode>
+					: _FilterArrayValues<ArrayType, Type, Mode>
 		) extends infer Result extends UnknownArray
 			? If<IsReadonlyArray<ArrayType>, Readonly<Result>, Result>
 			: never // Should never happen
 		: never; // Should never happen
+}>;
+
+/**
+Filters a long, required tuple in chunks when its inferred elements reconstruct the input.
+
+The fallback keeps its own recursion budget.
+*/
+type FilterWideArrayValues<ArrayType extends UnknownArray, Type, Mode extends FilterValuesMode> = (
+	number extends ArrayType['length']
+		? _FilterArrayValues<ArrayType, Type, Mode>
+		: ArrayType extends readonly [...infer Elements]
+			? Elements extends readonly [...unknown[], unknown] & ArrayType
+				? FilterChunks<ArrayChunk<Elements, 50>, Type, Mode>
+				: _FilterArrayValues<ArrayType, Type, Mode>
+			: _FilterArrayValues<ArrayType, Type, Mode>
+) extends infer Result extends UnknownArray ? Result : never;
+
+/**
+Filters each chunk with the usual traversal, then joins the results in their original order.
+*/
+type FilterChunks<Chunks extends readonly UnknownArray[], Type, Mode extends FilterValuesMode> = ArrayFlat<{
+	[Index in keyof Chunks]: _FilterArrayValues<Chunks[Index], Type, Mode>;
 }>;
 
 type _FilterArrayValues<

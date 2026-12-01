@@ -1,5 +1,5 @@
 import type {IsUnknown} from './is-unknown.d.ts';
-import type {NormalizedKeys, VariablePartOfArray} from './internal/index.d.ts';
+import type {NormalizedKeys} from './internal/index.d.ts';
 import type {PropertyValue} from './property-value.d.ts';
 import type {UnknownArray} from './unknown-array.d.ts';
 
@@ -68,7 +68,7 @@ type MergeObjectToArrayMember<TArray extends UnknownArray, TObject, RestIndex ex
 				number extends K
 					? `${RestIndex}` extends keyof TObject
 						? TObject[`${RestIndex}`]
-						: VariablePartOfArray<TArray>[number]
+						: TArray[K]
 					: K extends keyof TObject ? TObject[K] : TArray[K]
 			}
 		: TObject extends object
