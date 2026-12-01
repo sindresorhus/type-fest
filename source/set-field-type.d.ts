@@ -1,5 +1,5 @@
 import type {KeysOfUnion} from './keys-of-union.d.ts';
-import type {KeySelector, SelectedKeyAlias, SelectedKeys, SimplifyObject, UnwrapPathBrand} from './internal/index.d.ts';
+import type {KeySelector, PreferDeclaredStringKeys, SelectedKeyAlias, SelectedKeys, SimplifyObject, UnwrapPathBrand} from './internal/index.d.ts';
 import type {ApplyDefaultOptions} from './apply-default-options.d.ts';
 import type {SetProperty} from './set-property.d.ts'; // For `@link`
 
@@ -79,7 +79,7 @@ type _SetFieldType<BaseType, Keys, NewType, Options extends Required<SetFieldTyp
 			Options['preservePropertyModifiers'] extends false
 				? BaseType extends readonly unknown[]
 					? unknown
-					: Record<SelectedKeys<BaseType, Keys> & PropertyKey, NewType>
+					: Record<PreferDeclaredStringKeys<BaseType, SelectedKeys<BaseType, Keys>>, NewType>
 				: unknown
 		)>
 		: never; // Should never happen

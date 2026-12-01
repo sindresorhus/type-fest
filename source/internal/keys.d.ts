@@ -1,4 +1,5 @@
 import type {MatchingKey} from '../matching-key.d.ts';
+import type {OmitIndexSignature} from '../omit-index-signature.d.ts';
 import type {UnknownArray} from '../unknown-array.d.ts';
 import type {KeyToString} from './string.d.ts';
 
@@ -107,9 +108,18 @@ type Keys = SelectedKeys<{[key: number]: string; 0: string; 1: string}, Index.On
 */
 export type SelectedKeys<Type, Keys> =
 	| (KeySelector<Keys> & keyof Type)
-	// A numeric enum key and its value do not intersect, so declared numeric keys are also matched by their value. The values are compared instead of the enum members, because `number` is assignable to a numeric enum.
+	// Match declared numeric keys by their values as well. The values are compared instead of the enum members, because `number` is assignable to a numeric enum.
 	// The `keyof Type` filter is on the `Type` side, because nesting it around the `Keys` side makes type-checking run out of memory when `Keys` is an unresolved generic.
 	| Extract<KeySelector<Keys>, Extract<KeySelector<keyof Type & number>, keyof Type>>;
+
+/**
+Preserves a declared string key when a selection also contains an enum member with the same value. Mapped types that add properties to `Type` would otherwise include both key types.
+*/
+export type PreferDeclaredStringKeys<Type, Keys extends keyof Type> = Keys extends string
+	? `${Keys}` extends keyof Type & keyof OmitIndexSignature<Type>
+		? `${Keys}`
+		: Keys
+	: Keys;
 
 /**
 Replaces a numeric enum member with its value, and adds the value's name of a string enum member.

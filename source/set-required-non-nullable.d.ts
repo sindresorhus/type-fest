@@ -1,4 +1,4 @@
-import type {SelectedKeys, UnwrapPathBrand} from './internal/index.d.ts';
+import type {PreferDeclaredStringKeys, SelectedKeys, UnwrapPathBrand} from './internal/index.d.ts';
 import type {IsAny} from './is-any.d.ts';
 import type {RequiredNonNullable} from './required-non-nullable.d.ts'; // For `@link`
 import type {SetNonNullable} from './set-non-nullable.d.ts'; // For `@link`
@@ -111,12 +111,15 @@ Known limitations:
 export type SetRequiredNonNullable<BaseType, Keys extends keyof BaseType> =
 	SetRequiredNonNullableImplementation<BaseType, SelectedKeys<BaseType, UnwrapPathBrand<Keys>>>;
 
-// A constrained selector parameter retains the readonly modifiers when mapping its properties.
 type SetRequiredNonNullableImplementation<BaseType, Keys extends keyof BaseType> =
-	BaseType extends unknown // To distribute `BaseType` when it's a union type.
-		? IsAny<Keys> extends true // `any` selects every key, the same as with `SetRequired`.
-			? BaseType & {[Key in keyof BaseType]-?: NonNullable<BaseType[Key]>}
-			: BaseType & {[Key in Keys]-?: NonNullable<BaseType[Key]>}
+	BaseType extends unknown // Distribute so that each member uses its own declared keys.
+		? BaseType & SetRequiredNonNullableProperties<BaseType, PreferDeclaredStringKeys<BaseType, Keys>>
 		: never;
+
+// A constrained selector parameter retains the readonly modifiers when mapping its properties.
+type SetRequiredNonNullableProperties<BaseType, Keys extends keyof BaseType> =
+	IsAny<Keys> extends true // `any` selects every key, the same as with `SetRequired`.
+		? {[Key in keyof BaseType]-?: NonNullable<BaseType[Key]>}
+		: {[Key in Keys]-?: NonNullable<BaseType[Key]>};
 
 export {};

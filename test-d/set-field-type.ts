@@ -123,6 +123,7 @@ expectTypeOf<{}>().not.toBeAssignableTo<typeof autocompleteNumericField>();
 // An enum selector also removes the ordinary field's modifiers when requested.
 declare const enumFieldWithoutModifiers: SetFieldType<{readonly value?: string; other: number}, SelectorKey.Value, boolean, {preservePropertyModifiers: false}>;
 expectTypeOf(enumFieldWithoutModifiers).toBe<{value: boolean; other: number}>();
+expectTypeOf<keyof typeof enumFieldWithoutModifiers>().toBe<'value' | 'other'>();
 enumFieldWithoutModifiers.value = true;
 expectTypeOf<{other: number}>().not.toBeAssignableTo<typeof enumFieldWithoutModifiers>();
 

@@ -499,7 +499,12 @@ expectTypeOf<SetRequiredNonNullable<[string | null], LiteralUnion<0, number>>[0]
 // An enum selector narrows the ordinary field with its value's name too.
 declare const nonNullishEnumSelection: SetRequiredNonNullable<{id?: string | null; other: number}, NonNullishField.Id>;
 expectTypeOf(nonNullishEnumSelection.id).toBe<string>();
+expectTypeOf<keyof typeof nonNullishEnumSelection>().toBe<'id' | 'other'>();
 expectTypeOf<{other: number}>().not.toBeAssignableTo<typeof nonNullishEnumSelection>();
+
+type NonNullishEnumUnion = {kind: 'declared'; id?: string | null} | {kind: 'indexed'; [key: string]: unknown};
+type DeclaredNonNullishMember = Extract<SetRequiredNonNullable<NonNullishEnumUnion, NonNullishField.Id>, {kind: 'declared'}>;
+expectTypeOf<keyof DeclaredNonNullishMember>().toBe<'id' | 'kind'>();
 
 function _constructNonNullishEnum<Value extends string>(value: Value): SetRequiredNonNullable<{readonly id?: Value | null}, NonNullishField.Id> {
 	return {id: value};

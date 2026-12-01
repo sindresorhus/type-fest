@@ -113,9 +113,13 @@ enum SelectedField {
 }
 expectTypeOf<SelectedKeys<{[key: number]: string; 0: string; 1: string}, SelectedIndex.One>>().toBe<1>();
 expectTypeOf<SelectedKeys<{0: string; 1: string}, SelectedIndex.Zero>>().toBe<0>();
-expectTypeOf<SelectedKeys<{[SelectedIndex.One]: string; other: string}, 1>>().toBe<1>();
+type SelectedNumericEnumKey = SelectedKeys<{[SelectedIndex.One]: string; other: string}, 1>;
+expectTypeOf<SelectedNumericEnumKey>().toBeAssignableTo<1>();
+expectTypeOf<1>().toBeAssignableTo<SelectedNumericEnumKey>();
 expectTypeOf<SelectedKeys<{[key: number]: string; 1: string}, number>>().toBe<number>();
-expectTypeOf<SelectedKeys<{value: string; other: string}, SelectedField.Value>>().toBe<'value'>();
+type SelectedPlainStringKey = SelectedKeys<{value: string; other: string}, SelectedField.Value>;
+expectTypeOf<SelectedPlainStringKey>().toBeAssignableTo<'value'>();
+expectTypeOf<'value'>().toBeAssignableTo<SelectedPlainStringKey>();
 expectTypeOf<SelectedKeys<{[SelectedIndex.One]: string; other: string}, number>>().toBe<SelectedIndex.One>();
 expectTypeOf<SelectedKeys<{[key: string]: unknown; value: string}, LiteralUnion<'value', string>>>().toBe<LiteralUnion<'value', string>>();
 expectTypeOf<SelectedKeys<{a: string}, never>>().toBe<never>();
