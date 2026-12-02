@@ -43,6 +43,16 @@ ruleTester.run('source-files-extension', sourceFilesExtensionRule, {
 		},
 	],
 	invalid: [
+		{
+			code: '',
+			filename: '/source/types.generated/item.shared.d.mts',
+			errors: [{messageId: 'incorrectFilename', data: {filename: 'item.shared.d.mts', fixedFilename: 'item.shared.d.ts'}}],
+		},
+		{
+			code: '',
+			filename: '/source/item.d.cts',
+			errors: [{messageId: 'incorrectFilename', data: {filename: 'item.d.cts', fixedFilename: 'item.d.ts'}}],
+		},
 		// The diagnostic preserves dotted stems and suggests replacing only the final extension.
 		{
 			code: '',

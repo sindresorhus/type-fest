@@ -1,4 +1,17 @@
 import path from 'node:path';
+import ts from 'typescript';
+import {withDeclarationExtension} from './declaration-extension.js';
+
+// An extensionless import may already resolve to a directory's declaration entry point.
+function getDeclarationImportPath(importPath, filename) {
+	const {resolvedModule} = ts.resolveModuleName(importPath, filename, {moduleResolution: ts.ModuleResolutionKind.Bundler}, ts.sys);
+	if (resolvedModule?.extension === ts.Extension.Dts) {
+		const relative = path.relative(path.dirname(filename), resolvedModule.resolvedFileName).replaceAll(path.sep, '/');
+		return relative.startsWith('../') ? relative : `./${relative}`;
+	}
+
+	return withDeclarationExtension(importPath);
+}
 
 export const importPathRule = /** @type {const} */ ({
 	meta: {
@@ -24,19 +37,12 @@ export const importPathRule = /** @type {const} */ ({
 
 				const importPath = node.source.value;
 
-				// Skip if not relative path
-				if (!(importPath.startsWith('./') || importPath.startsWith('../'))) {
+				// Check only relative paths that do not already use the declaration extension.
+				if (!(importPath.startsWith('./') || importPath.startsWith('../')) || importPath.endsWith('.d.ts')) {
 					return;
 				}
 
-				const extension = path.extname(importPath);
-
-				// Skip if the import path already ends with `.d.ts`
-				if (importPath.endsWith('.d.ts')) {
-					return;
-				}
-
-				const fixedImportPath = `${importPath.slice(0, importPath.length - extension.length)}.d.ts`;
+				const fixedImportPath = getDeclarationImportPath(importPath, context.filename);
 
 				context.report({
 					node: node.source,

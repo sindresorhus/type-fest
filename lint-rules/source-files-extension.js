@@ -1,4 +1,5 @@
 import path from 'node:path';
+import {withDeclarationExtension} from './declaration-extension.js';
 
 export const sourceFilesExtensionRule = /** @type {const} */ ({
 	meta: {
@@ -23,7 +24,7 @@ export const sourceFilesExtensionRule = /** @type {const} */ ({
 
 		return {
 			Program(node) {
-				const fixedFilename = `${path.parse(filename).name}.d.ts`;
+				const fixedFilename = withDeclarationExtension(filename);
 
 				context.report({
 					loc: {column: 0, line: 1}, // Report error on start of the file

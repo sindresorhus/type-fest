@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {Linter} from 'eslint';
-import {parse} from '@typescript-eslint/parser';
-import {createRuleTester} from './testing-utilities.js';
+import tsParser, {parse} from '@typescript-eslint/parser';
+import ts from 'typescript';
+import {createFixtures, createRuleTester} from './testing-utilities.js';
 import {importPathRule} from './import-path.js';
 
 const ruleTester = createRuleTester();
@@ -99,6 +100,14 @@ ruleTester.run('import-path', importPathRule, {
 		},
 	],
 	invalid: [
+		invalidImport(
+			'export type {Item} from "./item.shared.d.mts";',
+			'export type {Item} from \'./item.shared.d.ts\';',
+		),
+		invalidImport(
+			'type Item = import("./item.d.cts").Item;',
+			'type Item = import(\'./item.d.ts\').Item;',
+		),
 		invalidImport(
 			'type Item = import("./item.ts").Item;',
 			'type Item = import(\'./item.d.ts\').Item;',
@@ -241,4 +250,39 @@ test('autofixes preserve decoded module paths', () => {
 	assert.equal(results.every(result => result.fixed), true);
 	assert.deepEqual(results.flatMap(result => result.messages), []);
 	assert.deepEqual(results.map(result => parse(result.output, {sourceType: 'module'}).body[0].source.value), importPaths.map(importPath => `${importPath.slice(0, -3)}.d.ts`));
+});
+
+test('fixes directory imports and re-exports to the declarations they already resolve to', t => {
+	const {fixtureRoot, fixturePath} = createFixtures(cleanup => t.after(cleanup), {
+		'components/index.d.ts': 'export type Item = string;\n',
+		'components/helpers.d.ts': 'export type Helper = string;\n',
+		'components/helpers/index.d.ts': 'export type Helper = number;\n',
+		'configured/package.json': '{"types":"dist/public.d.ts"}\n',
+		'configured/dist/public.d.ts': 'export type Settings = string;\n',
+	});
+	const code = [
+		'import type {Item} from \'./components\';',
+		'export type {Helper} from \'./components/helpers\';',
+		'export type Settings = import(\'./configured\').Settings;',
+	].join('\n');
+	const filename = fixturePath('source.d.ts');
+	const linter = new Linter({cwd: fixtureRoot});
+	const configuration = [{
+		files: ['**/*.ts'],
+		languageOptions: {parser: tsParser},
+		plugins: {'type-fest': {rules: {'import-path': importPathRule}}},
+		rules: {'type-fest/import-path': 'error'},
+	}];
+	const result = linter.verifyAndFix(code, configuration, {filename});
+	t.assert.deepStrictEqual(result.messages, []);
+	t.assert.strictEqual(result.output, [
+		'import type {Item} from \'./components/index.d.ts\';',
+		'export type {Helper} from \'./components/helpers.d.ts\';',
+		'export type Settings = import(\'./configured/dist/public.d.ts\').Settings;',
+	].join('\n'));
+	const resolveTypes = text => text.matchAll(/'(?<specifier>\.\/[^']+)'/gv).map(({groups}) => {
+		const {resolvedModule} = ts.resolveModuleName(groups.specifier, filename, {moduleResolution: ts.ModuleResolutionKind.Bundler}, ts.sys);
+		return resolvedModule?.resolvedFileName;
+	}).toArray();
+	t.assert.deepStrictEqual(resolveTypes(result.output), resolveTypes(code));
 });
