@@ -7,6 +7,7 @@ import type {IfNotAnyOrNever, NonRecursiveType} from './internal/type.d.ts';
 import type {IsUnknown} from './is-unknown.d.ts';
 import type {KeysOfUnion} from './keys-of-union.d.ts';
 import type {OmitIndexSignature} from './omit-index-signature.d.ts';
+import type {PickIndexSignature} from './pick-index-signature.d.ts';
 
 /**
 Ensure mutual exclusivity in object unions by adding other members’ keys as `?: never`.
@@ -173,12 +174,14 @@ type _ExclusifyUnion<
 	// Prefer an already declared numeric key over its duplicate string alias, and use the string value of an enum key. Compute this shared key set before distributing the union.
 	AllKeys extends PropertyKey = DeduplicatedKeys<KeysOfUnion<OmitIndexSignature<Union>>>,
 > = Union extends unknown // For distributing `Union`
-	? SimplifyObject<
-		Union & RequireNone<
-			// Forbid keys outside this member's declared and indexed domains, including canonical spellings and the string spellings of its enum keys.
-			Exclude<AllKeys, NormalizedKeys<MatchingKey<Record<keyof Union | KeyToString<keyof OmitIndexSignature<Union>>, never>, AllKeys | KeyToString<AllKeys>>>>
-		>
-	>
+	? SimplifyObject<Union & RequireNone<ForbiddenKeys<Union, AllKeys>>>
 	: never; // Should never happen
+
+// Declared string keys already identify all names a plain object can keep.
+type ForbiddenKeys<Member, AllKeys extends PropertyKey> =
+	[AllKeys, keyof Member, keyof PickIndexSignature<Member>] extends [string, string, never]
+		? Exclude<AllKeys, KeyToString<keyof Member>>
+		// Forbid keys outside this member's declared and indexed domains, including canonical spellings and the string spellings of its enum keys.
+		: Exclude<AllKeys, NormalizedKeys<MatchingKey<Record<keyof Member | KeyToString<keyof OmitIndexSignature<Member>>, never>, AllKeys | KeyToString<AllKeys>>>>;
 
 export {};

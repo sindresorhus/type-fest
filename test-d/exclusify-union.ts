@@ -1,5 +1,5 @@
 import {expectTypeOf} from 'nz';
-import type {UnknownCollection} from '../index.d.ts';
+import type {DigitCharacter, UnknownCollection} from '../index.d.ts';
 import type {ExclusifyUnion} from '../source/exclusify-union.d.ts';
 import type {NonRecursiveType} from '../source/internal/type.d.ts';
 
@@ -248,3 +248,11 @@ undefinedExclusiveChoice.name = 'changed';
 type CollectionBranch = WeakMap<symbol, number> & {collectionLabel: string | undefined; readonly metadata?: boolean};
 expectTypeOf<ExclusifyUnion<CollectionBranch | {collectionLabel: 1; left: true} | {collectionLabel: 2; right: true}>>()
 	.toBe<CollectionBranch | {collectionLabel: 1; left: true; right?: never} | {collectionLabel: 2; right: true; left?: never}>();
+
+// Each route keeps its own declared key and rejects keys from the other routes.
+type ExclusiveRouteName = `route-${DigitCharacter}${DigitCharacter}`;
+type RouteAlternatives = {[Name in ExclusiveRouteName]: {kind: Name} & Record<Name, true>}[ExclusiveRouteName];
+type ExclusiveRoutes = ExclusifyUnion<RouteAlternatives>;
+expectTypeOf<keyof ExclusiveRoutes>().toBe<ExclusiveRouteName | 'kind'>();
+expectTypeOf<ExclusiveRoutes['route-00']>().toBe<true | undefined>();
+expectTypeOf<{kind: 'route-00'; 'route-00': true; 'route-99': true}>().not.toBeAssignableTo<ExclusiveRoutes>();
