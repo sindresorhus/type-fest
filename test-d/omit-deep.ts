@@ -1,6 +1,14 @@
 import {expectTypeOf} from 'nz';
 import type {DigitCharacter, IntRange, LiteralUnion, OmitDeep, Opaque, Paths, Tagged} from '../index.d.ts';
 
+function _readUntouchedSibling<Path extends 'user.id' | 'user.name'>(value: OmitDeep<{user: {id: 1; name: string}; active: boolean}, Path>): boolean {
+	return value.active;
+}
+
+function _omitKnownUserId<Path extends 'user.id'>(value: OmitDeep<{user: {id: 1; name: string}}, Path>): {user: {name: string}} {
+	return value;
+}
+
 declare class ClassA {
 	a: string;
 }
@@ -477,3 +485,81 @@ type RouteName = `route${IntRange<0, 80>}`;
 type RouteCatalog = {[Route in RouteName]: {readonly id: Route; response: {body: {public: string; secret: number}}}};
 expectTypeOf<OmitDeep<RouteCatalog, `${RouteName}.response.body.secret`>>()
 	.toBe<{[Route in RouteName]: {readonly id: Route; response: {body: {public: string}}}}>();
+
+// Paths that share an outer field can still redact each route independently.
+expectTypeOf<OmitDeep<{routes: RouteCatalog; version: number}, `routes.${RouteName}.response.body.secret`>>()
+	.toBe<{routes: {[Route in RouteName]: {readonly id: Route; response: {body: {public: string}}}}; version: number}>();
+
+// A complete redaction includes top-level fields as well as many descendants of one field.
+type RedactedRouteName = `route-${DigitCharacter}${DigitCharacter}`;
+type RoutesWithSecrets = {[Name in RedactedRouteName]: {public: Name; secret: number}};
+expectTypeOf<OmitDeep<{routes: RoutesWithSecrets; version: number; credentials: string}, `routes.${RedactedRouteName}.secret` | 'credentials'>>()
+	.toBe<{routes: {[Name in RedactedRouteName]: {public: Name}}; version: number}>();
+
+// Selecting an ancestor omits its whole branch. Numeric string aliases keep their property meaning.
+declare const redactMetadata: unique symbol;
+expectTypeOf<OmitDeep<{0: {secret: string}; internal: {nested: number}; readonly [redactMetadata]: boolean}, '0' | '0.secret' | 'internal.nested'>>()
+	.toBe<{internal: {}; readonly [redactMetadata]: boolean}>();
+
+enum AccountField {
+	Id = 'id',
+}
+
+expectTypeOf<OmitDeep<{[AccountField.Id]: number; settings: {token: string; enabled: true}}, AccountField.Id | 'settings.token'>>().toBe<{settings: {enabled: true}}>();
+
+// A numeric terminal path can be grouped with many named descendants.
+expectTypeOf<OmitDeep<{routes: RoutesWithSecrets; version: number; 0: string}, `routes.${RedactedRouteName}.secret` | 0>>()
+	.toBe<{routes: {[Name in RedactedRouteName]: {public: Name}}; version: number}>();
+
+// A numeric property can contain a decimal point. The dot only separates segments in a string path.
+expectTypeOf<OmitDeep<{1.2: 'direct'; 1: {2: {secret: 1; keep: 2}}}, 1.2 | '1.2.secret'>>()
+	.toBe<{1: {2: {keep: 2}}}>();
+
+// Terminal keys are removed together, even beside an index signature.
+type IndexedPrivateNames = `private${0 | 1 | 2}${DigitCharacter}${DigitCharacter}`;
+type IndexedPrivateSettings = {[key: string]: unknown; readonly active: true; label?: string} & Record<IndexedPrivateNames, number>;
+expectTypeOf<OmitDeep<IndexedPrivateSettings, IndexedPrivateNames>>().toBe<{[key: string]: unknown; readonly active: true; label?: string}>();
+expectTypeOf<OmitDeep<{[key: number]: unknown; 0: number; readonly keep?: string; omit: boolean}, '0' | 'omit'>>()
+	.toBe<{[key: number]: unknown; readonly keep?: string}>();
+
+// Removing a named field must not change its index signature's nested values.
+type IndexedPrivateRows = {[key: `row-${string}`]: {secret: number; public: string}; 'row-old': {secret: number; public: string}; note: string};
+expectTypeOf<OmitDeep<IndexedPrivateRows, 'row-old' | 'note'>>().toBe<{[key: `row-${string}`]: {secret: number; public: string}}>();
+
+// Declared descendants can be removed together without transforming a covering index signature.
+type IndexedRowName = `row${0 | 1 | 2}${DigitCharacter}${DigitCharacter}`;
+type IndexedRowsWithSecrets = {readonly [Key in IndexedRowName]: {id: Key; secret: string}};
+type IndexedRows = {[name: string]: unknown; count: number} & IndexedRowsWithSecrets;
+type RedactedIndexedRows = OmitDeep<IndexedRows, `${IndexedRowName}.secret`>;
+expectTypeOf<RedactedIndexedRows['row001']>().toBe<{id: 'row001'}>();
+expectTypeOf<RedactedIndexedRows['row299']>().toBe<{id: 'row299'}>();
+expectTypeOf<RedactedIndexedRows['count']>().toBe<number>();
+expectTypeOf<RedactedIndexedRows['unknownRow']>().toBe<unknown>();
+declare const redactedIndexedRows: RedactedIndexedRows;
+// @ts-expect-error Removing a descendant retains the readonly modifier on the field.
+redactedIndexedRows.row001 = {id: 'row001'};
+
+// A path through an undeclared name must still transform the value covered by its index signature.
+type IndexedRowsWithDefault = {[key: string]: {name: string; secret: number; enabled: boolean}; default: {name: 'default'; secret: number; enabled: boolean}};
+expectTypeOf<OmitDeep<IndexedRowsWithDefault, 'default.secret' | 'virtual.enabled'>['virtual']>().toBe<{name: string; secret: number}>();
+expectTypeOf<OmitDeep<IndexedRowsWithDefault, 'default.secret' | 'virtual.enabled'>['default']>().toBe<{name: 'default'; enabled: boolean}>();
+
+type IndexedRowsWithTwoDefaults = IndexedRowsWithDefault & {readonly secondary: {name: 'secondary'; secret: number; enabled: boolean}};
+type RedactedDefaultRows = OmitDeep<IndexedRowsWithTwoDefaults, 'default.secret' | 'secondary.enabled'>;
+expectTypeOf<RedactedDefaultRows['virtual']>().toBe<{name: string; secret: number; enabled: boolean}>();
+expectTypeOf<RedactedDefaultRows['default']>().toBe<{name: 'default'; enabled: boolean}>();
+expectTypeOf<RedactedDefaultRows['secondary']>().toBe<{name: 'secondary'; secret: number}>();
+
+// An empty set of paths preserves the original type, including nominal values.
+declare class RetainedSetting {
+	protected readonly identity: symbol;
+	readonly name: string;
+}
+
+type OriginalSettings = {readonly state: RetainedSetting; retry?: number};
+expectTypeOf<OmitDeep<OriginalSettings, never>>().toBe<OriginalSettings>();
+expectTypeOf<OmitDeep<RetainedSetting, never>>().toBe<RetainedSetting>();
+
+function _omitNothing<Value>(value: Value): OmitDeep<Value, never> {
+	return value;
+}

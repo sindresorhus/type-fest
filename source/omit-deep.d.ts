@@ -13,6 +13,7 @@ import type {LiteralUnion} from './literal-union.d.ts';
 import type {PickIndexSignature} from './pick-index-signature.d.ts';
 import type {Paths} from './paths.d.ts';
 import type {SimplifyDeep} from './simplify-deep.d.ts';
+import type {UnionMember} from './union-member.d.ts';
 import type {UnionToTuple} from './union-to-tuple.d.ts';
 import type {UnknownArray} from './unknown-array.d.ts';
 
@@ -90,32 +91,64 @@ export type OmitDeep<
 	T,
 	// Autocomplete lists paths up to `a.b.c`, because listing deeper paths can take minutes for large union-heavy types. A generic `Paths<T>` can be a `number`, so any `number` is accepted, like any `string`.
 	PathUnion extends LiteralUnion<Paths<T, {maxRecursionDepth: 2}>, string | number>,
-> =
-	SimplifyDeep<
-		OmitDeepPaths<T, UnwrapPathBrand<PathUnion>>,
-		UnknownArray>;
+> = [PathUnion] extends [never]
+	? T
+	: SimplifyDeep<OmitDeepPaths<T, UnwrapPathBrand<PathUnion>>, UnknownArray>;
 
-// Paths with distinct literal heads can be applied independently when the root has only declared object fields.
+// Literal paths can be grouped when the object has no index signature, or when all descendant paths start at declared keys. Terminal paths do not change an index signature.
 type IndependentPathGroups<Type, PathUnion extends string | number, Groups = ObjectSubPaths<PathUnion>> =
-	[Type, PathUnion] extends [object, `${string}.${string}`]
+	[Type] extends [object]
 		? IsUnion<PathUnion> extends true
-			? IsStringLiteral<PathUnion> extends true
-				? true extends {[Head in keyof Groups]: IsUnion<Groups[Head]>}[keyof Groups]
-					? never
-					: [Extract<Type, NonRecursiveType | UnknownArray> | KeysOfUnion<PickIndexSignature<Type>>] extends [never]
+			? IsStringLiteral<KeyToString<PathUnion>> extends true
+				? [Extract<Type, NonRecursiveType | UnknownArray>] extends [never]
+					? [keyof Groups] extends [never]
 						? Groups
-						: never
+						: [KeysOfUnion<PickIndexSignature<Type>>] extends [never]
+							? Groups
+							: [keyof Groups] extends [KeyToString<keyof OmitIndexSignature<Type>>] ? Groups : never
+					: never
 				: never
 			: never
 		: never;
 
-type OmitDeepPaths<Type, PathUnion extends string | number, Groups = IndependentPathGroups<Type, PathUnion>> = [Groups] extends [never]
+type OmitDeepPaths<
+	Type,
+	PathUnion extends string | number,
+	Groups = IndependentPathGroups<Type, PathUnion>,
+> = [Groups] extends [never]
 	? OmitDeepHelper<Type, UnionToTuple<PathUnion>>
+	// A matching declared head must not also transform the value covered by its index signature.
 	: Groups extends Record<string, string>
-		? {[Key in keyof Type]: OmitGroupedProperty<Type[Key], Groups[KeyToString<Key> & keyof Groups]>}
+		? OmitGroupedTerminals<
+			{[Key in keyof Type]: KeyToString<Key> extends keyof Groups
+				? OmitGroupedProperty<Type[Key], Groups[KeyToString<Key>]>
+				: Type[Key]},
+			SplitTerminalPaths<Exclude<PathUnion, `${string}.${string}`>>
+		>
 		: never;
 
-type OmitGroupedProperty<Value, Path extends string> = [Path] extends [never] ? Value : OmitDeepWithOnePath<Value, Path>;
+type OmitGroupedProperty<Value, Path extends string> = [Path] extends [never] ? Value : OmitDeepPaths<Value, Path>;
+
+// Keep the first path and the union of any remaining paths. The tuple distinguishes zero, one, and multiple paths without traversing the whole union.
+type SplitTerminalPaths<PathUnion, FirstPath extends UnknownArray = []> = (
+	IsNever<PathUnion> extends true
+		? FirstPath
+		: FirstPath extends []
+			? UnionMember<PathUnion> extends infer Path
+				? SplitTerminalPaths<Exclude<PathUnion, Path>, [Path]>
+				: never
+			: [...FirstPath, PathUnion]
+) extends infer Result extends UnknownArray ? Result : never;
+
+// Keep the descendant map homomorphic so TypeScript can read untouched fields with generic paths. Remap keys only when there are multiple terminal paths.
+type OmitGroupedTerminals<Type, PathTuple extends UnknownArray> =
+	PathTuple extends [infer Path extends string | number, ...infer RestPaths extends Array<string | number>]
+		? RestPaths extends [string | number, ...UnknownArray]
+			? {[Key in keyof Type as Key extends string | number
+				? KeyToString<Key> extends KeyToString<PathTuple[number]> ? never : Key
+				: Key]: Type[Key]}
+			: OmitDeepWithOnePath<Type, Path>
+		: Type;
 
 /**
 Internal helper for {@link OmitDeep}.
