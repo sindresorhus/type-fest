@@ -105,20 +105,26 @@ type JoinHelper<
 		]
 			? [] extends Tail
 				// A rest element can contain no items, in which case there is no separator after the first item.
-				? `${Result}${JoinPart<First>}${Delimiter}${JoinHelper<Tail, Delimiter>}${Suffix}` | `${Result}${JoinPart<First>}${Suffix}`
+				? Tail extends readonly never[]
+					? `${Result}${JoinPart<First>}${Suffix}`
+					: `${Result}${JoinPart<First>}${Delimiter}${JoinHelper<Tail, Delimiter>}${Suffix}` | `${Result}${JoinPart<First>}${Suffix}`
 				: JoinHelper<Tail, Delimiter, `${Result}${JoinPart<First>}${Delimiter}`, Suffix>
 			: Items extends readonly [
 				...infer Head extends readonly JoinableItem[],
 				infer Last extends JoinableItem,
 			]
 				? [] extends Head
-					? `${Result}${JoinHelper<Head, Delimiter>}${Delimiter}${JoinPart<Last>}${Suffix}` | `${Result}${JoinPart<Last>}${Suffix}`
+					? Head extends readonly never[]
+						? `${Result}${JoinPart<Last>}${Suffix}`
+						: `${Result}${JoinHelper<Head, Delimiter>}${Delimiter}${JoinPart<Last>}${Suffix}` | `${Result}${JoinPart<Last>}${Suffix}`
 					: JoinHelper<Head, Delimiter, Result, `${Delimiter}${JoinPart<Last>}${Suffix}`>
 				: '0' extends keyof Items
 					? Items extends readonly [JoinableItem?, ...infer Tail extends readonly JoinableItem[]]
 						// A fixed optional slot can be absent or a hole; making its read value required lets the same traversal account for both.
 						? JoinHelper<[Items[0], ...Tail], Delimiter, Result, Suffix>
 						: never
-					: `${Result}${string}${Suffix}`;
+					: Items extends readonly never[]
+						? `${Result}${Suffix}`
+						: `${Result}${string}${Suffix}`;
 
 export {};

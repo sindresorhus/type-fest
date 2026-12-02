@@ -234,3 +234,9 @@ expectTypeOf(optionalPathWithMetadata('draft').path).toBe<OptionalPathResult>();
 expectTypeOf<Join<[false | null, 0 | undefined], ':'>>().toBe<'false:0' | 'false:' | ':0' | ':'>();
 expectTypeOf<Join<readonly [false, 0, '', null, undefined], ':'>>().toBe<'false:0:::'>();
 expectTypeOf<Join<[null, any, undefined], ':'>>().toBe<`:${any}:`>();
+
+// A rest with no possible element never contributes an item or a separator.
+expectTypeOf<Join<never[], '- '>>().toBe<''>();
+expectTypeOf<Join<readonly [1, ...never[]], '- '>>().toBe<'1'>();
+expectTypeOf<Join<readonly [...never[], 2], '- '>>().toBe<'2'>();
+expectTypeOf<Join<readonly [1, ...never[], 2], '-' | '.'>>().toBe<'1-2' | '1.2'>();
