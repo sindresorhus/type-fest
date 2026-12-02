@@ -4,7 +4,6 @@ import type {ApplyDefaultOptions} from './apply-default-options.d.ts';
 import type {GreaterThan} from './greater-than.d.ts';
 import type {IsAny} from './is-any.d.ts';
 import type {IsNever} from './is-never.d.ts';
-import type {IsUnknown} from './is-unknown.d.ts';
 import type {Paths} from './paths.d.ts'; // For `@link`
 import type {Sum} from './sum.d.ts';
 import type {UnknownArray} from './unknown-array.d.ts';
@@ -114,14 +113,12 @@ A top-level `any` or `unknown` gives `` '' | `/${string}` ``, but as a property 
 export type JsonPointer<Type, Options extends JsonPointerOptions = {}> =
 	// Resolving the options in a conditional type defers it for generic options, so declaration emit keeps this alias instead of expanding the result.
 	ApplyDefaultOptions<JsonPointerOptions, DefaultJsonPointerOptions, Options> extends infer ResolvedOptions extends Required<JsonPointerOptions>
-		? IsNever<Type> extends true
-			? never
-			// A wide type has no known shape, so only the pointer syntax is checked.
-			: IsAny<Type> extends true
-				? '' | `/${string}`
-				: IsUnknown<Type> extends true
-					? '' | `/${string}`
-					: '' | `/${_JsonPointer<Type, ResolvedOptions>}`
+		// A wide type has no known shape, so only the pointer syntax is checked. Check it before `never` so inference preserves a generic pointer's possible outcomes.
+		? unknown extends Type
+			? '' | `/${string}`
+			: IsNever<Type> extends true
+				? never
+				: '' | `/${_JsonPointer<Type, ResolvedOptions>}`
 		: never;
 
 /**
@@ -135,10 +132,16 @@ type _JsonPointer<Type, Options extends Required<JsonPointerOptions>, CurrentDep
 			: Type extends object
 				? {
 					[Key in keyof Type]-?: Key extends string | number
-						? `${EscapeJsonPointerToken<KeyToString<Key>>}${_JsonPointerSuffix<Type[Key], Options, CurrentDepth>}`
+						? `${EscapeJsonPointerToken<KeyToString<Key>>}${_JsonPointerSuffix<PointerValue<Type, Key>, Options, CurrentDepth>}`
 						: never;
 				}[keyof Type & (Type extends UnknownArray ? number : unknown)]
 				: never;
+
+// A string index already covers every possible suffix at this level. Arrays only expose numeric keys.
+type PointerValue<Type, Key extends keyof Type> =
+	string extends keyof Type
+		? Type extends UnknownArray ? Type[Key] : never
+		: Type[Key];
 
 /**
 The continuation after one reference token: an empty string for the property itself, or `/` plus the pointer suffixes of its value.

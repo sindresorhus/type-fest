@@ -1,5 +1,5 @@
 import {expectTypeOf} from 'nz';
-import type {JsonPointer, JsonPointerOptions, StringRepeat, Tagged} from '../index.d.ts';
+import type {DigitCharacter, JsonPointer, JsonPointerOptions, StringRepeat, Tagged} from '../index.d.ts';
 
 // Basic
 expectTypeOf<JsonPointer<{foo: string}>>().toBe<'' | '/foo'>();
@@ -349,3 +349,25 @@ expectTypeOf<'/0'>().not.toBeAssignableTo<JsonPointer<Record<BrandedNumberKey, n
 type AnnotatedReadonlySet = ReadonlySet<number> & {metadata?: {hidden: string}};
 expectTypeOf<JsonPointer<readonly [AnnotatedReadonlySet, WeakMap<symbol, number>?]>>().toBe<'' | '/0' | '/1'>();
 expectTypeOf<JsonPointer<{cache: AnnotatedReadonlySet | {value: number}}>>().toBe<'' | '/cache' | '/cache/value'>();
+
+// A root string index covers descendant pointers even when they are too numerous to enumerate.
+type PointerGroup<Value> = {[Name in `field${DigitCharacter}${DigitCharacter}`]: Value};
+type LocalizedPointerSettings = PointerGroup<PointerGroup<PointerGroup<{enabled: boolean}>>>;
+expectTypeOf<JsonPointer<Record<string, LocalizedPointerSettings>>>().toBe<'' | `/${string}`>();
+
+type IndexedPointerRows = ReadonlyArray<{value: number}> & Record<string, unknown>;
+expectTypeOf<JsonPointer<IndexedPointerRows>>().toBe<'' | `/${number}` | `/${number}/value`>();
+
+// A generic consumer can infer the pointer type and check whether it includes a specific path.
+type WrappedPointer<Value> = [JsonPointer<Value>] extends infer Pointer extends [string] ? ['/name'] extends Pointer ? 'match' : 'other' : never;
+expectTypeOf<WrappedPointer<{name: 1}>>().toBe<'match'>();
+expectTypeOf<WrappedPointer<{id: 1}>>().toBe<'other'>();
+expectTypeOf<WrappedPointer<unknown>>().toBe<'match'>();
+expectTypeOf<WrappedPointer<any>>().toBe<'match'>();
+expectTypeOf<WrappedPointer<never>>().toBe<'other'>();
+
+// A nested dictionary covers its own descendants even when they are too numerous to enumerate.
+expectTypeOf<JsonPointer<{sheets: Record<string, LocalizedPointerSettings>; version: number}>>()
+	.toBe<'' | '/sheets' | `/sheets/${string}` | '/version'>();
+expectTypeOf<JsonPointer<{documents: Array<{fields: Record<string, LocalizedPointerSettings>}>}>>()
+	.toBe<'' | '/documents' | `/documents/${number}` | `/documents/${number}/fields` | `/documents/${number}/fields/${string}`>();
