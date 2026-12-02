@@ -227,6 +227,10 @@ function _readNumericOption<Options extends {splitOnNumbers: true}>(words: Words
 	return words;
 }
 
+function _readHyphenatedNumericOption<Options extends {splitOnNumbers: true}>(words: Words<'api-key-2e', Options>): ['api', 'key', '2', 'e'] {
+	return words;
+}
+
 // Normalizing one union member does not collapse the others or brand the words.
 expectTypeOf<Words<'plainText' | Tagged<'api2Value', 'Text'>>>().toBe<['plain', 'Text'] | ['api', '2', 'Value']>();
 expectTypeOf<Words<Tagged<'apiValue' | `prefix${string}`, 'Text'>>>().toBe<['api', 'Value'] | string[]>();
@@ -331,3 +335,13 @@ expectTypeOf<Words<Tagged<'API:key2Value', 'Text'>, {splitOnPunctuation: true; s
 
 // A non-literal flag resolves like the default
 expectTypeOf<Words<'hello.world', {splitOnPunctuation: boolean}>>().toBe<['hello', 'world']>();
+
+// Spaces separate groups without changing casing, digit, or punctuation rules inside them.
+type LongSentence = `header ${StringRepeat<'line ', 280>}API2Ready last:word`;
+expectTypeOf<Words<LongSentence>>().toBe<['header', ...TupleOf<280, 'line'>, 'API', '2', 'Ready', 'last', 'word']>();
+expectTypeOf<Words<' API2Ready   last:word ', {splitOnNumbers: false; splitOnPunctuation: false}>>().toBe<['API2', 'Ready', 'last:word']>();
+
+// Hyphenated literals can contain more characters than a single character walk can handle.
+expectTypeOf<Words<StringRepeat<'field-', 240>>>().toBe<TupleOf<240, 'field'>>();
+expectTypeOf<Words<`--${StringRepeat<'line-', 230>}last_word API2Ready next:word`>>().toBe<[...TupleOf<230, 'line'>, 'last', 'word', 'API', '2', 'Ready', 'next', 'word']>();
+expectTypeOf<Words<' -API2Ready--last:word_-- ', {splitOnNumbers: false; splitOnPunctuation: false}>>().toBe<['API2', 'Ready', 'last:word']>();

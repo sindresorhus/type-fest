@@ -115,11 +115,23 @@ Splits a known unbranded string literal using resolved options. Casing types reu
 The tuple projection gives the character traversal its full recursion budget.
 */
 export type _Words<Sentence extends string, Options extends Required<WordsOptions>> = [
+	Sentence extends `${string} ${string}` ? SplitAtSpaces<Sentence, Options> : ReadWordGroup<Sentence, Options>,
+][0];
+
+// A space always separates words. Read each group independently instead of walking every character of a long sentence.
+type SplitAtSpaces<Sentence extends string, Options extends Required<WordsOptions>, Result extends string[] = []> =
+	Sentence extends `${infer Group} ${infer Rest}`
+		? ReadWordGroup<Group, Options> extends infer Found extends string[]
+			? SplitAtSpaces<Rest, Options, [...Result, ...Found]>
+			: never
+		: [...Result, ...ReadWordGroup<Sentence, Options>];
+
+type ReadWordGroup<Sentence extends string, Options extends Required<WordsOptions>> = [
 	Sentence extends Lowercase<string>
-		// Check every possible boundary so the underscore split is also valid with generic options.
+		// Check every possible boundary so the separator split is also valid with generic options.
 		? HasOtherWordBoundary<Sentence> extends true
 			? SplitWords<Sentence, Options>
-			: SplitUnderscores<Sentence>
+			: Sentence extends `${string}-${string}` ? SplitHyphens<Sentence> : SplitUnderscores<Sentence>
 		: SplitWords<Sentence, Options>,
 ][0];
 
@@ -128,7 +140,12 @@ Checks for another possible boundary in a lowercase string. Check digits first s
 */
 type HasOtherWordBoundary<Sentence extends string> = Sentence extends `${string}${DigitCharacter}${string}`
 	? true
-	: Sentence extends `${string}${Exclude<WordSeparators | AsciiPunctuationCharacter, '_'>}${string}` ? true : false;
+	: Sentence extends `${string}${Exclude<WordSeparators | AsciiPunctuationCharacter, '-' | '_'>}${string}` ? true : false;
+
+// Hyphens and underscores always separate words, even when punctuation splitting is disabled.
+type SplitHyphens<Sentence extends string, Result extends string[] = []> = Sentence extends `${infer Group}-${infer Rest}`
+	? SplitHyphens<Rest, [...Result, ...SplitUnderscores<Group>]>
+	: [...Result, ...SplitUnderscores<Sentence>];
 
 /**
 Collects each nonempty word between underscores.
