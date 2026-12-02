@@ -8,8 +8,7 @@ expectTypeOf<UnionMin<1 | 2 | 5 | 3 | 7 | 9 | 0>>().toBe<0>();
 expectTypeOf<UnionMin<0 | 1_000_000>>().toBe<0>();
 expectTypeOf<UnionMin<15 | 10 | 5 | 0>>().toBe<0>();
 
-// Negative finite numbers are only supported as a single value. In a union the counter never matches them, so these are not asserted.
-// `UnionMin<-1 | -3 | -2>` exceeds the recursion limit, while `UnionMin<0 | -5 | -2>` silently returns `0` instead of `-5`.
+// Negative finite numbers are only supported as a single value. The commented expectations would require signed comparisons.
 // expectTypeOf<UnionMin<-1 | -3 | -2>>().toBe<-3>();
 // expectTypeOf<UnionMin<0 | -5 | -2>>().toBe<-5>();
 
@@ -84,12 +83,17 @@ function _readMinimumWithInfinity<Candidates extends number>(value: UnionMin<Can
 	return value;
 }
 
-// The documented counting limit stays within the recursion limit.
-// The implementation counts upward one tuple element at a time, so a minimum above 998 can exceed the recursion limit when counting is needed.
+// Decimal comparisons support minima above the old counting limit.
 expectTypeOf<UnionMin<997 | 998>>().toBe<997>();
 expectTypeOf<UnionMin<998 | PositiveInfinity>>().toBe<998>();
+expectTypeOf<UnionMin<1024 | 4096 | 16_384>>().toBe<1024>();
+expectTypeOf<UnionMin<Tagged<4096 | 4095 | PositiveInfinity, 'Capacity'>>>().toBe<4095>();
+expectTypeOf<UnionMin<99_999_999_999 | 100_000_000_000>>().toBe<99_999_999_999>();
+expectTypeOf<UnionMin<4095 | -1 | 0.5 | PositiveInfinity>>().toBe<4095>();
+expectTypeOf<UnionMin<-1 | 0.5>>().toBe<never>();
+expectTypeOf<UnionMin<4095 | 1e21>>().toBe<4095>();
 
-// A candidate above the counting limit is harmless when the minimum is below it.
+// Dense unions can span several decimal widths and include infinity.
 expectTypeOf<UnionMin<998 | 1000>>().toBe<998>();
 expectTypeOf<UnionMin<IntRange<990, 1000>>>().toBe<990>();
 expectTypeOf<UnionMin<IntRange<998, 1002>>>().toBe<998>();
