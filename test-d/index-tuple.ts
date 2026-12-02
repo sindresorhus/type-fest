@@ -142,3 +142,15 @@ expectTypeOf<IndexTuple<Array<readonly string[]>>>().toBe<number[]>();
 expectTypeOf<IndexTuple<readonly string[][]>>().toBe<readonly number[]>();
 expectTypeOf<IndexTuple<string[] & {readonly label: string}>>().toBe<number[]>();
 expectTypeOf<IndexTuple<readonly string[] & {label: string}>>().toBe<readonly number[]>();
+
+// A wide optional tuple includes every reachable length, with the original readonly modifier.
+type ColumnOptions = readonly ['generation', 'version', ...Partial<TupleOf<350, string>>];
+type ColumnIndices = IndexTuple<ColumnOptions>;
+expectTypeOf<ColumnIndices['length']>().toBe<ColumnOptions['length']>();
+expectTypeOf<Extract<ColumnIndices, {length: 1}>>().toBe<never>();
+expectTypeOf<Extract<ColumnIndices, {length: 2}>>().toBe<readonly [0, 1]>();
+expectTypeOf<Extract<ColumnIndices, {length: 211}>[210]>().toBe<210>();
+expectTypeOf<Extract<ColumnIndices, {length: 352}>[351]>().toBe<351>();
+
+type MutableColumnOptions = [...TupleOf<99, string>, number?, boolean?];
+expectTypeOf<IndexTuple<MutableColumnOptions>>().toBe<IndexTuple<TupleOf<99 | 100 | 101>>>();

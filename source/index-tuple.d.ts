@@ -1,4 +1,7 @@
 import type {If} from './if.d.ts';
+import type {MaxLength} from './internal/array.d.ts';
+import type {IsUnion} from './is-union.d.ts';
+import type {UnionMin} from './union-min.d.ts';
 import type {IfNotAnyOrNever} from './internal/type.d.ts';
 import type {IsReadonlyArray} from './is-readonly-array.d.ts';
 import type {TupleOf} from './tuple-of.d.ts';
@@ -86,7 +89,7 @@ type ReadonlyIndices = IndexTuple<readonly ['a', 'b']>;
 //=> readonly [0, 1]
 ```
 
-`IndexTuple` builds a tuple with `Element['length']` positions using `{@link TupleOf}`, then maps each position to its numeric index. A non-literal `number` length gives an array, and a union length gives a union of tuples.
+`IndexTuple` uses `{@link TupleOf}` to map positions to numeric indices. For wide optional tuples, it builds the shortest index tuple and appends the remaining indices one at a time. A non-literal `number` length gives an array, and a union length gives a union of tuples.
 
 @see {@link ArrayIndices} for the union of valid indices
 
@@ -94,12 +97,33 @@ type ReadonlyIndices = IndexTuple<readonly ['a', 'b']>;
 */
 export type IndexTuple<Element extends UnknownArray> = IfNotAnyOrNever<Element, {
 	ifNot: Element extends unknown // For distributing `Element`
-		? IndicesOfTuple<TupleOf<Element['length']>> extends infer Result
-			? If<IsReadonlyArray<Element>, Readonly<Result>, Result>
-			: never // Should never happen
+		? IndicesOfArray<Element>
 		: never; // Should never happen
 	ifAny: number[];
 }>;
+
+// Build the shortest index tuple once, then append each remaining index for a wide optional tuple.
+type IndicesOfArray<Element extends UnknownArray> = '99' extends keyof Element
+	// Keep the direct length mapping when growing all prefixes could exhaust the recursion budget.
+	? '999' extends keyof Element
+		? IndicesForLength<Element, Element['length']>
+		: [IsUnion<Element['length']>, [...Element]] extends [true, Element]
+			? IndicesForLength<Element, UnionMin<Element['length']>> extends infer Positions extends readonly number[]
+				? IndexPrefixes<Positions, MaxLength<Element>>
+				: never
+			: IndicesForLength<Element, Element['length']>
+	: IndicesForLength<Element, Element['length']>;
+
+// A wide length maps to an array, so it remains supported by the same constructor.
+type IndicesForLength<Element extends UnknownArray, Length extends number> = IndicesOfTuple<TupleOf<Length>> extends infer Result
+	? If<IsReadonlyArray<Element>, Readonly<Result>, Result>
+	: never;
+
+type IndexPrefixes<Positions extends readonly number[], Length extends number, Result = never> = Positions['length'] extends Length
+	? Result | Positions
+	: Positions extends number[]
+		? IndexPrefixes<[...Positions, Positions['length']], Length, Result | Positions>
+		: IndexPrefixes<readonly [...Positions, Positions['length']], Length, Result | Positions>;
 
 /**
 Maps each key of a tuple to its numeric literal index, and an array's numeric index to `number`, so the result keeps the input's shape.
