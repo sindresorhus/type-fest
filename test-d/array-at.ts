@@ -303,6 +303,9 @@ function _constructRestFrontier<Value>(value: Value): ArrayAt<readonly [0, Value
 // Rest decomposition preserves explicitly allowed undefined and an empty rest domain.
 expectTypeOf<ArrayAt<readonly [undefined, 1, ...Array<2>], -2>>().toBe<undefined | 1 | 2>();
 expectTypeOf<ArrayAt<readonly [1, ...never[]], -1>>().toBe<1>();
+expectTypeOf<ArrayAt<readonly [1, 2, ...never[], 3], -3>>().toBe<1>();
+expectTypeOf<ArrayAt<readonly [1, 2, ...never[]], -3>>().toBe<undefined>();
+expectTypeOf<ArrayAt<readonly [1, 2?, ...never[]], -2>>().toBe<1 | undefined>();
 
 declare const requestArguments: RestFrontier;
 const inferredRequestTail = elementAt(requestArguments, -1);
@@ -312,6 +315,8 @@ const unreachableRequestKind: 'request' = inferredRequestTail;
 
 // Positive reads after the fixed prefix can reach a rest value or the required suffix.
 expectTypeOf<ArrayAt<readonly [0, ...never[], 1], 1>>().toBe<1>();
+expectTypeOf<ArrayAt<readonly [...never[], 1, 2], 1>>().toBe<2>();
+expectTypeOf<ArrayAt<readonly [0, ...never[], 1, 2], 3>>().toBe<undefined>();
 expectTypeOf<ArrayAt<readonly [0, ...unknown[], 1], 1>>().toBe<unknown>();
 expectTypeOf<ArrayAt<readonly [0, ...any[], 1], 1>>().toBe<any>();
 expectTypeOf<ArrayAt<readonly [0, ...Array<string | undefined>, 1], 2>>().toBe<string | 1 | undefined>();

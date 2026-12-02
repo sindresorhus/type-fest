@@ -2,6 +2,7 @@ import type {UnwrapBrandedPrimitive} from './unwrap-branded-primitive.d.ts';
 import type {Absolute} from './absolute.d.ts';
 import type {IntRange} from './int-range.d.ts';
 import type {DropLeadingElementsFromFixedArray} from './internal/array.d.ts';
+import type {IsNever} from './is-never.d.ts';
 import type {IfNotAnyOrNever} from './internal/type.d.ts';
 import type {LessThan} from './less-than.d.ts';
 import type {IsNegative} from './numeric.d.ts';
@@ -97,13 +98,17 @@ type ArrayAtPositiveIndex<TArray extends UnknownArray, Index extends number> =
 		// Every position before the rest element is declared, so the index is at or after the rest element here.
 		: _SplitOnRestElement<TArray, {preserveOptionalModifier: true}> extends readonly [infer BeforeRest extends UnknownArray, infer Rest extends UnknownArray, infer AfterRest extends UnknownArray]
 			? Subtract<Index, Required<BeforeRest>['length']> extends infer IndexAfterBeforeRest extends number
-				// The rest element can hold any number of elements, so the index can land on the rest element or on any element after it, up to `IndexAfterBeforeRest`.
-				? LessThan<IndexAfterBeforeRest, AfterRest['length']> extends true
-					? Rest[number] | AfterRest[IntRange<0, Sum<IndexAfterBeforeRest, 1>>]
-					// The index can also be past the last element, which is the only result for an array without a rest element. Checking this first avoids building a large `IntRange` for a large index.
-					: Rest[number] | AfterRest[number] | undefined
+				? Rest[number] | ArrayAtAfterPrefix<AfterRest, IndexAfterBeforeRest, Rest[number]>
 				: never // Should never happen
 			: never; // Should never happen
+
+type ArrayAtAfterPrefix<Suffix extends UnknownArray, Index extends number, RestValue> = IsNever<RestValue> extends true
+	? ArrayAtRequiredTuplePosition<Suffix, Index>
+	// The rest element can shift the index to any position in the suffix up to `Index`.
+	: LessThan<Index, Suffix['length']> extends true
+		? Suffix[IntRange<0, Sum<Index, 1>>]
+		// The index can also be past the last element. Checking this first avoids building a large `IntRange` for a large index.
+		: Suffix[number] | undefined;
 
 /**
 Reads fixed tuples directly and skips required suffix positions in variadic tuples when inference preserves their shape.
@@ -186,7 +191,7 @@ type ArrayAtNegativeIndex<TArray extends UnknownArray, Index extends number, Lef
 				: _SplitOnRestElement<TArray, {preserveOptionalModifier: true}> extends [infer TWithoutRest extends UnknownArray, infer Rest extends UnknownArray, unknown]
 					// Remove the rest element and recurse further with the elements before the rest element,
 					// Set `Index` to `-1` & `Left` to `Sum<Index, 1>`, so that elements keep getting matched until `Left` reaches `0`.
-					? ArrayAtBeforeRest<TWithoutRest, Index, Rest[number] | Result> // Also, add the rest element to `Result`.
+					? Rest[number] | ArrayAtBeforeRest<TWithoutRest, Index, Result, Rest[number]>
 					: never // Should never happen
 			// Enters this branch, if `TArray` contains no rest element.
 			: TArray extends readonly [...infer Rest, (infer Last)?]
@@ -204,11 +209,13 @@ type ArrayAtNegativeIndex<TArray extends UnknownArray, Index extends number, Lef
 /**
 When the offset reaches far into a required prefix, collect its possible positions in one slice.
 */
-type ArrayAtBeforeRest<Prefix extends UnknownArray, Index extends number, Result> =
-	[LessThan<Index, -25>, `${Index}`, Prefix] extends [true, `${bigint}`, Required<Prefix>]
-		? Sum<Prefix['length'], Index> extends infer Start extends number
-			? Result | (IsNegative<Start> extends true ? Prefix[number] | undefined : DropLeadingElementsFromFixedArray<Prefix, Start, []>[number])
-			: never
-		: ArrayAtNegativeIndex<Prefix, -1, Sum<Index, 1>, Result>;
+type ArrayAtBeforeRest<Prefix extends UnknownArray, Index extends number, Result, RestValue> =
+	IsNever<RestValue> extends true
+		? Result | ArrayAtFromEnd<Prefix, Index>
+		: [LessThan<Index, -25>, `${Index}`, Prefix] extends [true, `${bigint}`, Required<Prefix>]
+			? Sum<Prefix['length'], Index> extends infer Start extends number
+				? Result | (IsNegative<Start> extends true ? Prefix[number] | undefined : DropLeadingElementsFromFixedArray<Prefix, Start, []>[number])
+				: never
+			: ArrayAtNegativeIndex<Prefix, -1, Sum<Index, 1>, Result>;
 
 export {};
