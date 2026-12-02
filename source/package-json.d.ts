@@ -564,7 +564,7 @@ export namespace PackageJson {
 		/**
 		Alias of `bundledDependencies`.
 		*/
-		bundleDependencies?: string[];
+		bundleDependencies?: NonNullable<PackageJsonStandard['bundledDependencies']>;
 
 		/**
 		Overrides is used to support selective version overrides using npm, which lets you define custom package versions or ranges inside your dependencies.

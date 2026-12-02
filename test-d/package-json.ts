@@ -35,6 +35,11 @@ expectTypeOf(
 expectTypeOf(packageJson.peerDependencies).toBe<PackageJson.Dependency | undefined>();
 expectTypeOf(packageJson.bundleDependencies).toBe<string[] | undefined>();
 expectTypeOf(packageJson.bundledDependencies).toBe<string[] | undefined>();
+expectTypeOf<{bundleDependencies: true}>().not.toBeAssignableTo<PackageJson>();
+expectTypeOf<{bundledDependencies: false}>().not.toBeAssignableTo<PackageJson>();
+({bundleDependencies: ['parser'], bundledDependencies: ['formatter']}) satisfies PackageJson;
+// @ts-expect-error The value is a list of dependency names.
+({bundleDependencies: 'parser'}) satisfies PackageJson;
 expectTypeOf(packageJson.resolutions).toBe<PackageJson.Dependency | undefined>();
 expectTypeOf<string>().toBe<keyof PackageJson.Dependency>();
 expectTypeOf(packageJson.workspaces).toBe<PackageJson.WorkspaceConfig | string[] | undefined>();
@@ -155,8 +160,6 @@ expectTypeOf({scripts: {test: 'xo'} satisfies PackageJson.Scripts}).toBeAssignab
 ({keywords: 'modules, stdlib, util'}) satisfies PackageJson;
 // @ts-expect-error
 ({os: 'linux'}) satisfies PackageJson;
-// @ts-expect-error
-({bundleDependencies: true}) satisfies PackageJson;
 // @ts-expect-error
 ({author: {email: 'a@example.com'}}) satisfies PackageJson;
 // @ts-expect-error
