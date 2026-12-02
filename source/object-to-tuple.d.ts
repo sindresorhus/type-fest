@@ -1,4 +1,6 @@
 import type {MatchingKey} from './matching-key.d.ts';
+import type {KeyToString} from './internal/string.d.ts';
+import type {PickIndexSignature} from './pick-index-signature.d.ts';
 import type {IsAny} from './is-any.d.ts';
 import type {TupleToObject} from './tuple-to-object.d.ts'; // For `@link`
 
@@ -33,18 +35,17 @@ type MissingPosition = ObjectToTuple<{0: string; 2: boolean}>;
 export type ObjectToTuple<ObjectType extends object> = IsAny<ObjectType> extends true
 	? any
 	: ObjectType extends unknown
-		? ObjectToTupleHelper<ObjectType>
+		// An index signature does not guarantee a required position. Reject index signatures and optional properties before traversal.
+		? [keyof PickIndexSignature<ObjectType>, ObjectType] extends [never, Required<ObjectType>]
+			? ObjectToTupleHelper<ObjectType>
+			: never
 		: never;
 
-// Consume the next required position until no keys remain. A missing position or an extra key rejects the whole object.
+// Read consecutive required positions, then reject any keys that the result did not cover.
+// This keeps the original object available without rebuilding it at each step.
 type ObjectToTupleHelper<ObjectType extends object, Result extends unknown[] = [], Key extends keyof ObjectType = MatchingKey<ObjectType, Result['length']>> =
-	[keyof ObjectType] extends [never]
-		? Result
-		: [Key] extends [never]
-			? never
-			// Require a declared position: optional properties and index signatures alone do not guarantee this key exists. An index signature would otherwise prevent recursion from making progress.
-			: ObjectType extends Record<Key, unknown>
-				? ObjectToTupleHelper<Omit<ObjectType, Result['length'] | `${Result['length']}`>, [...Result, ObjectType[Key]]>
-				: never;
+	[Key] extends [never]
+		? [keyof ObjectType, KeyToString<keyof ObjectType>] extends [string | number, keyof Result & `${number}`] ? Result : never
+		: ObjectToTupleHelper<ObjectType, [...Result, ObjectType[Key]]>;
 
 export {};

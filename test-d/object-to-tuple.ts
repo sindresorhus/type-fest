@@ -317,3 +317,12 @@ type ReadonlyProperties = ObjectToTuple<{readonly '0': string; readonly '1': boo
 type MissingPosition = ObjectToTuple<{0: string; 2: boolean}>;
 expectTypeOf<ReadonlyProperties>().toBe<[string, boolean]>();
 expectTypeOf<MissingPosition>().toBe<never>();
+
+// Recover a wide record without rebuilding it at every position. A late missing position still rejects the record.
+type ColumnPositions = readonly [...TupleOf<499, 'column'>, 'tail'];
+type ColumnRecord = TupleToObject<ColumnPositions>;
+type RecoveredColumns = ObjectToTuple<ColumnRecord>;
+expectTypeOf<RecoveredColumns['length']>().toBe<500>();
+expectTypeOf<RecoveredColumns[0]>().toBe<'column'>();
+expectTypeOf<RecoveredColumns[499]>().toBe<'tail'>();
+expectTypeOf<ObjectToTuple<Omit<ColumnRecord, '498' | 498>>>().toBe<never>();
