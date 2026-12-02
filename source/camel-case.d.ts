@@ -125,20 +125,27 @@ const dbResult: CamelCasedProperties<RawOptions> = {
 @category Change case
 @category Template literal
 */
-export type CamelCase<Type, Options extends CamelCaseOptions = {}> = Type extends string
+export type CamelCase<Type, Options extends CamelCaseOptions = {}> = _CamelCase<Type, Options, false>;
+
+/**
+Apply camel or Pascal casing before putting the original underscore prefix back.
+*/
+export type _CamelCase<Type, Options extends CamelCaseOptions, CapitalizeText extends boolean> = Type extends string
 	? IsStringLiteral<Type> extends false
 		? Type
 		// The brand is removed first, because the entirely-uppercase pre-lowering and the leading underscores must read the string itself: an intersection with a brand does not reduce under `Uppercase` and does not match `_`. The word splitter can then reuse the normalized input and resolved options.
-		: CamelCaseUnbranded<UnwrapBrandedPrimitive<Type>, Options>
+		: CamelCaseUnbranded<UnwrapBrandedPrimitive<Type>, Options, CapitalizeText>
 	: Type;
 
-type CamelCaseUnbranded<Type extends string, Options extends CamelCaseOptions> =
+type CamelCaseUnbranded<Type extends string, Options extends CamelCaseOptions, CapitalizeText extends boolean> =
 	ApplyDefaultOptions<CamelCaseOptions, _DefaultCamelCaseOptions, Options> extends infer OptionsWithDefaults extends Required<CamelCaseOptions>
 		? SplitLeadingUnderscores<Type> extends [infer Prefix extends string, infer Text extends string]
-			? `${OptionsWithDefaults['preserveLeadingUnderscores'] extends false ? '' : Prefix}${CamelCaseFromArray<
+			? CamelCaseFromArray<
 				_Words<Text extends Uppercase<Text> ? Lowercase<Text> : Text, OptionsWithDefaults>,
 				OptionsWithDefaults
-			>}`
+			> extends infer CasedText extends string
+				? `${OptionsWithDefaults['preserveLeadingUnderscores'] extends false ? '' : Prefix}${CapitalizeText extends true ? Capitalize<CasedText> : CasedText}`
+				: never
 			: never
 		: never;
 

@@ -1,5 +1,4 @@
-import type {CamelCase, CamelCaseOptions} from './camel-case.d.ts';
-import type {IsStringLiteral} from './is-string-literal.d.ts';
+import type {_CamelCase, CamelCaseOptions} from './camel-case.d.ts';
 
 /**
 Convert a string literal to pascal-case.
@@ -47,17 +46,7 @@ const dbResult: PascalCasedProperties<RawOptions> = {
 @category Change case
 @category Template literal
 */
-export type PascalCase<Value, Options extends CamelCaseOptions = {}> = Value extends string
-	? IsStringLiteral<Value> extends false
-		? Value
-		: CapitalizeAfterUnderscores<CamelCase<Value, Options>>
-	: Value;
-
-/**
-Capitalize the first character after the leading underscores, which `CamelCase` keeps by default.
-*/
-type CapitalizeAfterUnderscores<Value extends string> = Value extends `_${infer Rest}`
-	? `_${CapitalizeAfterUnderscores<Rest>}`
-	: Capitalize<Value>;
+// Capitalize the first character after the leading underscores, which camel casing keeps by default.
+export type PascalCase<Value, Options extends CamelCaseOptions = {}> = _CamelCase<Value, Options, true>;
 
 export {};

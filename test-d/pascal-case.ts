@@ -1,5 +1,5 @@
 import {expectTypeOf} from 'nz';
-import type {CamelCase, CamelCaseOptions, PascalCase, Tagged} from '../index.d.ts';
+import type {CamelCase, CamelCaseOptions, PascalCase, StringRepeat, Tagged} from '../index.d.ts';
 
 const pascalFromCamel: PascalCase<'fooBar'> = 'FooBar';
 expectTypeOf(pascalFromCamel).toBe<'FooBar'>();
@@ -90,3 +90,10 @@ expectTypeOf<PascalCase<'_foo', {preserveLeadingUnderscores: any}>>().toBe<'_Foo
 expectTypeOf<PascalCase<'_foo', {preserveLeadingUnderscores: boolean}>>().toBe<'_Foo'>();
 // @ts-expect-error Unknown is not a preservation flag.
 expectTypeOf<PascalCase<'foo', {preserveLeadingUnderscores: unknown}>>();
+
+// Capitalize the first letter without rewalking an arbitrarily long underscore prefix.
+type PrivatePrefix = StringRepeat<'_', 1250>;
+expectTypeOf<PascalCase<`${PrivatePrefix}API_KEY`>>().toBe<`${PrivatePrefix}ApiKey`>();
+expectTypeOf<PascalCase<Tagged<`${PrivatePrefix}foo-BAR`, 'Name'>, {preserveConsecutiveUppercase: true}>>().toBe<`${PrivatePrefix}FooBAR`>();
+expectTypeOf<PascalCase<PrivatePrefix>>().toBe<PrivatePrefix>();
+expectTypeOf<PascalCase<`${PrivatePrefix}api_key`, {preserveLeadingUnderscores: false}>>().toBe<'ApiKey'>();
