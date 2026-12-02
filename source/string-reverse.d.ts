@@ -10,7 +10,7 @@ Returns `string` for non-literal strings (including template literal patterns) a
 
 Note: Whether supplementary Unicode characters, such as emoji, stay intact depends on the TypeScript compiler. Grapheme clusters, such as combining sequences, are not preserved.
 
-Note: Strings longer than 998 characters cause a “Type instantiation is excessively deep” error.
+Note: Very long strings can exceed the compiler’s instantiation limit.
 
 @example
 ```
@@ -41,10 +41,12 @@ export type StringReverse<Value extends string> =
 			: never
 		: never;
 
-// Prepend each character to the result so the recursion is tail-recursive.
+// Reverse up to ten characters per step and prepend them to keep the traversal tail-recursive.
 type _StringReverse<Value extends string, Result extends string = ''> =
-	Value extends `${infer First}${infer Rest}`
-		? _StringReverse<Rest, `${First}${Result}`>
-		: Result;
+	Value extends `${infer First}${infer Second}${infer Third}${infer Fourth}${infer Fifth}${infer Sixth}${infer Seventh}${infer Eighth}${infer Ninth}${infer Tenth}${infer Rest}`
+		? _StringReverse<Rest, `${Tenth}${Ninth}${Eighth}${Seventh}${Sixth}${Fifth}${Fourth}${Third}${Second}${First}${Result}`>
+		: Value extends `${infer First}${infer Rest}`
+			? _StringReverse<Rest, `${First}${Result}`>
+			: Result;
 
 export {};

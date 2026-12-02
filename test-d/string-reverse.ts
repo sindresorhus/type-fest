@@ -133,7 +133,13 @@ expectTypeOf<StringReverse<'€£¥'>>().toBe<'¥£€'>();
 expectTypeOf<StringReverse<StringReverse<'a😀b'>>>().toBe<'a😀b'>();
 expectTypeOf<StringReverse<StringReverse<'cafe\u{301}'>>>().toBe<'cafe\u{301}'>();
 
-// Tail recursion handles long inputs, up to the documented limit of 998 characters.
+// Reverse long input in full groups and a final partial group.
+type VeryLongText = `first:${StringRepeat<'abc', 700>}:last`;
+type ReversedVeryLongText = `tsal:${StringRepeat<'cba', 700>}:tsrif`;
+expectTypeOf<StringReverse<VeryLongText | 'abc'>>().toBe<ReversedVeryLongText | 'cba'>();
+expectTypeOf<StringReverse<StringReverse<VeryLongText>>>().toBe<VeryLongText>();
+
+// Tail recursion keeps every character across both full groups and remainders.
 expectTypeOf<StringReverse<StringRepeat<'ab', 100>>>().toBe<StringRepeat<'ba', 100>>();
 type LongText = `${StringRepeat<'a', 400>}X${StringRepeat<'b', 400>}`;
 type ReversedLongText = `${StringRepeat<'b', 400>}X${StringRepeat<'a', 400>}`;
