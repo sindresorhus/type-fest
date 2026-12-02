@@ -1,5 +1,5 @@
 import type {KeysOfUnion} from './keys-of-union.d.ts';
-import type {IsAny} from './is-any.d.ts';
+import type {IsKeyOfWithOptionality} from './internal/object.d.ts';
 
 /**
 Returns a boolean for whether the given key is an optional key of type.
@@ -47,19 +47,6 @@ type T5 = IsOptionalKeyOf<User | Admin, 'surname'>;
 @category Type Guard
 @category Utilities
 */
-export type IsOptionalKeyOf<Type extends object, Key extends KeysOfUnion<Type>> =
-	// `any` is checked before `never`, so generic code that wraps the result keeps resolving it after instantiation. An `any` object is read like `Record<PropertyKey, any>`.
-	IsAny<Type | Key> extends true
-		? [Type, Key] extends [never, unknown] | [unknown, never] ? false : IsAny<Type> extends true ? IsOptionalKeyOf<Record<PropertyKey, any>, Key> : boolean
-		: [Type, Key] extends [never, unknown] | [unknown, never] ? false
-			// The distribution comes first, because `keyof` of a union is the intersection of its members' keys, so a key only one member has would fail the check below.
-			: Type extends unknown
-				? Key extends keyof Type
-					// A mapped type is used instead of `Record<Key, Type[Key]>`, because TypeScript compares two references to `Record` by their type arguments, which reported a literal key of `Record<string, T>` as required.
-					? Type extends {[Property in Key]: Type[Property]}
-						? false
-						: true
-					: false
-				: never;
+export type IsOptionalKeyOf<Type extends object, Key extends KeysOfUnion<Type>> = IsKeyOfWithOptionality<Type, Key, true>;
 
 export {};

@@ -1,5 +1,6 @@
 import type {MatchingKey} from '../matching-key.d.ts';
 import type {IsEqual} from '../is-equal.d.ts';
+import type {IsAny} from '../is-any.d.ts';
 import type {IsNever} from '../is-never.d.ts';
 import type {StringToNumber} from '../string-to-number.d.ts';
 import type {OmitIndexSignature} from '../omit-index-signature.d.ts';
@@ -126,6 +127,25 @@ type A = KeyAliases<0 | Color.Red>;
 ```
 */
 export type KeyAliases<Keys extends PropertyKey> = NormalizedKeys<Keys | KeyToString<Keys>>;
+
+/**
+Checks whether a key has the specified optionality. Both inputs distribute, so an absent key contributes `false`.
+*/
+export type IsKeyOfWithOptionality<Type extends object, Key, Optional extends boolean> =
+	// Handle `any` before `never` so generic code can still resolve the wrapped result after instantiation.
+	IsAny<Type | Key> extends true
+		? [Type, Key] extends [never, unknown] | [unknown, never]
+			? false
+			: IsAny<Type> extends true ? IsKeyOfWithOptionality<Record<PropertyKey, any>, Key, Optional> : boolean
+		: [Type, Key] extends [never, unknown] | [unknown, never]
+			? false
+			// Check each object member before testing `keyof`, which would otherwise keep only common keys.
+			: Type extends unknown
+				? Key extends keyof Type
+					// A mapped type avoids comparison of two `Record` references by their type arguments, which treats literal index accesses as required.
+					? Type extends {[Property in Key]: Type[Property]} ? Optional extends true ? false : true : Optional
+					: false
+				: never;
 
 /**
 Finds the keys of `BaseType` that the terminal paths name for deep setters, matching numeric, string, and enum spellings, and keeping a numeric key such as `1.2` distinct from a dotted string path such as `'1.2'`.
