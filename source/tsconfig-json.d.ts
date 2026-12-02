@@ -1,3 +1,5 @@
+import type {JsonObject} from './json-value.d.ts';
+
 /**
 Includes the original spellings and their lowercase alternatives without maintaining two lists.
 */
@@ -161,7 +163,14 @@ export namespace TsConfigJson {
 			| 'WebWorker.Iterable'
 		>;
 
-		type Plugin = {
+		/**
+		A language service plugin and the JSON options passed to it.
+
+		An already typed plugin only needs a `name`, including interfaces without an index signature. Options declared directly in an object literal accept JSON values or `undefined` to omit the option.
+
+		@see https://www.typescriptlang.org/tsconfig/plugins.html
+		*/
+		type Plugin = (JsonObject | Record<never, never>) & {
 			/**
 			Plugin name.
 			*/

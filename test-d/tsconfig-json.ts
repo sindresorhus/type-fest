@@ -1,4 +1,5 @@
 import {expectTypeOf} from 'nz';
+import type {PluginImport} from 'typescript';
 import type {Jsonifiable, TsConfigJson} from '../index.d.ts';
 
 const tsConfig: TsConfigJson = {};
@@ -106,3 +107,23 @@ expectTypeOf<'node10'>().not.toBeAssignableTo<TsConfigJson.CompilerOptions.Modul
 expectTypeOf<'Classic'>().not.toBeAssignableTo<TsConfigJson.CompilerOptions.ModuleResolution>();
 expectTypeOf<'Node'>().not.toBeAssignableTo<TsConfigJson.CompilerOptions.ModuleResolution>();
 expectTypeOf<'Node10'>().not.toBeAssignableTo<TsConfigJson.CompilerOptions.ModuleResolution>();
+
+// Language service plugins receive their options from the same object as `name`.
+({
+	compilerOptions: {
+		plugins: [
+			{name: 'typescript-styled-plugin', validate: false, lint: {validProperties: ['custom-property']}},
+			{name: 'example-plugin', flags: [true, null, 2]},
+			{name: 'optional-plugin', validate: undefined},
+		],
+	},
+}) satisfies TsConfigJson;
+expectTypeOf<{name: 'example-plugin'}>().toBeAssignableTo<TsConfigJson.CompilerOptions.Plugin>();
+// @ts-expect-error Plugin options must be JSON values.
+({compilerOptions: {plugins: [{name: 'example-plugin', configure: () => false}]}}) satisfies TsConfigJson;
+// @ts-expect-error Plugin configuration still needs a name.
+({compilerOptions: {plugins: [{validate: false}]}}) satisfies TsConfigJson;
+
+// TypeScript's own plugin interface does not have a string index signature.
+declare const appPlugin: PluginImport & {validate?: boolean};
+({compilerOptions: {plugins: [appPlugin]}}) satisfies TsConfigJson;
