@@ -174,6 +174,7 @@ function _constructGroupedParts<Value>(value: Value): SplitOnRestElement<readonl
 // Empty, optional, and rest-only branches decide the outer access independently.
 expectTypeOf<SplitOnRestElement<readonly string[] | []>>().toBe<readonly [[], string[], []] | [[], [], []]>();
 expectTypeOf<SplitOnRestElement<string[] | readonly []>>().toBe<[[], string[], []] | readonly [[], [], []]>();
+expectTypeOf<SplitOnRestElement<[never?]>>().toBe<[[never?], [], []]>();
 expectTypeOf<SplitOnRestElement<readonly [1?, ...string[]] | [2?, ...Date[]]>>().toBe<readonly [[1?], string[], []] | [[2?], Date[], []]>();
 expectTypeOf<SplitOnRestElement<readonly [(1 | undefined)?, ...string[]] | [2?, ...Date[]], {preserveOptionalModifier: false}>>().toBe<readonly [[1 | undefined], string[], []] | [[2], Date[], []]>();
 

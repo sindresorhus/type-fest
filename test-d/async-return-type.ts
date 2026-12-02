@@ -47,3 +47,13 @@ expectTypeOf<{data: {id: 'wrong'}}>().not.toBeAssignableTo<typeof asyncPayload>(
 type SynchronousReturn = AsyncReturnType<() => string>;
 // @ts-expect-error An unknown value is not known to be an asynchronous function.
 type UnknownReturn = AsyncReturnType<unknown>;
+
+// Consumers can read the awaited result without knowing the argument tuple.
+function _unwrapWithArguments<Arguments extends unknown[], Result>(value: Awaited<Result>): AsyncReturnType<(...arguments_: Arguments) => Promise<Result>> {
+	return value;
+}
+
+// The result stays assignable from the built-in expression for a generic async callback.
+function _unwrapGeneric<Callback extends (...arguments_: any[]) => PromiseLike<unknown>>(value: Awaited<ReturnType<Callback>>): AsyncReturnType<Callback> {
+	return value;
+}

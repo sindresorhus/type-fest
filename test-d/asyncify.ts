@@ -143,3 +143,4 @@ expectTypeOf(asyncReadonlyRest('a', 'b')).toBe<Promise<2>>();
 // Parameters that cannot receive a value do not widen the awaited result.
 expectTypeOf<Asyncify<(...values: never[]) => {status: 'ready'}>>().toBe<(...values: never[]) => Promise<{status: 'ready'}>>();
 expectTypeOf<Asyncify<(value: never) => 1>>().toBe<(value: never) => Promise<1>>();
+expectTypeOf<Asyncify<(...values: readonly never[]) => 1>>().toBe<(...values: readonly never[]) => Promise<1>>();

@@ -1,5 +1,5 @@
 import {expectTypeOf} from 'nz';
-import type {Integer, IsInteger, NegativeInteger, NonNegativeInteger, Opaque, PositiveInfinity} from '../index.d.ts';
+import type {Integer, IsInteger, NegativeInteger, NonNegativeInteger, Opaque, PositiveInfinity, Tagged} from '../index.d.ts';
 
 declare const x: unknown;
 
@@ -99,3 +99,12 @@ type WrappedIsInteger<Value> = [IsInteger<Value>] extends infer Result extends [
 expectTypeOf<WrappedIsInteger<1>>().toBe<'integer'>();
 expectTypeOf<WrappedIsInteger<1n>>().toBe<'integer'>();
 expectTypeOf<WrappedIsInteger<1.5>>().toBe<'other'>();
+
+// A computed enum member has no known spelling, even with a tag.
+declare enum StatusCode {
+	Known = 200,
+	Runtime,
+}
+expectTypeOf<IsInteger<Tagged<StatusCode.Known, 'HTTP'>>>().toBe<true>();
+expectTypeOf<IsInteger<Tagged<StatusCode.Runtime, 'HTTP'>>>().toBe<false>();
+expectTypeOf<IsInteger<StatusCode.Known | StatusCode.Runtime>>().toBe<boolean>();

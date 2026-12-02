@@ -35,3 +35,6 @@ expectTypeOf<Or<never, never>>().toBe<false>();
 type UnknownLeft = Or<unknown, true>;
 // @ts-expect-error Unknown is not a boolean operand.
 type UnknownRight = Or<true, unknown>;
+
+type BrandedTrue = true & {readonly flag: unique symbol};
+expectTypeOf<Or<false, BrandedTrue>>().toBe<true>();

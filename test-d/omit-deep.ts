@@ -552,6 +552,17 @@ expectTypeOf<RedactedDefaultRows['virtual']>().toBe<{name: string; secret: numbe
 expectTypeOf<RedactedDefaultRows['default']>().toBe<{name: 'default'; enabled: boolean}>();
 expectTypeOf<RedactedDefaultRows['secondary']>().toBe<{name: 'secondary'; secret: number}>();
 
+// Grouping named descendants never changes a covering template index.
+type IndexedSettingsRows = {
+	[key: `row-${string}`]: {secret: number; enabled: boolean};
+	readonly 'row-default': {secret: number; enabled: true};
+	'row-secondary': {secret: 42; enabled: boolean};
+};
+type OmittedSettingsRows = OmitDeep<IndexedSettingsRows, 'row-default.secret' | 'row-secondary.enabled'>;
+expectTypeOf<OmittedSettingsRows['row-default']>().toBe<{enabled: true}>();
+expectTypeOf<OmittedSettingsRows['row-secondary']>().toBe<{secret: 42}>();
+expectTypeOf<OmittedSettingsRows['row-other']>().toBe<{secret: number; enabled: boolean}>();
+
 // An empty set of paths preserves the original type, including nominal values.
 declare class RetainedSetting {
 	protected readonly identity: symbol;

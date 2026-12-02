@@ -184,3 +184,11 @@ expectTypeOf<ValueOfDeep<{[key: `field-${string}`]: {value: number}; readonly 'f
 expectTypeOf<ValueOfDeep<{[key: number]: {value: boolean}; 0: {value: true}}>>().toBe<boolean>();
 expectTypeOf<ValueOfDeep<{[key: string]: {value: number}; default: {value: number; details: {source: 'default'}}}>>()
 	.toBe<number | 'default'>();
+
+// A named optional property can add narrower leaves as well as undefined under a covering index.
+type IndexedTemplateLeaves = {[key: `field-${string}`]: {value: string}; readonly 'field-count'?: {value: 'count'; count: number}};
+expectTypeOf<ValueOfDeep<IndexedTemplateLeaves>>().toBe<string | number | undefined>();
+
+declare const countField: unique symbol;
+type IndexedSymbolLeaves = {readonly [key: symbol]: {value: 'entry'}; readonly [countField]?: {value: 'entry'; count: number}};
+expectTypeOf<ValueOfDeep<IndexedSymbolLeaves>>().toBe<'entry' | number | undefined>();

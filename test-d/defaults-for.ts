@@ -233,3 +233,7 @@ function makeNestedDefaults<const Value>(value: Value): DefaultsFor<{name: strin
 
 const nestedDefaults = makeNestedDefaults({id: 'kept'});
 expectTypeOf(nestedDefaults.nested.value).toBe<{readonly id: 'kept'} | undefined>();
+
+// An explicitly declared option can have the same name as a prototype method.
+type PrototypeNamedOptions = {constructor?: () => void; toString?: () => string; valueOf?: () => number};
+expectTypeOf<DefaultsFor<PrototypeNamedOptions>>().toBe<Required<PrototypeNamedOptions>>();

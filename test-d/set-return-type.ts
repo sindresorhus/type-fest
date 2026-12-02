@@ -1,5 +1,5 @@
 import {expectTypeOf} from 'nz';
-import type {SetReturnType} from '../index.d.ts';
+import type {FunctionParameters, SetParameterType, SetReturnType} from '../index.d.ts';
 
 declare const anything: unknown;
 
@@ -95,3 +95,10 @@ function _constructReadonlyCallback<Receiver, Arguments extends readonly unknown
 ): SetReturnType<(this: Receiver, ...arguments_: Arguments) => boolean, Result> {
 	return callback;
 }
+
+// Changing the result and parameters in sequence keeps the receiver and readonly rest.
+type SourceCall = (this: Date, ...values: readonly number[]) => boolean;
+type ComposedCall = SetParameterType<SetReturnType<SourceCall, Promise<'ready'>>, {0: string}>;
+expectTypeOf<ThisParameterType<ComposedCall>>().toBe<Date>();
+expectTypeOf<FunctionParameters<ComposedCall>>().toBe<readonly string[]>();
+expectTypeOf<ReturnType<ComposedCall>>().toBe<Promise<'ready'>>();

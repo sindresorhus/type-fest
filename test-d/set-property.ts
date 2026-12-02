@@ -1,4 +1,5 @@
 import {expectTypeOf} from 'nz';
+import type {DigitCharacter} from '../source/characters.d.ts';
 import type {ReadonlyDeep, SetProperty, Tagged} from '../index.d.ts';
 
 // Key does not exist
@@ -354,3 +355,11 @@ type Invalid = SetProperty<number, 'foo', string>;
 expectTypeOf<SetProperty<readonly string[] | number[], '0', boolean>>().toBe<ReadonlyArray<string | boolean> | Array<number | boolean>>();
 expectTypeOf<SetProperty<readonly [1] | [2], '3', readonly string[]>>().toBe<ReadonlyArray<1 | readonly string[]> | Array<2 | readonly string[]>>();
 expectTypeOf<SetProperty<readonly [] | [], '0', string>>().toBe<readonly string[] | string[]>();
+
+// Setting one of many known paths changes only that path, without changing the table's keys.
+type SettingsRoute = `route-${DigitCharacter}${DigitCharacter}`;
+type RouteSettings = {readonly [Name in SettingsRoute]: {name: Name; timeout: 30}};
+type UpdatedRouteSettings = SetProperty<RouteSettings, `${SettingsRoute}.timeout`, 0>;
+expectTypeOf<keyof UpdatedRouteSettings>().toBe<SettingsRoute>();
+expectTypeOf<UpdatedRouteSettings['route-00']>().toBe<{name: 'route-00'; timeout: 0} | {name: 'route-00'; timeout: 30}>();
+expectTypeOf<UpdatedRouteSettings['route-99']>().toBe<{name: 'route-99'; timeout: 0} | {name: 'route-99'; timeout: 30}>();

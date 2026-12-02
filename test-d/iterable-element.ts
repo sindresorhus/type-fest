@@ -71,3 +71,8 @@ const dualIterable = {
 expectTypeOf<IterableElement<typeof dualIterable>>().toBe<'cached' | 'remote'>();
 expectTypeOf<IterableElement<typeof dualIterable | ReadonlySet<'fallback'>>>().toBe<'cached' | 'remote' | 'fallback'>();
 expectTypeOf<IterableElement<Iterable<never> & AsyncIterable<number>>>().toBe<number>();
+
+// A generator can reject all next inputs and still yield elements.
+expectTypeOf<IterableElement<Generator<'item', boolean, never>>>().toBe<'item'>();
+expectTypeOf<IterableElement<AsyncGenerator<'remote', boolean, never>>>().toBe<'remote'>();
+expectTypeOf<IterableElement<Iterable<unknown> & AsyncIterable<number>>>().toBe<unknown>();

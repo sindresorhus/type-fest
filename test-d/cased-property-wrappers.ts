@@ -1,5 +1,13 @@
 import {expectTypeOf} from 'nz';
-import type {CamelCasedProperties, CamelCasedPropertiesDeep, DelimiterCasedProperties, PascalCasedProperties, ScreamingSnakeCasedProperties, ScreamingSnakeCasedPropertiesDeep} from '../index.d.ts';
+import type {
+	CamelCasedProperties,
+	CamelCasedPropertiesDeep,
+	DelimiterCasedProperties,
+	PascalCasedProperties,
+	ScreamingSnakeCasedProperties,
+	ScreamingSnakeCasedPropertiesDeep,
+	SnakeCasedProperties,
+} from '../index.d.ts';
 
 declare const metadata: unique symbol;
 
@@ -32,3 +40,7 @@ expectTypeOf<CamelCasedProperties<AccountToken>>().toBe<AccountToken>();
 expectTypeOf<WorkspaceToken>().not.toBeAssignableTo<CamelCasedProperties<AccountToken>>();
 expectTypeOf<ScreamingSnakeCasedPropertiesDeep<{account_name: AccountToken}>>().toBe<{ACCOUNT_NAME: AccountToken}>();
 expectTypeOf<'text'>().not.toBeAssignableTo<CamelCasedPropertiesDeep<object>>();
+
+// Explicit number splitting can restore the separator in a numeric key across two casing operations.
+type NumberedSettings = {readonly region_12?: string};
+expectTypeOf<SnakeCasedProperties<CamelCasedProperties<NumberedSettings>, {splitOnNumbers: true}>>().toBe<NumberedSettings>();

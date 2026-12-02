@@ -389,3 +389,29 @@ counter.addEventListener('change', event => {
 // @ts-expect-error `unknown` is not an event name.
 counter.addEventListener('unknown', null);
 expectTypeOf(counter.count).toBe<number>();
+
+// Binding an EventTarget method keeps the event name and the listener type tied together.
+const addToTarget = target.addEventListener.bind(target);
+addToTarget('save', event => {
+	expectTypeOf(event.detail).toBe<{id: string}>();
+});
+
+const removeFromTarget = target.removeEventListener.bind(target);
+removeFromTarget('save', event => {
+	expectTypeOf(event.detail).toBe<{id: string}>();
+});
+expectTypeOf(target).toBeAssignableTo<Record<string, unknown>>();
+
+// A bound target method can be forwarded without changing its listener receiver.
+const counterFacade = {
+	addEventListener: counter.addEventListener.bind(counter),
+	removeEventListener: counter.removeEventListener.bind(counter),
+	dispatchEvent: counter.dispatchEvent.bind(counter),
+	label: 'ready',
+};
+counterFacade.addEventListener('change', function (event) {
+	expectTypeOf(event.detail).toBe<{count: number}>();
+	expectTypeOf(this).toBe<StrictEventTarget<CounterEvents>>();
+	// @ts-expect-error The listener runs on the original target.
+	expectTypeOf(this.label).toBe<string>();
+});

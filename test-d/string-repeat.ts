@@ -150,6 +150,7 @@ function _readRepeatedEmpty<Count extends number>(value: StringRepeat<'', Count>
 // Digit lookups compose across multi-digit counts and preserve each count alternative.
 expectTypeOf<StringRepeat<'x', 16>>().toBe<'xxxxxxxxxxxxxxxx'>();
 expectTypeOf<StringRepeat<'ab', 6 | 8>>().toBe<'abababababab' | 'abababababababab'>();
+expectTypeOf<StringRepeat<'a' | 'b', 20>>().toBe<'aaaaaaaaaaaaaaaaaaaa' | 'bbbbbbbbbbbbbbbbbbbb'>();
 
 declare function repeatFieldValues<const Fields extends Record<string, string>>(values: Fields): {
 	readonly [Key in keyof Fields]: StringRepeat<Fields[Key], 6>;

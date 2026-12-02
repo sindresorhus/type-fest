@@ -63,3 +63,6 @@ declare function exclusiveFeatures<
 >(features: Features): {readonly [Key in keyof Features]: Xor<Features[Key]['enabled'], Features[Key]['required']>};
 const featureFlags = exclusiveFeatures({local: {enabled: true, required: false}, remote: {enabled: boolean, required: true}, both: {enabled: true, required: true}});
 expectTypeOf(featureFlags).toBe<{readonly local: true; readonly remote: boolean; readonly both: false}>();
+
+type BrandedTrue = true & {readonly flag: unique symbol};
+expectTypeOf<Xor<false, BrandedTrue>>().toBe<true>();

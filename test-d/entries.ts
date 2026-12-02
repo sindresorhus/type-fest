@@ -1,5 +1,5 @@
 import {expectTypeOf} from 'nz';
-import type {Entry, Entries, MapKey, MapValue, ObjectEntries, ObjectEntry} from '../index.d.ts';
+import type {Entry, Entries, FixedLengthArray, MapKey, MapValue, ObjectEntries, ObjectEntry} from '../index.d.ts';
 
 // Objects
 const objectExample = {a: 1};
@@ -326,6 +326,11 @@ type PossiblyWeakCollection = WeakMap<object, number> | WeakSet<object> | Readon
 expectTypeOf<Entry<PossiblyWeakCollection>>().toBe<[object, string]>();
 expectTypeOf<Entries<PossiblyWeakCollection>>().toBe<Array<[object, string]>>();
 expectTypeOf<Entries<readonly [] | WeakSet<object>>>().toBe<never[]>();
+
+// A fixed-length array's declared positions keep their own values without a numeric index signature.
+type FixedEntries = FixedLengthArray<string, 3> & {'1': 'center'};
+expectTypeOf<Entry<FixedEntries>>().toBe<[0, string] | [1, 'center'] | [2, string]>();
+expectTypeOf<[1, 'other']>().not.toBeAssignableTo<Entry<FixedEntries>>();
 
 // A typed array's iterator uses numeric indices and its own element type.
 expectTypeOf<Entry<Uint8Array<ArrayBuffer>>>().toBe<[number, number]>();

@@ -42,6 +42,10 @@ declare const stringProducer: Omit<ObservableLike<string>, 'subscribe'> & {
 };
 expectTypeOf(stringProducer).toBeAssignableTo<ObservableLike<string>>();
 
+// A subscribable alone has no observable identity.
+declare const onlySubscribable: {subscribe(): {unsubscribe(): void}};
+expectTypeOf(onlySubscribable).not.toBeAssignableTo<ObservableLike<number>>();
+
 // Some implementations, including xstream, require an observer when subscribing.
 type RequiredObserverStream<Value> = {
 	subscribe(observer: Partial<Observer<Value>>): Unsubscribable;

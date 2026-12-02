@@ -387,3 +387,35 @@ runTest('public alias documentation is refreshed when the same parsed README is 
 	const messages = linter.verify(parsedReadme, configuration, {filename});
 	t.assert.deepStrictEqual(messages.map(message => message.fix.text), ['[`Public`](source/local.d.ts) - Updated description.']);
 });
+
+runTest('barrel links follow an updated re-export when the parsed README is reused', t => {
+	const fixture = createFixtures(cleanup => t.after(cleanup), {
+		'index.d.ts': 'export type * from \'./source/barrel.d.ts\';\n',
+		'source/barrel.d.ts': 'export type {First as Public, Stable} from \'./values.d.ts\';\n',
+		'source/values.d.ts': dedenter`
+			/** First description. */
+			export type First = string;
+			/** Second description. */
+			export type Second = number;
+			/** Stable description. */
+			export type Stable = boolean;
+		`,
+	});
+	const linter = new Linter({cwd: fixture.fixtureRoot});
+	const configuration = [{
+		files: ['**/*.md'],
+		language: 'markdown/commonmark',
+		plugins: {markdown, local: {rules: {sync: readmeJSDocSyncRule}}},
+		rules: {'local/sync': 'error'},
+	}];
+	const filename = fixture.fixturePath('readme.md');
+	const readme = '- [`Public`](index.d.ts) - First description.\n- [`Public`](source/barrel.d.ts) - First description.\n- [`Stable`](source/barrel.d.ts) - Stable description.';
+	t.assert.deepStrictEqual(linter.verify(readme, configuration, {filename}), []);
+	const parsedReadme = linter.getSourceCode();
+	fixture.writeFixture('source/barrel.d.ts', 'export type {Second as Public, Stable} from \'./values.d.ts\';\n');
+	const messages = linter.verify(parsedReadme, configuration, {filename});
+	t.assert.deepStrictEqual(messages.map(message => message.fix.text), [
+		'[`Public`](index.d.ts) - Second description.',
+		'[`Public`](source/barrel.d.ts) - Second description.',
+	]);
+});

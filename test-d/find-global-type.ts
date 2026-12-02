@@ -149,3 +149,6 @@ expectTypeOf<FindGlobalInstanceType<'findGlobalAnyValue'>>().toBe<unknown>();
 expectTypeOf<FindGlobalInstanceType<any>>().toBe<never>();
 expectTypeOf<FindGlobalInstanceType<string>>().toBe<never>();
 expectTypeOf<FindGlobalInstanceType<never>>().toBe<never>();
+
+// Lookup with an untyped name remains untyped.
+expectTypeOf<FindGlobalType<any>>().toBe<any>();

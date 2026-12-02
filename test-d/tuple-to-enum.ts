@@ -238,3 +238,8 @@ expectTypeOf<OffsetEvents[typeof sym1]>().toBe<1114>();
 type ExtendedEvents = EventNames & {'300': 'overflow'};
 expectTypeOf<TupleToEnum<ExtendedEvents, {numeric: true; startIndex: 128}>['overflow']>().toBe<428>();
 expectTypeOf<TupleToEnum<EventNames, {numeric: true; startIndex: -5}>['event-159']>().toBe<154>();
+
+// Numeric and string aliases share one readonly entry after offsetting a wide tuple.
+type AliasEntries = readonly [0, ...TupleOf<35, never>, '0'];
+expectTypeOf<TupleToEnum<AliasEntries, {numeric: true; startIndex: 5}>>().toBe<{readonly 0: 5 | 41}>();
+expectTypeOf<TupleToEnum<AliasEntries, {numeric: true; startIndex: Tagged<5, 'Offset'>}>>().toBe<{readonly 0: 5 | 41}>();

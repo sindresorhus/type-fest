@@ -640,6 +640,13 @@ type CachedProfile = {data?: IndexedCacheBranch | {id: string; secret: boolean};
 expectTypeOf<PickDeep<CachedProfile, 'data.id'>>().toBe<{data?: IndexedCacheBranch | {id: string}}>();
 expectTypeOf<PickDeep<CachedProfile, 'data.id' | 'mode'>>().toBe<{data?: IndexedCacheBranch | {id: string}; mode: 'cached'}>();
 
+// A matching record path preserves unmatched readonly and weak collection members.
+type IndexedRow = {id: 1; label: string};
+type IndexedRowOwners = ReadonlySet<IndexedRow> | WeakMap<object, IndexedRow> | WeakSet<IndexedRow>;
+expectTypeOf<PickDeep<{rows: IndexedRow | IndexedRowOwners}, 'rows.id'>>()
+	.toBe<{rows: IndexedRowOwners | {id: 1}}>();
+expectTypeOf<PickDeep<{rows: ReadonlySet<IndexedRow>}, 'rows.size'>>().toBe<{rows: {readonly size: number}}>();
+
 // Explicit matches on a collection still produce the selected property view.
 expectTypeOf<PickDeep<CachedProfile, 'data.source' | 'data.id'>>().toBe<{data?: {readonly source: 'cache'} | {id: string}}>();
 expectTypeOf<PickDeep<{data: ReadonlyMap<string, string>}, 'data.size'>>().toBe<{data: {readonly size: number}}>();

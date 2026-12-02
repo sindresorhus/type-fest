@@ -328,3 +328,15 @@ expectTypeOf<ConditionalPickDeep<{callback: CallbackWithOwnBind; enabled: boolea
 type AnnotatedWeakMap = WeakMap<symbol, number> & {metadata?: {hidden: string}};
 expectTypeOf<IsRecordLike<AnnotatedWeakMap>>().toBe<false>();
 expectTypeOf<IsRecordLike<Pick<WeakMap<symbol, number>, 'get' | 'has'>>>().toBe<true>();
+
+// A constructor can shadow a Function property without becoming a record.
+declare class JobBuilder {
+	static readonly call: 'create';
+	constructor(name: string);
+}
+
+type AbstractBuilder = (abstract new (name: string) => JobBuilder) & {readonly apply: 'create'};
+expectTypeOf<IsRecordLike<typeof JobBuilder>>().toBe<false>();
+expectTypeOf<IsRecordLike<AbstractBuilder>>().toBe<false>();
+expectTypeOf<IsRecordLike<{call: 'create'}>>().toBe<true>();
+expectTypeOf<IsRecordLike<typeof JobBuilder | {name: string}>>().toBe<boolean>();

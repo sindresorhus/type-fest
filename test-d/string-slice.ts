@@ -123,6 +123,7 @@ expectTypeOf<StringSlice<'cafe\u{301}', -1>>().toBe<'\u{301}'>();
 expectTypeOf<StringSlice<'cafe\u{301}', 3, 5>>().toBe<'e\u{301}'>();
 expectTypeOf<StringSlice<'a\r\nb', 1, 3>>().toBe<'\r\n'>();
 expectTypeOf<StringSlice<'日本語', -2, -1>>().toBe<'本'>();
+expectTypeOf<StringSlice<`${StringRepeat<'ab', 520>}\u{DC00}\u{D800}z`, -3, -1>>().toBe<'\u{DC00}\u{D800}'>();
 
 // Enum offsets retain exact inference through the array-slicing implementation.
 enum TextOffset {

@@ -1,5 +1,5 @@
 import {expectTypeOf} from 'nz';
-import type {ExtractRestElement, Tagged, TupleOf} from '../index.d.ts';
+import type {FixedLengthArray, ExtractRestElement, Tagged, TupleOf} from '../index.d.ts';
 
 // Leading rest element
 expectTypeOf<string>().toBe<ExtractRestElement<[...string[], 1]>>();
@@ -135,3 +135,7 @@ function _readRestBetweenGroups<Value>(value: ExtractRestElement<readonly [1, 2,
 
 // A tuple brand does not widen its declared rest element.
 expectTypeOf<ExtractRestElement<Tagged<readonly [...flags: boolean[], name: 'name', assertion: 2], 'Row'>>>().toBe<boolean>();
+
+// Declared positions on a fixed array contain no rest element.
+expectTypeOf<ExtractRestElement<FixedLengthArray<'field', 3>>>().toBe<never>();
+expectTypeOf<ExtractRestElement<FixedLengthArray<'field', 2> | readonly [...number[], string]>>().toBe<number>();

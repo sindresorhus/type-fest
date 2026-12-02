@@ -308,3 +308,8 @@ type WrappedGreaterThanRight<Right extends number> = [GreaterThan<2, Right>] ext
 expectTypeOf<WrappedGreaterThanLeft<2>>().toBe<'yes'>();
 expectTypeOf<WrappedGreaterThanLeft<1>>().toBe<'no'>();
 expectTypeOf<WrappedGreaterThanRight<1>>().toBe<'yes'>();
+
+// A shared fractional prefix still leaves the last digit or the shorter spelling decisive.
+expectTypeOf<GreaterThan<12.123456789012, 12.123456789011>>().toBe<true>();
+expectTypeOf<GreaterThan<12.123456789, 12.123456789001>>().toBe<false>();
+expectTypeOf<GreaterThan<-12.123456789, -12.123456789001>>().toBe<true>();

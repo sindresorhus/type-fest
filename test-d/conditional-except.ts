@@ -140,3 +140,8 @@ function _readFilteredPayload<Value>(value: ConditionalExcept<{label: string; pa
 expectTypeOf(filteredPayload({id: 1} as const).payload.data).toBe<{readonly id: 1}>();
 // @ts-expect-error A matching string field is no longer part of the filtered API result.
 expectTypeOf(filteredPayload(1).label).toBe<string>();
+
+// An unresolved extra value does not hide a field that the condition cannot remove.
+function _readUnchangedOption<Extra>(value: ConditionalExcept<{readonly keep: 'retained'; removed: number; extra: Extra}, number>): 'retained' {
+	return value.keep;
+}

@@ -235,3 +235,6 @@ expectTypeOf<OptionalPaths<{cache: AnnotatedWeakMap | {value?: number}}>>().toBe
 type OptionalRouteName = `route-${DigitCharacter}${DigitCharacter}`;
 type OptionalRouteTable = {[Key in OptionalRouteName]: {response: {readonly field?: Key; required: Key}}};
 expectTypeOf<OptionalPaths<OptionalRouteTable>>().toBe<`${OptionalRouteName}.response.field`>();
+
+// Optional fields named like prototype methods still contribute paths.
+expectTypeOf<OptionalPaths<{constructor?: () => void; toString?: () => string; valueOf?: () => number}>>().toBe<'constructor' | 'toString' | 'valueOf'>();

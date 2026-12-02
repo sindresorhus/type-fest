@@ -9,3 +9,6 @@ expectTypeOf<If<never, string, number>>().toBe<number>();
 
 // @ts-expect-error An unknown condition is not known to be boolean.
 type UnknownCondition = If<unknown, 'yes', 'no'>;
+
+type BrandedTrue = true & {readonly flag: unique symbol};
+expectTypeOf<If<BrandedTrue, 1, 0>>().toBe<1>();

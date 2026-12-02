@@ -94,6 +94,7 @@ Note: `dispatchEvent` checks the event type, not the event name, because the typ
 
 @category Improved Built-in
 */
+// A bound method can be forwarded, so its listeners keep the declared target type instead of inferring the receiver from the forwarding object.
 export type StrictEventTarget<EventMap extends Record<keyof EventMap, EventInstance>> = {
 	addEventListener<Name extends keyof EventMap & string>(
 		type: Name,

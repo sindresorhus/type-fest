@@ -223,3 +223,6 @@ expectTypeOf<Sum<Tagged<-2 | 4.5, 'Amount'>, 3 | 0.125>>().toBe<1>();
 expectTypeOf<Sum<0.25 | 4, PositiveInfinity>>().toBe<PositiveInfinity>();
 expectTypeOf<Sum<0 | 1e-7, 2 | 1e21>>().toBe<2>();
 expectTypeOf<Sum<1 | 2, 0.5 | 1.5>>().toBe<never>();
+
+// A union can mix the increment path with general sums, including a carry across several digits.
+expectTypeOf<Sum<91 | 98 | 99 | 999, 1 | 3>>().toBe<92 | 94 | 99 | 100 | 101 | 102 | 1000 | 1002>();

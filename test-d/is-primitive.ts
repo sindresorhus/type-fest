@@ -1,5 +1,5 @@
 import {expectTypeOf} from 'nz';
-import type {If, IsPrimitive, Primitive, Tagged} from '../index.d.ts';
+import type {If, IsNull, IsPrimitive, IsUndefined, Primitive, Tagged} from '../index.d.ts';
 
 expectTypeOf<IsPrimitive<'string'>>().toBe<true>();
 expectTypeOf<IsPrimitive<string>>().toBe<true>();
@@ -147,3 +147,14 @@ expectTypeOf<FormatValue<never>>().toBe<never>();
 
 // Rejecting `any` selects the else branch rather than preserving both branches.
 expectTypeOf<If<IsPrimitive<any>, 'primitive', 'other'>>().toBe<'other'>();
+
+// These predicates classify the complete input even when inferred through a tuple.
+type PrimitiveClassification<Value> = [IsPrimitive<Value>, IsNull<Value>, IsUndefined<Value>] extends infer Matches extends [boolean, boolean, boolean]
+	? Matches
+	: never;
+expectTypeOf<PrimitiveClassification<null>>().toBe<[true, true, false]>();
+expectTypeOf<PrimitiveClassification<undefined>>().toBe<[true, false, true]>();
+expectTypeOf<PrimitiveClassification<null | undefined>>().toBe<[true, false, false]>();
+expectTypeOf<PrimitiveClassification<any>>().toBe<[false, false, false]>();
+expectTypeOf<PrimitiveClassification<never>>().toBe<[false, false, false]>();
+expectTypeOf<PrimitiveClassification<unknown>>().toBe<[false, false, false]>();
