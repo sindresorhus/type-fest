@@ -253,3 +253,12 @@ type IterableInput = IsReadonlyArray<Iterable<string>>;
 type SetInput = IsReadonlyArray<ReadonlySet<string>>;
 // @ts-expect-error Numeric keys and a length do not supply the array interface.
 type TupleLikeInput = IsReadonlyArray<{0: string; length: 1}>;
+
+// A generic consumer can infer a boxed result and check whether it can be true.
+type InferResult<Value extends readonly unknown[]> = [IsReadonlyArray<Value>] extends infer Result extends [boolean] ? ([true] extends Result ? 'match' : 'other') : never;
+expectTypeOf<InferResult<readonly [1]>>().toBe<'match'>();
+expectTypeOf<InferResult<readonly string[]>>().toBe<'match'>();
+expectTypeOf<InferResult<any>>().toBe<'match'>();
+expectTypeOf<InferResult<string[] | readonly number[]>>().toBe<'match'>();
+expectTypeOf<InferResult<[1]>>().toBe<'other'>();
+expectTypeOf<InferResult<never>>().toBe<'other'>();

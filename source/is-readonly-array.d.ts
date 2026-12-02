@@ -1,4 +1,3 @@
-import type {IsNever} from './is-never.d.ts';
 import type {UnknownArray} from './unknown-array.d.ts';
 import type {FixedLengthArray} from './fixed-length-array.d.ts'; // For `@link`
 
@@ -41,11 +40,14 @@ type Mixed = WrapElements<string[] | readonly number[]>;
 //=> {value: string}[] | readonly {value: number}[]
 ```
 
-This checks assignability to mutable arrays. Custom array types without the full mutable array interface, such as {@link FixedLengthArray}, are treated as readonly even if individual indices are writable. The `never` check prevents an empty union from returning `never`.
+This checks assignability to mutable arrays. Custom array types without the full mutable array interface, such as {@link FixedLengthArray}, are treated as readonly even if individual indices are writable. An empty union has no readonly member, so it returns `false`.
 
 @category Type Guard
 @category Array
 */
-export type IsReadonlyArray<Array_ extends UnknownArray> = IsNever<Array_> extends true ? false : Array_ extends unknown[] ? false : true;
+export type IsReadonlyArray<Array_ extends UnknownArray> =
+	true extends (Array_ extends unknown[] ? false : true)
+		? Array_ extends unknown[] ? false : true
+		: false;
 
 export {};
