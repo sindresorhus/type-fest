@@ -2,6 +2,8 @@ import type {MatchingKey} from './matching-key.d.ts';
 import type {IsLiteral} from './is-literal.d.ts';
 import type {IsNever} from './is-never.d.ts';
 import type {IsEqual} from './is-equal.d.ts';
+import type {IsUnion} from './is-union.d.ts';
+import type {PickIndexSignature} from './pick-index-signature.d.ts';
 import type {ReadonlyKeysOf} from './readonly-keys-of.d.ts';
 import type {RequiredKeysOf} from './required-keys-of.d.ts';
 import type {OmitIndexSignature} from './omit-index-signature.d.ts';
@@ -137,7 +139,9 @@ type RenameWithNormalizedMap<BaseType extends object, RenameMap extends Record<P
 		? BaseType
 		: BaseType extends readonly unknown[]
 			? never
-			: RenameOnce<BaseType, RenameMap>;
+			: [keyof BaseType, TargetOf<keyof BaseType, RenameMap>, keyof PickIndexSignature<BaseType>] extends [string, string, never]
+				? RenameDistinctStrings<BaseType, RenameMap>
+				: RenameOnce<BaseType, RenameMap>;
 
 /**
 The source keys whose names change, so that a map with only missing source keys or identity entries skips rebuilding the type. The same target lookup is used here and by the rename itself, including numeric keys and index signatures.
@@ -145,6 +149,15 @@ The source keys whose names change, so that a map with only missing source keys 
 type RenamesSomething<BaseType extends object, RenameMap extends Record<PropertyKey, PropertyKey>> = keyof {
 	[Key in keyof BaseType as IsEqual<NormalizedKeys<TargetOf<Key, RenameMap>>, NormalizedKeys<Key>> extends true ? never : Key]: never;
 };
+
+// Only collisions need the extra passes that reconcile the modifiers of different source properties.
+type RenameDistinctStrings<
+	BaseType extends object,
+	RenameMap extends Record<PropertyKey, PropertyKey>,
+	Sources = {[Key in keyof BaseType as KeyToString<TargetOf<Key, RenameMap>>]-?: Key},
+> = true extends {[Target in keyof Sources]: IsUnion<Sources[Target]>}[keyof Sources]
+	? RenameOnce<BaseType, RenameMap>
+	: {[Key in keyof BaseType as TargetOf<Key, RenameMap>]: BaseType[Key]};
 
 type RenameOnce<BaseType extends object, RenameMap extends Record<PropertyKey, PropertyKey>> =
 	ApplyReadonly<BaseType, RenameMap,

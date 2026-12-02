@@ -1,5 +1,5 @@
 import {expectTypeOf} from 'nz';
-import type {LiteralUnion} from '../index.d.ts';
+import type {DigitCharacter, LiteralUnion} from '../index.d.ts';
 import type {RenameKeys} from '../source/rename-keys.d.ts';
 
 // Basic batch rename.
@@ -387,3 +387,9 @@ readonlyPaddedRename['01'] = 'keep';
 const inferredNumericMap = renameKeys({'01': 'keep', 1: 1}, {} as Record<number, 'column'>);
 expectTypeOf(inferredNumericMap['01']).toBe<'keep'>();
 expectTypeOf(inferredNumericMap.column).toBe<1>();
+
+// A wide map of distinct string targets preserves readonly and optional modifiers in one pass.
+type CatalogRoute = `${DigitCharacter}${DigitCharacter}`;
+type OriginalCatalog = {readonly [Name in CatalogRoute as `old-${Name}`]?: {id: Name}};
+type CatalogRenames = {[Name in CatalogRoute as `old-${Name}`]: `new-${Name}`};
+expectTypeOf<RenameKeys<OriginalCatalog, CatalogRenames>>().toBe<{readonly [Name in CatalogRoute as `new-${Name}`]?: {id: Name}}>();
