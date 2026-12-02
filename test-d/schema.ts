@@ -557,3 +557,11 @@ type AnnotatedWeakMap = WeakMap<symbol, number> & {metadata?: {hidden: string}};
 expectTypeOf<Schema<AnnotatedWeakMap, {readonly valid?: boolean}>>().toBe<{readonly valid?: boolean}>();
 expectTypeOf<Schema<readonly AnnotatedWeakMap[], 'rule'>>().toBe<ReadonlyArray<'rule'>>();
 expectTypeOf<Schema<AnnotatedWeakMap | {value: number}, 'rule'>>().toBe<'rule' | {value: 'rule'}>();
+
+// A generic consumer can infer the transformed type and inspect a known property.
+type InferSchema<Input> = [Schema<Input, 'rule'>] extends infer Result extends [unknown] ? [{name: 'rule'}] extends Result ? 'match' : 'other' : never;
+expectTypeOf<InferSchema<{name: 1}>>().toBe<'match'>();
+expectTypeOf<InferSchema<{id: 1}>>().toBe<'other'>();
+expectTypeOf<InferSchema<any>>().toBe<'other'>();
+expectTypeOf<InferSchema<unknown>>().toBe<'other'>();
+expectTypeOf<InferSchema<never>>().toBe<'other'>();

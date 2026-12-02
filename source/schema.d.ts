@@ -1,8 +1,7 @@
 import type {UnknownCollection} from './unknown-collection.d.ts';
 import type {IsArrayOfUnknownLength} from './internal/index.d.ts';
 import type {ApplyDefaultOptions} from './apply-default-options.d.ts';
-import type {NonRecursiveType} from './internal/type.d.ts';
-import type {IsNever} from './is-never.d.ts';
+import type {IsAnyOrNever, NonRecursiveType} from './internal/type.d.ts';
 import type {UnknownArray} from './unknown-array.d.ts';
 
 /**
@@ -94,7 +93,7 @@ const userMaskSettings: UserMask = {
 @category Object
 */
 export type Schema<Type, Value, Options extends SchemaOptions = {}> =
-	IsNever<Type> extends true
+	IsAnyOrNever<Type> extends true
 		? Value
 		: _Schema<Type, Value, ApplyDefaultOptions<SchemaOptions, DefaultSchemaOptions, Options>>;
 
