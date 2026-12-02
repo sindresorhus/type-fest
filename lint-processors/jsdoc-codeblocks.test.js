@@ -32,6 +32,22 @@ test('skips parsing sources that cannot contain fenced JSDoc examples', t => {
 	jsdocCodeblocksProcessor.postprocess([[], []], 'test-with-example.d.ts');
 });
 
+test('extracts a TypeScript example inside a wider backtick fence', () => {
+	const filename = 'test-wide-example.d.ts';
+	const code = ['/**', '````typescript', 'const marker = "```";', '`````', '*/', 'export type Example = string;'].join('\n');
+	const files = jsdocCodeblocksProcessor.preprocess(code, filename);
+	jsdocCodeblocksProcessor.postprocess(files.map(() => []), filename);
+	assert.deepEqual(files, [code, {filename: '1.ts', text: 'const marker = "```";'}]);
+});
+
+test('extracts TypeScript examples that use tilde fences', () => {
+	const filename = 'test-tilde-example.d.ts';
+	const code = ['/**', '~~~ts', 'const value = 1;', '~~~~', '*/', 'export type Result = string;'].join('\r\n');
+	const files = jsdocCodeblocksProcessor.preprocess(code, filename);
+	jsdocCodeblocksProcessor.postprocess(files.map(() => []), filename);
+	assert.deepEqual(files, [code, {filename: '1.ts', text: 'const value = 1;'}]);
+});
+
 test('extracts TypeScript examples with Windows line endings', () => {
 	const filename = 'test-crlf-example.d.ts';
 	const code = ['/**', '```ts', 'const value = 1;', '```', '*/', 'export type Result = string;'].join('\r\n');

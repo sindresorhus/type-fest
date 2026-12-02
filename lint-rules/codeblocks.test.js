@@ -33,3 +33,19 @@ test('fence scanning accepts an EOF closing fence and ignores incomplete blocks'
 	assert.deepEqual([...getCodeblocks('```ts\nconst value = 1;')], []);
 	assert.deepEqual([...getCodeblocks('Inline ```ts\nconst value = 1;\n```')], []);
 });
+
+test('a wider backtick fence protects shorter runs within the example', () => {
+	const text = ['````ts', '```', 'type Value = 1;', '`````', '```ts', 'type Other = 2;', '```'].join('\n');
+	const [first, second] = getCodeblocks(text);
+	assert.deepEqual(first, {code: '```\ntype Value = 1;\n', language: 'ts', indent: '', index: 0, codeStart: 7});
+	assert.equal(second.code, 'type Other = 2;\n');
+});
+
+test('tilde fences protect shorter runs and unescaped backticks', () => {
+	const text = ['~~~~text with `backticks`', '~~~', '```ts', 'type Example = 1;', '```', '~~~~~', '~~~ts', 'type Checked = 2;', '~~~~'].join('\n');
+	const blocks = [...getCodeblocks(text)];
+	assert.deepEqual(blocks.map(({code, language}) => ({code, language})), [
+		{code: '~~~\n```ts\ntype Example = 1;\n```\n', language: 'text with `backticks`'},
+		{code: 'type Checked = 2;\n', language: 'ts'},
+	]);
+});

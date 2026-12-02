@@ -10,7 +10,7 @@ Use it to accept a plain object. Unlike `Record<string, any>` and `{[key: string
 Note: An `interface` is not assignable to it, because TypeScript does not give an interface an implicit index signature. Use a `type` alias or {@link Simplify} instead.
 
 @example
-```
+~~~typescript
 import type {UnknownRecord} from 'type-fest';
 
 function toJson(object: UnknownRecord) {
@@ -42,7 +42,7 @@ if (isPlainObject(value)) {
 	const v = value;
 	//=> UnknownRecord
 }
-```
+~~~
 
 @category Type
 @category Object

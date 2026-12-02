@@ -221,6 +221,20 @@ for (const lineBreak of ['\n', '\r\n']) {
 	});
 }
 
+test('validates TypeScript tilde fences without checking backticks inside a non-TypeScript block', () => {
+	const linter = new Linter();
+	const configuration = [{
+		files: ['**/*.ts'],
+		languageOptions: {parser: tsParser},
+		plugins: {test: {rules: {validate: validateJSDocCodeblocksRule}}},
+		rules: {'test/validate': 'error'},
+	}];
+	const code = exportType(jsdoc('~~~text\n```ts\nconst broken = ;\n```\n~~~', '~~~typescript\nconst value = 1;\n//=> number\n~~~'));
+	const result = linter.verifyAndFix(code, configuration, {filename: 'tilde-fences.ts'});
+	assert.deepEqual(result.messages, []);
+	assert.equal(result.output, code.replace('//=> number', '//=> 1'));
+});
+
 test('markerless examples still validate code and later examples still validate assertions', () => {
 	const linter = new Linter();
 	const configuration = [{

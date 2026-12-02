@@ -2,10 +2,15 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import {test} from 'node:test';
 import ts from 'typescript';
+import {getTypeScriptCodeblocks} from '../lint-rules/codeblocks.js';
 
 async function loadExample(filename, exportName) {
 	const source = await fs.readFile(new URL(`../source/${filename}`, import.meta.url), 'utf8');
-	const example = source.match(/@example\s+```\n(?<code>[\s\S]*?)\n```/v)?.groups.code;
+	const sourceFile = ts.createSourceFile(filename, source, ts.ScriptTarget.Latest, true);
+	const firstExample = sourceFile.statements.values()
+		.flatMap(statement => ts.getJSDocTags(statement))
+		.find(tag => tag.tagName.text === 'example');
+	const example = firstExample && getTypeScriptCodeblocks(source.slice(firstExample.tagName.end, firstExample.parent.end)).next().value?.code;
 	assert.ok(example, 'The documented example must be present.');
 	const {outputText} = ts.transpileModule([example, `export {${exportName}};`].join('\n'), {
 		compilerOptions: {module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ESNext},

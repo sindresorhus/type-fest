@@ -1,6 +1,6 @@
 // @ts-check
 import tsParser from '@typescript-eslint/parser';
-import {getCodeblocks} from '../lint-rules/codeblocks.js';
+import {getTypeScriptCodeblocks} from '../lint-rules/codeblocks.js';
 
 /**
 @import {Linter} from 'eslint';
@@ -52,7 +52,7 @@ export const jsdocCodeblocksProcessor = {
 	@returns {(string | Linter.ProcessorFile)[]} The source text of the file, followed by a virtual file for each code block.
 	*/
 	preprocess(text, filename) {
-		if (!text.includes('/**') || !text.includes('```')) {
+		if (!text.includes('/**') || (!text.includes('```') && !text.includes('~~~'))) {
 			codeblockDataPerFile.set(filename, []);
 			return [text];
 		}
@@ -70,16 +70,15 @@ export const jsdocCodeblocksProcessor = {
 		const codeblocks = [];
 
 		// All codeblocks in all JSDoc comments in the file
-		// Consume every fenced block before filtering languages, so an ignored closing fence cannot become an opening fence.
-		const matches = jsdocComments.flatMap(comment => getCodeblocks(comment.value).map(match => ({comment, match})).toArray());
+		const matches = jsdocComments.flatMap(comment => getTypeScriptCodeblocks(comment.value).map(match => ({comment, match})).toArray());
 
 		for (const {comment, match} of matches) {
-			const {indent, language} = match;
+			const {indent} = match;
 			// Virtual examples exclude the final line break before the closing fence, so a CRLF example does not end with a lone CR.
 			const code = match.code.replace(/\r?\n$/v, '');
 
-			// Skip empty code blocks and languages that are not TypeScript.
-			if (!code || !['', 'ts', 'typescript'].includes(language.trim())) {
+			// An empty line followed by a closing fence still has no example source.
+			if (!code) {
 				continue;
 			}
 

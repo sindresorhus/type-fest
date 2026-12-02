@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import ts from 'typescript';
 import {createFSBackedSystem, createVirtualTypeScriptEnvironment} from '@typescript/vfs';
-import {getCodeblocks} from './codeblocks.js';
+import {getTypeScriptCodeblocks} from './codeblocks.js';
 
 const FILENAME = 'example-codeblock.ts';
 const TWOSLASH_COMMENT = '//=>';
@@ -232,10 +232,7 @@ export const validateJSDocCodeblocksRule = /** @type {const} */ ({
 
 				// All codeblocks in all JSDoc comments of the type
 				// Fences occupy their own lines; inline backticks are part of the example.
-				// Consume all fenced blocks before filtering languages, so ignored closing fences cannot become opening fences.
-				examples.push(...previousNodes.flatMap(previousNode => getCodeblocks(previousNode.value)
-					// Skip empty code blocks and languages that are not TypeScript.
-					.filter(({code, language}) => code && ['', 'ts', 'typescript'].includes(language.trim()))
+				examples.push(...previousNodes.flatMap(previousNode => getTypeScriptCodeblocks(previousNode.value)
 					.map(({code, codeStart}) => ({
 						code,
 						// Add `2` because `comment` doesn't include the starting `/*`
