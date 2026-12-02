@@ -1,11 +1,4 @@
-import type {UnwrapBrandedPrimitive} from './unwrap-branded-primitive.d.ts';
-import type {ApplyDefaultOptions} from './apply-default-options.d.ts';
-import type {IfNotAnyOrNever} from './internal/type.d.ts';
-import type {Not} from './not.d.ts';
-import type {IsStringLiteral} from './is-string-literal.d.ts';
-import type {IsNever} from './is-never.d.ts';
-import type {Or} from './or.d.ts';
-import type {If} from './if.d.ts';
+import type {RemoveAffix} from './internal/remove-affix.d.ts';
 
 /**
 @see {@link RemovePrefix}
@@ -66,10 +59,6 @@ export type RemovePrefixOptions = {
 	strict?: boolean;
 };
 
-type DefaultRemovePrefixOptions = {
-	strict: true;
-};
-
 /**
 Remove the specified prefix from the start of a string.
 
@@ -98,25 +87,6 @@ type D = RemovePrefix<`handle${Capitalize<string>}`, 'handle'>;
 @category Template literal
 */
 export type RemovePrefix<S extends string, Prefix extends string, Options extends RemovePrefixOptions = {}> =
-	IfNotAnyOrNever<S, {
-		// A brand describes the input, not the result of a transform, so the result is the plain string even when nothing is removed.
-		ifNot: If<
-			IsNever<Prefix>,
-			S extends object ? UnwrapBrandedPrimitive<S> : S,
-			_RemovePrefix<S extends object ? UnwrapBrandedPrimitive<S> : S, Prefix extends object ? UnwrapBrandedPrimitive<Prefix> : Prefix, ApplyDefaultOptions<RemovePrefixOptions, DefaultRemovePrefixOptions, Options>>
-		>;
-	}>;
-
-type _RemovePrefix<S extends string, Prefix extends string, Options extends Required<RemovePrefixOptions>> =
-	Prefix extends string // For distributing `Prefix`
-		// Keep `Or` so a literal affix stays decidable before generic options resolve.
-		? Or<IsStringLiteral<Prefix>, Not<Options['strict']>> extends true
-			? S extends unknown // Distribute so each literal member keeps its own unchanged fallback.
-				? S extends `${Prefix}${infer Rest}`
-					? Rest
-					: IsStringLiteral<S> extends true ? S : string // Preserve literal inputs on a miss; unknown parts may still contain the affix.
-				: never // Should never happen
-			: string // Fallback to `string` when `Prefix` is non-literal and `strict` is enabled
-		: never;
+	RemoveAffix<S, Prefix, 'start', Options>;
 
 export {};
