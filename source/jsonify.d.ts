@@ -6,6 +6,7 @@ import type {IsEqual} from './is-equal.d.ts';
 import type {IsNever} from './is-never.d.ts';
 import type {IsUnknown} from './is-unknown.d.ts';
 import type {NegativeInfinity, PositiveInfinity} from './numeric.d.ts';
+import type {SplitOnRestElement} from './split-on-rest-element.d.ts';
 import type {Tag, TagContainer, UnwrapTagged, tag} from './tagged.d.ts';
 import type {TypedArray} from './typed-array.d.ts';
 import type {UnionMember} from './union-member.d.ts';
@@ -58,15 +59,18 @@ type JsonifyListByElement<List extends UnknownArray, Result extends UnknownArray
 				? List extends readonly [(infer Head)?, ...infer Tail]
 					? [] | [JsonifyListItem<Head | undefined>, ...JsonifyListByElement<Tail>]
 					: never
-				: IsUnknown<List[number]> extends true
-					? JsonValue[]
-					// Transforming an array that contains itself, like `JsonValue[]` in `JsonValue`, would recurse forever. Keep it when it is already JSON, and otherwise fall back to `JsonValue[]`.
-					: true extends ContainsItself<List>
-						? List extends JsonValue
-							? List
-							: JsonValue[]
-						: Array<JsonifyListItem<List[number]>>
+				// Transforming an array that contains itself, like `JsonValue[]` in `JsonValue`, would recurse forever. Keep it when it is already JSON, and otherwise fall back to `JsonValue[]`.
+				: true extends ContainsItself<List>
+					? List extends JsonValue ? List : JsonValue[]
+					: List extends readonly [...UnknownArray, unknown]
+						? JsonifyListWithSuffix<List>
+						: IsUnknown<List[number]> extends true ? JsonValue[] : Array<JsonifyListItem<List[number]>>
 		: [...Result, ...JsonifyListByElement<List>];
+
+// The fixed prefix has already been consumed. Map the suffix separately so it does not merge into the rest element's type.
+type JsonifyListWithSuffix<List extends UnknownArray> = SplitOnRestElement<List> extends readonly [[], infer Rest extends UnknownArray, infer Suffix extends UnknownArray]
+	? [...JsonifyListByElement<Rest>, ...{[Key in keyof Suffix]: JsonifyTupleItem<Suffix[Key]>}]
+	: never;
 
 // TypeScript cannot infer the elements of a tuple that is intersected with an object type, so the tags and flavors of a tuple are removed first. `JSON.stringify` drops the tag's symbol key anyway. A tagged or flavored array of unknown length keeps its tag, so that `ContainsItself` still matches an array that contains itself.
 type UntagTuple<T extends UnknownArray> = typeof tag extends keyof T

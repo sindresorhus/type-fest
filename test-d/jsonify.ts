@@ -327,6 +327,19 @@ expectTypeOf(tupleJson).toBe<[string, string]>();
 declare const tupleRestJson: Jsonify<[string, ...Date[]]>;
 expectTypeOf(tupleRestJson).toBe<[string, ...string[]]>();
 
+// Required positions after a rest element are still required in the parsed JSON.
+expectTypeOf<Jsonify<[...Date[], boolean]>>().toBe<[...string[], boolean]>();
+expectTypeOf<Jsonify<readonly [...Date[], boolean]>>().toBe<[...string[], boolean]>();
+expectTypeOf<string[]>().not.toBeAssignableTo<Jsonify<[...Date[], boolean]>>();
+expectTypeOf<Jsonify<readonly [number, ...Array<Date | symbol>, boolean, undefined]>>().toBe<[number, ...Array<string | null>, boolean, null]>();
+expectTypeOf<Jsonify<{tuple: [...Date[], never]}>>().toBe<{tuple: [...string[], null]}>();
+expectTypeOf<Jsonify<[...unknown[], Date]>>().toBe<[...JsonValue[], string]>();
+expectTypeOf<Jsonify<[...any[], Date]>>().toBe<[...any[], string]>();
+expectTypeOf<Jsonify<[...Date[], boolean] | [number, ...Date[], undefined]>>().toBe<[...string[], boolean] | [number, ...string[], null]>();
+
+type RecursiveRestTuple = [...RecursiveRestTuple[], Date];
+expectTypeOf<Jsonify<RecursiveRestTuple>>().toBe<JsonValue[]>();
+
 declare const mixTupleJson: Jsonify<['1', (_: any) => void, 2]>;
 expectTypeOf(mixTupleJson).toBe<['1', null, 2]>();
 
@@ -356,7 +369,7 @@ expectTypeOf<Jsonify<Tagged<[1, 2, 3], 'T'>>>().toBe<[1, 2, 3]>();
 expectTypeOf<Jsonify<Tagged<readonly [string, Date], 'T'>>>().toBe<[string, string]>();
 expectTypeOf<Jsonify<Tagged<[string, Date?], 'T'>>>().toBe<[string] | [string, string | null]>();
 expectTypeOf<Jsonify<Tagged<[string, ...Date[]], 'T'>>>().toBe<[string, ...string[]]>();
-expectTypeOf<Jsonify<Tagged<[...Date[], number], 'T'>>>().toBe<Jsonify<[...Date[], number]>>();
+expectTypeOf<Jsonify<Tagged<[...Date[], number], 'T'>>>().toBe<[...string[], number]>();
 expectTypeOf<Jsonify<Tagged<['1', (_: any) => void, symbol], 'T'>>>().toBe<['1', null, null]>();
 expectTypeOf<Jsonify<Tagged<[], 'T'>>>().toBe<[]>();
 expectTypeOf<Jsonify<Tagged<Date[], 'T'>>>().toBe<string[]>();
