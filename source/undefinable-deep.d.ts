@@ -107,41 +107,44 @@ export type UndefinableDeep<Type, Options extends UndefinableDeepOptions = {}> =
 /**
 Internal helper for {@link UndefinableDeep}.
 */
-type _UndefinableDeep<Type, Keep> = IsNever<Type> extends true
-	? undefined
-	// A kept type is returned as is, including everything inside it. It is matched before everything else, so a kept `Map` or `Set` is not rebuilt either.
-	: Type extends Keep
-		? Type
-		// Functions are leaves, unlike in `PartialDeep` and `ReadonlyDeep`: a function is a value that is cleared as a whole, and rebuilding it to reach its properties would lose generic signatures.
-		: Type extends NonRecursiveLeaf | Function
-			? Type | undefined
-			: Type extends Map<infer KeyType, infer ValueType>
-				? Map<_UndefinableDeep<KeyType, Keep>, _UndefinableDeep<ValueType, Keep>>
-				: Type extends Set<infer ItemType>
-					? Set<_UndefinableDeep<ItemType, Keep>>
-					: Type extends ReadonlyMap<infer KeyType, infer ValueType>
-						? ReadonlyMap<_UndefinableDeep<KeyType, Keep>, _UndefinableDeep<ValueType, Keep>>
-						: Type extends ReadonlySet<infer ItemType>
-							? ReadonlySet<_UndefinableDeep<ItemType, Keep>>
-							: Type extends WeakMap<infer KeyType, infer ValueType>
-								? WeakMap<Extract<_UndefinableDeep<KeyType, Keep>, WeakKey>, _UndefinableDeep<ValueType, Keep>>
-								: Type extends WeakSet<infer ItemType>
-									? WeakSet<Extract<_UndefinableDeep<ItemType, Keep>, WeakKey>>
-									: Type extends Promise<infer ValueType>
-										? Promise<_UndefinableDeep<ValueType, Keep>>
-										// Other thenables are leaves, so they stay awaitable.
-										: Type extends PromiseLike<unknown>
-											? Type | undefined
-											: Type extends readonly unknown[]
-												? IsArrayOfUnknownLength<Type> extends false
-													// A homomorphic mapped type keeps the length, the optional elements and the rest element, without a recursion step per element.
-													? {[KeyType in keyof Type]: _UndefinableDeep<Type[KeyType], Keep>}
-													// An array of unknown length is rebuilt directly, because mapping it makes a recursive element type, such as `JsonValue`, infinitely deep.
-													: Type extends unknown[]
-														? Array<_UndefinableDeep<Type[number], Keep>>
-														: ReadonlyArray<_UndefinableDeep<Type[number], Keep>>
-												: Type extends object
-													? {[KeyType in keyof Type]: _UndefinableDeep<Type[KeyType], Keep>}
-													: Type | undefined;
+// Check a wide input before `never` so inference preserves a generic result.
+type _UndefinableDeep<Type, Keep> = unknown extends Type
+	? Type
+	: IsNever<Type> extends true
+		? undefined
+		// A kept type is returned as is, including everything inside it. It is matched before everything else, so a kept `Map` or `Set` is not rebuilt either.
+		: Type extends Keep
+			? Type
+			// Functions are leaves, unlike in `PartialDeep` and `ReadonlyDeep`: a function is a value that is cleared as a whole, and rebuilding it to reach its properties would lose generic signatures.
+			: Type extends NonRecursiveLeaf | Function
+				? Type | undefined
+				: Type extends Map<infer KeyType, infer ValueType>
+					? Map<_UndefinableDeep<KeyType, Keep>, _UndefinableDeep<ValueType, Keep>>
+					: Type extends Set<infer ItemType>
+						? Set<_UndefinableDeep<ItemType, Keep>>
+						: Type extends ReadonlyMap<infer KeyType, infer ValueType>
+							? ReadonlyMap<_UndefinableDeep<KeyType, Keep>, _UndefinableDeep<ValueType, Keep>>
+							: Type extends ReadonlySet<infer ItemType>
+								? ReadonlySet<_UndefinableDeep<ItemType, Keep>>
+								: Type extends WeakMap<infer KeyType, infer ValueType>
+									? WeakMap<Extract<_UndefinableDeep<KeyType, Keep>, WeakKey>, _UndefinableDeep<ValueType, Keep>>
+									: Type extends WeakSet<infer ItemType>
+										? WeakSet<Extract<_UndefinableDeep<ItemType, Keep>, WeakKey>>
+										: Type extends Promise<infer ValueType>
+											? Promise<_UndefinableDeep<ValueType, Keep>>
+											// Other thenables are leaves, so they stay awaitable.
+											: Type extends PromiseLike<unknown>
+												? Type | undefined
+												: Type extends readonly unknown[]
+													? IsArrayOfUnknownLength<Type> extends false
+														// A homomorphic mapped type keeps the length, the optional elements and the rest element, without a recursion step per element.
+														? {[KeyType in keyof Type]: _UndefinableDeep<Type[KeyType], Keep>}
+														// An array of unknown length is rebuilt directly, because mapping it makes a recursive element type, such as `JsonValue`, infinitely deep.
+														: Type extends unknown[]
+															? Array<_UndefinableDeep<Type[number], Keep>>
+															: ReadonlyArray<_UndefinableDeep<Type[number], Keep>>
+													: Type extends object
+														? {[KeyType in keyof Type]: _UndefinableDeep<Type[KeyType], Keep>}
+														: Type | undefined;
 
 export {};

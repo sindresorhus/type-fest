@@ -364,3 +364,11 @@ type InvalidPositionalKeep = UndefinableDeep<KeptItem, KeptColor>;
 
 // @ts-expect-error The second argument must be an options object.
 type InvalidOptions = UndefinableDeep<KeptItem, string>;
+
+// A generic consumer can infer the transformed type and inspect a known property.
+type InferUndefinable<Value> = [UndefinableDeep<Value>] extends infer Result extends [unknown] ? [{name: 'fixed' | undefined}] extends Result ? 'match' : 'other' : never;
+expectTypeOf<InferUndefinable<{name: 'fixed'}>>().toBe<'match'>();
+expectTypeOf<InferUndefinable<{id: 'fixed'}>>().toBe<'other'>();
+expectTypeOf<InferUndefinable<never>>().toBe<'other'>();
+expectTypeOf<InferUndefinable<any>>().toBe<'match'>();
+expectTypeOf<InferUndefinable<unknown>>().toBe<'match'>();
