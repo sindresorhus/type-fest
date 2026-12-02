@@ -11,6 +11,9 @@ const {fixturePath} = createFixtures(after, {
 		export type {Deprecated} from './source/deprecated.d.ts';
 		export type {SomeOptions} from './source/some-options.d.ts';
 		export type {Tag} from './source/tag.d.ts';
+		import type {Imported} from './source/imported.d.ts';
+		export type {Imported};
+		export type {Current as PublicOverride} from './source/current.d.ts';
 		export type * from './source/star.d.ts';
 		export type {NestedType} from './source/nested-a.d.ts';
 		export type {Tagged} from 'type-fest';
@@ -33,6 +36,8 @@ const {fixturePath} = createFixtures(after, {
 	`,
 	'source/some-options.d.ts': 'export type SomeOptions = {value: string};\n',
 	'source/tag.d.ts': 'export type Tag = string;\n',
+	'source/imported.d.ts': 'export type Imported = string;\n',
+	'source/current.d.ts': 'export type Current = string;\n',
 	'source/star.d.ts': dedenter`
 		export type StarType = string;
 		export type StarOptions = {value: string};
@@ -42,6 +47,11 @@ const {fixturePath} = createFixtures(after, {
 		@deprecated Use something else.
 		*/
 		export type StarDeprecated = string;
+
+		/**
+		@deprecated Use the current type.
+		*/
+		export type PublicOverride = string;
 	`,
 	'source/nested-a.d.ts': 'export type * from \'./nested-b.d.ts\';\n',
 	'source/nested-b.d.ts': 'export type NestedType = string;\n',
@@ -80,6 +90,8 @@ const entries = [
 	'- [`Missing`](source/missing.d.ts) - Missing.',
 	'- [`Duplicate`](source/duplicate.d.ts) - Duplicate.',
 	'- [`StarType`](source/star.d.ts) - Star type.',
+	'- [`Imported`](source/imported.d.ts) - Imported.',
+	'- [`PublicOverride`](source/current.d.ts) - Public override.',
 	'- [`NestedType`](source/nested-a.d.ts) - Nested type.',
 	'- [`ReusedOne`](source/reused.d.ts) - Reused one.',
 	'- [`ReusedTwo`](source/reused.d.ts) - Reused two.',
@@ -139,6 +151,16 @@ ruleTester.run('readme-api-types', readmeApiTypesRule, {
 		}),
 	],
 	invalid: [
+		// Local imports that are exported again are public types.
+		testCase({
+			code: apiList(without('Imported')),
+			errors: [{messageId: 'missingType', data: {typeName: 'Imported'}}],
+		}),
+		// A later star export cannot shadow an explicit public export.
+		testCase({
+			code: apiList(without('PublicOverride')),
+			errors: [{messageId: 'missingType', data: {typeName: 'PublicOverride'}}],
+		}),
 		// A public type without an entry.
 		testCase({
 			code: apiList(without('Missing')),
@@ -197,8 +219,8 @@ ruleTester.run('readme-api-types', readmeApiTypesRule, {
 		testCase({
 			code: apiList(without('StarType', 'NestedType')),
 			errors: [
-				{messageId: 'missingType', data: {typeName: 'StarType'}},
 				{messageId: 'missingType', data: {typeName: 'NestedType'}},
+				{messageId: 'missingType', data: {typeName: 'StarType'}},
 			],
 		}),
 		// An external link does not count as an entry.

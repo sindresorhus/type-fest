@@ -11,30 +11,11 @@ The markdown heading node type from the rule visitor.
 */
 
 /**
-Parses a TypeScript source file.
-@param {string} filePath The path to the source file.
-@returns {ts.SourceFile} The parsed source file.
-*/
-const parseSourceFile = filePath => ts.createSourceFile(
-	filePath,
-	fs.readFileSync(filePath, 'utf8'),
-	ts.ScriptTarget.Latest,
-	true,
-);
-
-/**
 Checks whether a node is a type alias or interface declaration.
 @param {ts.Node} node The node to check.
 @returns {node is ts.TypeAliasDeclaration | ts.InterfaceDeclaration} Whether the node is a type alias or interface declaration.
 */
 const isTypeOrInterface = node => ts.isTypeAliasDeclaration(node) || ts.isInterfaceDeclaration(node);
-
-/**
-Checks whether a declaration has an `export` modifier.
-@param {ts.Node} node The declaration to check.
-@returns {boolean} Whether the declaration is exported.
-*/
-const isExported = node => ts.canHaveModifiers(node) && (ts.getModifiers(node)?.some(modifier => modifier.kind === ts.SyntaxKind.ExportKeyword) ?? false);
 
 /**
 Checks whether a declaration has a `@deprecated` tag.
@@ -46,38 +27,42 @@ const isDeprecated = node => ts.getJSDocTags(node).some(tag => tag.tagName.text 
 /**
 Checks whether a public type is excluded from the readme API section. `*Options` types, deprecated types, and `Tag` are excluded. `Tag` is exported only so declaration emit can name it.
 @param {string} typeName The exported type name.
-@param {ts.TypeAliasDeclaration | ts.InterfaceDeclaration | undefined} declaration The type declaration, if it was found.
+@param {ts.TypeAliasDeclaration | ts.InterfaceDeclaration} declaration The original declaration, which may have a different name from the export.
 @returns {boolean} Whether the type is excluded.
 */
 const isExcludedType = (typeName, declaration) => typeName.endsWith('Options')
 	|| typeName === 'Tag'
-	|| (declaration !== undefined && isDeprecated(declaration));
+	|| isDeprecated(declaration);
 
 /**
-Checks whether a module specifier points to a local file. A file can also re-export values from packages, like `tagged.d.ts`.
-@param {ts.Expression | undefined} moduleSpecifier The module specifier to check.
-@returns {moduleSpecifier is ts.StringLiteral} Whether the module specifier is a local path.
+Collects public types from the index's actual module exports, resolving renamed, local, and star re-exports.
+@param {string} indexPath The type-fest index declaration.
 */
-const isLocalModuleSpecifier = moduleSpecifier => moduleSpecifier !== undefined
-	&& ts.isStringLiteral(moduleSpecifier)
-	&& moduleSpecifier.text.startsWith('.');
+function getRequiredTypes(indexPath) {
+	// Binding and module resolution are sufficient here. The README does not need to type-check the declarations.
+	const program = ts.createProgram([indexPath], {
+		module: ts.ModuleKind.ESNext,
+		moduleResolution: ts.ModuleResolutionKind.Bundler,
+		noLib: true,
+		types: [],
+	});
+	const checker = program.getTypeChecker();
+	const indexSource = program.getSourceFile(indexPath);
+	const indexSymbol = indexSource && checker.getSymbolAtLocation(indexSource);
+	const requiredTypes = new Set();
 
-/**
-Adds the declarations from a named export list to the exported types map.
-@param {Map<string, ts.TypeAliasDeclaration | ts.InterfaceDeclaration>} exportedTypes The map to add to.
-@param {ReadonlyArray<ts.ExportSpecifier>} elements The named export elements.
-@param {(localName: string) => ts.TypeAliasDeclaration | ts.InterfaceDeclaration | undefined} getDeclaration Returns the declaration for a local name.
-@returns {void}
-*/
-const addNamedExports = (exportedTypes, elements, getDeclaration) => {
-	for (const element of elements) {
-		const localName = element.propertyName?.text ?? element.name.text;
-		const declaration = getDeclaration(localName);
-		if (declaration) {
-			exportedTypes.set(element.name.text, declaration);
+	if (indexSymbol) {
+		for (const symbol of checker.getExportsOfModule(indexSymbol)) {
+			const resolvedSymbol = symbol.flags === ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol;
+			const declaration = resolvedSymbol.declarations?.find(declaration => isTypeOrInterface(declaration));
+			if (declaration && !program.isSourceFileFromExternalLibrary(declaration.getSourceFile()) && !isExcludedType(symbol.name, declaration)) {
+				requiredTypes.add(symbol.name);
+			}
 		}
 	}
-};
+
+	return requiredTypes;
+}
 
 /**
 @type {import('@eslint/markdown').MarkdownRuleDefinition}
@@ -114,113 +99,7 @@ export const readmeApiTypesRule = {
 
 		const indexPath = path.join(path.dirname(context.filename), 'index.d.ts');
 
-		// Reuse source files within this pass, but reload them on the next lint invocation.
-		/**
-		@type {Map<string, ts.SourceFile>}
-		*/
-		const sourceFiles = new Map();
-
-		/**
-		Returns a parsed source file, reading it only once per lint pass.
-		@param {string} filePath The path to the source file.
-		@returns {ts.SourceFile} The parsed source file.
-		*/
-		const getSourceFile = filePath => {
-			let sourceFile = sourceFiles.get(filePath);
-			if (!sourceFile) {
-				sourceFile = parseSourceFile(filePath);
-				sourceFiles.set(filePath, sourceFile);
-			}
-
-			return sourceFile;
-		};
-
-		/**
-		Collects the type and interface declarations exported by a file, keyed by their exported names, following its re-exports.
-		@param {string} filePath The path to the source file.
-		@param {Set<string>} [seen] The files already visited on this re-export path, to stop on cycles.
-		@returns {Map<string, ts.TypeAliasDeclaration | ts.InterfaceDeclaration>} The declarations from the file and its local re-exports.
-		*/
-		const getExportedTypes = (filePath, seen = new Set()) => {
-			/**
-			@type {Map<string, ts.TypeAliasDeclaration | ts.InterfaceDeclaration>}
-			*/
-			const exportedTypes = new Map();
-			if (seen.has(filePath)) {
-				return exportedTypes;
-			}
-
-			// Each child derives its own path, so a file re-exported by different branches is still resolved in each.
-			const ancestors = new Set(seen).add(filePath);
-
-			const sourceFile = getSourceFile(filePath);
-			/**
-			@type {Map<string, ts.TypeAliasDeclaration | ts.InterfaceDeclaration>}
-			*/
-			const localTypes = new Map();
-			for (const statement of sourceFile.statements) {
-				if (isTypeOrInterface(statement)) {
-					localTypes.set(statement.name.text, statement);
-				}
-			}
-
-			for (const statement of sourceFile.statements) {
-				if (isTypeOrInterface(statement)) {
-					if (isExported(statement)) {
-						exportedTypes.set(statement.name.text, statement);
-					}
-
-					continue;
-				}
-
-				if (!ts.isExportDeclaration(statement)) {
-					continue;
-				}
-
-				const {exportClause} = statement;
-				if (!statement.moduleSpecifier) {
-					if (exportClause && ts.isNamedExports(exportClause)) {
-						addNamedExports(exportedTypes, exportClause.elements, localName => localTypes.get(localName));
-					}
-
-					continue;
-				}
-
-				if (!isLocalModuleSpecifier(statement.moduleSpecifier)) {
-					continue;
-				}
-
-				const targetPath = path.resolve(path.dirname(filePath), statement.moduleSpecifier.text);
-				const targetTypes = getExportedTypes(targetPath, ancestors);
-
-				if (!exportClause) {
-					for (const [typeName, declaration] of targetTypes) {
-						exportedTypes.set(typeName, declaration);
-					}
-
-					continue;
-				}
-
-				if (ts.isNamedExports(exportClause)) {
-					addNamedExports(exportedTypes, exportClause.elements, localName => targetTypes.get(localName));
-				}
-			}
-
-			return exportedTypes;
-		};
-
-		/**
-		The public types that the readme API section must list. `*Options` types and deprecated types are excluded.
-		@type {Set<string>}
-		*/
-		const requiredTypes = new Set();
-		if (fs.existsSync(indexPath)) {
-			for (const [typeName, declaration] of getExportedTypes(indexPath)) {
-				if (!isExcludedType(typeName, declaration)) {
-					requiredTypes.add(typeName);
-				}
-			}
-		}
+		const requiredTypes = fs.existsSync(indexPath) ? getRequiredTypes(indexPath) : new Set();
 
 		const listedTypes = new Set();
 
