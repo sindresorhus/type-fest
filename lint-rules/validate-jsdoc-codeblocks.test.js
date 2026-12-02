@@ -2427,6 +2427,32 @@ test('interface and option examples receive stable twoslash fixes', () => {
 	assert.deepEqual(internal.messages, []);
 });
 
+test('validates examples for inline properties of composed options', () => {
+	const linter = new Linter();
+	const configuration = [{
+		files: ['**/*.ts'],
+		languageOptions: {parser: tsParser},
+		plugins: {test: {rules: {validate: validateJSDocCodeblocksRule}}},
+		rules: {'test/validate': 'error'},
+	}];
+	const code = dedenter`
+		type Base = {enabled?: boolean};
+		export type ExampleOptions = Base & ({
+			${jsdoc(fence('const count = 1;\n//=> number'))}
+			count: number;
+		} | {
+			${jsdoc(fence('const name = \'ready\';\n//=> string'))}
+			name: string;
+		});
+	`;
+	const options = {filename: 'composed-options.ts'};
+	const result = linter.verifyAndFix(code, configuration, options);
+	assert.equal(result.fixed, true);
+	assert.equal(result.output, code.replace('//=> number', '//=> 1').replace('//=> string', '//=> \'ready\''));
+	assert.deepEqual(result.messages, []);
+	assert.equal(linter.verifyAndFix(result.output, configuration, options).fixed, false);
+});
+
 test('export-list examples receive stable twoslash fixes', () => {
 	const linter = new Linter();
 	const configuration = [{

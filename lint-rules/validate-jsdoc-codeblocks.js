@@ -68,7 +68,14 @@ function getDeclarationMembers(node) {
 		return node.body.body;
 	}
 
-	return node.typeAnnotation.type === 'TSTypeLiteral' ? node.typeAnnotation.members : [];
+	const type = node.type === 'TSTypeAliasDeclaration' ? node.typeAnnotation : node;
+
+	// Only inspect members declared inline. A referenced options type owns its own examples.
+	if (type.type === 'TSIntersectionType' || type.type === 'TSUnionType') {
+		return type.types.flatMap(memberType => getDeclarationMembers(memberType));
+	}
+
+	return type.type === 'TSTypeLiteral' ? type.members : [];
 }
 
 // Finds the declaration carrying an exported type's documentation, using binding references so exports in another scope cannot match by name.
