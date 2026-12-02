@@ -1,5 +1,5 @@
 import {expectTypeOf} from 'nz';
-import type {ArrayTrim, ArrayTrimEnd, ArrayTrimOptions, ArrayTrimStart, TupleOf, UnknownArray} from '../index.d.ts';
+import type {Tagged, ArrayTrim, ArrayTrimEnd, ArrayTrimOptions, ArrayTrimStart, TupleOf, UnknownArray} from '../index.d.ts';
 
 // Required elements
 expectTypeOf<ArrayTrimStart<[0, 0, 1, 0, 2, 0], 0>>().toBe<[1, 0, 2, 0]>();
@@ -285,3 +285,21 @@ expectTypeOf<ArrayTrimStart<readonly [...leading: OptionalBlock, absent?: never,
 expectTypeOf<ArrayTrimStart<readonly [0, ...Array<0>] | [0, 1?], 0>>().toBe<readonly [] | [1?]>();
 expectTypeOf<ArrayTrimEnd<readonly [1, 0?, ...Array<0>] | [2, 0], 0>>().toBe<readonly [1] | [2]>();
 expectTypeOf<ArrayTrim<readonly [0, string[], 0] | [0, readonly string[], 0], 0>>().toBe<readonly [string[]] | [readonly string[]]>();
+
+// Wide blocks of padding can be removed from a variadic tuple.
+type OptionalRestPadding = Partial<TupleOf<1100, 0>>;
+expectTypeOf<ArrayTrimStart<readonly [0, ...OptionalRestPadding, ...string[]], 0>>().toBe<readonly string[]>();
+expectTypeOf<ArrayTrimStart<readonly [...OptionalRestPadding, (0 | undefined)?, ...string[]], 0>>()
+	.toBe<readonly [(0 | undefined)?, ...string[]]>();
+expectTypeOf<ArrayTrimEnd<readonly [...number[], 'last', ...TupleOf<1200, 0>], 0>>()
+	.toBe<readonly [...number[], 'last']>();
+
+// Metadata does not hide matching fixed positions or a variadic boundary.
+type TaggedPadding = Tagged<readonly [0, 'keep', 0], 'Row'>;
+expectTypeOf<ArrayTrimStart<TaggedPadding, 0>>().toBe<readonly ['keep', 0]>();
+expectTypeOf<ArrayTrimEnd<TaggedPadding, 0>>().toBe<readonly [0, 'keep']>();
+expectTypeOf<ArrayTrim<TaggedPadding, 0>>().toBe<readonly ['keep']>();
+expectTypeOf<ArrayTrimStart<Tagged<readonly [0, 'keep', ...string[]], 'Row'>, 0>>().toBe<readonly ['keep', ...string[]]>();
+expectTypeOf<ArrayTrimEnd<Tagged<readonly [...string[], 'keep', 0], 'Row'>, 0>>().toBe<readonly [...string[], 'keep']>();
+expectTypeOf<ArrayTrimStart<TaggedPadding, 'stop'>>().toBe<Readonly<TaggedPadding>>();
+expectTypeOf<ArrayTrimEnd<TaggedPadding, 'stop'>>().toBe<Readonly<TaggedPadding>>();

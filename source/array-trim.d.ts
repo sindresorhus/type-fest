@@ -1,7 +1,7 @@
 import type {If} from './if.d.ts';
 import type {IsReadonlyArray} from './is-readonly-array.d.ts';
 import type {ApplyDefaultOptions} from './apply-default-options.d.ts';
-import type {MaxLength} from './internal/array.d.ts';
+import type {ArrayMetadata, ArrayWithoutMetadata, MaxLength} from './internal/array.d.ts';
 import type {IfNotAnyOrNever} from './internal/type.d.ts';
 import type {_SplitOnRestElement} from './split-on-rest-element.d.ts';
 import type {IsEqual} from './is-equal.d.ts';
@@ -145,11 +145,22 @@ Trims each member of a union of arrays on its own, so that `readonly` is decided
 */
 type TrimEach<Array_ extends UnknownArray, Item, Options extends Required<ArrayTrimOptions>, Side extends 'start' | 'end'> = IfNotAnyOrNever<Array_, {
 	ifNot: Array_ extends unknown // For distributing `Array_`
-		? (Side extends 'start' ? _ArrayTrimStart<Array_, Item, Options> : _ArrayTrimEnd<Array_, Item, Options>) extends infer Result extends UnknownArray
-			? If<IsReadonlyArray<Array_>, Readonly<Result>, Result>
-			: never // Should never happen
+		? TrimMember<Array_, Item, Options, Side>
 		: never; // Should never happen
 }>;
+
+type TrimMember<
+	Array_ extends UnknownArray,
+	Item,
+	Options extends Required<ArrayTrimOptions>,
+	Side extends 'start' | 'end',
+	Input extends UnknownArray = ArrayWithoutMetadata<Array_>,
+> = (Side extends 'start' ? _ArrayTrimStart<Input, Item, Options> : _ArrayTrimEnd<Input, Item, Options>) extends infer Trimmed extends UnknownArray
+	// Infer positions without metadata, but retain the input when no elements were removed.
+	? (keyof ArrayMetadata<Array_> extends never ? Trimmed : IsEqual<Trimmed, Input> extends true ? Array_ : Trimmed) extends infer Result extends UnknownArray
+		? If<IsReadonlyArray<Array_>, Readonly<Result>, Result>
+		: never
+	: never;
 
 /**
 Returns whether the element matches the item, according to the `condition` option.
@@ -167,7 +178,7 @@ type _ArrayTrimStart<Array_ extends UnknownArray, Item, Options extends Required
 			? Matches<First, Item, Options> extends true
 				? _ArrayTrimStart<
 					// Drop a block of additional positions at once when each matches, reducing intermediate tuple types.
-					CanTrimFixedBlock<Rest> extends true
+					'31' extends keyof Rest
 						? DropMatchingFixedBlock<Rest, Item, Options, 'start'>
 						// Drop four more required elements at once when each matches, reducing intermediate tuple types.
 						: Rest extends [infer Second, infer Third, infer Fourth, infer Fifth, ...infer Remaining]
@@ -194,7 +205,7 @@ type _ArrayTrimEnd<Array_ extends UnknownArray, Item, Options extends Required<A
 		? Matches<Last, Item, Options> extends true
 			? _ArrayTrimEnd<
 				// Drop a block of additional positions at once when each matches, reducing intermediate tuple types.
-				CanTrimFixedBlock<Rest> extends true
+				CanTrimEndBlock<Rest> extends true
 					? DropMatchingFixedBlock<Rest, Item, Options, 'end'>
 					// Drop four more required elements at once when each matches, reducing intermediate tuple types.
 					: Rest extends [...infer Remaining, infer First, infer Second, infer Third, infer Fourth]
@@ -216,19 +227,19 @@ type _ArrayTrimEnd<Array_ extends UnknownArray, Item, Options extends Required<A
 				// The array ends with an optional element.
 				: Array_ extends readonly [...infer Rest, (infer Last)?]
 					? Matches<Last, Item, Options> extends true
-						? _ArrayTrimEnd<CanTrimFixedBlock<Rest> extends true ? DropMatchingFixedBlock<Rest, Item, Options, 'end'> : Rest, Item, Options>
+						? _ArrayTrimEnd<CanTrimEndBlock<Rest> extends true ? DropMatchingFixedBlock<Rest, Item, Options, 'end'> : Rest, Item, Options>
 						: Array_
 					: never; // Should never happen
 
 type TrimBlock<Item = unknown> = TupleOf<32, Item>;
 
-// The remainder must have at least 32 fixed positions. Inferring the block back from a remainder with a rest element can lose the positions.
-type CanTrimFixedBlock<Array_ extends UnknownArray> = '31' extends keyof Array_
-	? number extends Array_['length'] ? false : true
-	: false;
+// A variadic tuple can have a fixed suffix even though none of its positions are declared by index.
+type CanTrimEndBlock<Array_ extends UnknownArray> = number extends Array_['length']
+	? Array_ extends readonly [...unknown[], ...TrimBlock] ? true : false
+	: '31' extends keyof Array_ ? true : false;
 
 /**
-Try to drop 32 fixed positions in one step. Match by assignability while inferring the remainder, then use it to recover the block with its original element types and optional modifiers.
+Try to drop 32 fixed positions in one step. Match by assignability while inferring the remainder, then infer the block separately to retain its original element types and optional modifiers.
 */
 type DropMatchingFixedBlock<
 	Array_ extends UnknownArray,
@@ -237,12 +248,12 @@ type DropMatchingFixedBlock<
 	Side extends 'start' | 'end',
 > = Side extends 'start'
 	? Array_ extends readonly [...Partial<TrimBlock<Item>>, ...infer Rest]
-		? Array_ extends readonly [...infer Block, ...Rest]
+		? Array_ extends readonly [...infer Block extends Partial<TrimBlock>, ...unknown[]]
 			? IsMatchingBlock<Block, Item, Options, Side> extends true ? Rest : Array_
 			: Array_
 		: Array_
 	: Array_ extends readonly [...infer Rest, ...Partial<TrimBlock<Item>>]
-		? Array_ extends readonly [...Rest, ...infer Block]
+		? Array_ extends readonly [...unknown[], ...infer Block extends Partial<TrimBlock>]
 			? IsMatchingBlock<Block, Item, Options, Side> extends true ? Rest : Array_
 			: Array_
 		: Array_;
