@@ -1,6 +1,4 @@
-import type {CollapseLiterals} from './collapse-literals.d.ts';
-import type {UnwrapBrandedPrimitive} from './unwrap-branded-primitive.d.ts';
-import type {IsNever} from './is-never.d.ts';
+import type {LiteralPredicateInput} from './internal/literal.d.ts';
 
 /**
 Returns a boolean for whether the given type is a `symbol` [literal type](https://www.typescriptlang.org/docs/handbook/2/everyday-types.html#literal-types).
@@ -27,9 +25,7 @@ type C = IsSymbolLiteral<typeof symbolLiteral1 | typeof symbolLiteral2>;
 @category Type Guard
 @category Utilities
 */
-// The normalized predicate rejects `any`; only `never` needs a separate guard.
-// Plain primitives need no brand normalization.
-export type IsSymbolLiteral<T> = IsNever<T> extends true ? false : _IsSymbolLiteral<CollapseLiterals<T extends object ? UnwrapBrandedPrimitive<T> : T>>;
+export type IsSymbolLiteral<T> = _IsSymbolLiteral<LiteralPredicateInput<T>>;
 
 export type _IsSymbolLiteral<T> = T extends symbol
 	? symbol extends T

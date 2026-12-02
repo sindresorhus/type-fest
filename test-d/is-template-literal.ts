@@ -164,3 +164,12 @@ expectTypeOf(templateLiteralFlags(['onClick' as `on${string}`, 'fixed' as string
 function _templateLiteralFlag<Value>(flag: IsTemplateLiteral<Value>): boolean {
 	return flag;
 }
+
+// A generic consumer can infer a boxed result and check whether it can be true.
+type InferResult<Value> = [IsTemplateLiteral<Value>] extends infer Result extends [boolean] ? ([true] extends Result ? 'match' : 'other') : never;
+expectTypeOf<InferResult<`prefix-${string}`>>().toBe<'match'>();
+expectTypeOf<InferResult<Uppercase<string>>>().toBe<'match'>();
+expectTypeOf<InferResult<string>>().toBe<'other'>();
+expectTypeOf<InferResult<any>>().toBe<'other'>();
+expectTypeOf<InferResult<never>>().toBe<'other'>();
+expectTypeOf<InferResult<unknown>>().toBe<'other'>();

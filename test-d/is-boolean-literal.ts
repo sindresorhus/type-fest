@@ -122,3 +122,12 @@ expectTypeOf<IsBooleanLiteral<LiteralUnion<'auto', string> | {enabled?: boolean}
 expectTypeOf<IsBooleanLiteral<Tagged<LiteralUnion<true, boolean>, 'Flag'> | {enabled?: boolean}>>().toBe<false>();
 expectTypeOf<IsBooleanLiteral<Tagged<true, 'Flag'> | LiteralUnion<'auto', string> | {enabled?: boolean}>>().toBe<boolean>();
 expectTypeOf<IsBooleanLiteral<Tagged<true, 'Flag'> | Tagged<false, 'Flag'> | {enabled?: boolean}>>().toBe<false>();
+
+// A generic consumer can infer a boxed result and check whether it can be true.
+type InferResult<Value> = [IsBooleanLiteral<Value>] extends infer Result extends [boolean] ? ([true] extends Result ? 'match' : 'other') : never;
+expectTypeOf<InferResult<true>>().toBe<'match'>();
+expectTypeOf<InferResult<false>>().toBe<'match'>();
+expectTypeOf<InferResult<boolean>>().toBe<'other'>();
+expectTypeOf<InferResult<any>>().toBe<'other'>();
+expectTypeOf<InferResult<never>>().toBe<'other'>();
+expectTypeOf<InferResult<unknown>>().toBe<'other'>();

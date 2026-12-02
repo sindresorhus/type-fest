@@ -1,7 +1,5 @@
-import type {CollapseLiterals} from './collapse-literals.d.ts';
-import type {IsNever} from './is-never.d.ts';
+import type {LiteralPredicateInput} from './internal/literal.d.ts';
 import type {IsStringLiteral, _IsStringLiteral} from './is-string-literal.d.ts'; // `IsStringLiteral` is for `@link`.
-import type {UnwrapBrandedPrimitive} from './unwrap-branded-primitive.d.ts';
 
 /**
 Returns a boolean for whether the given type is a [template literal type](https://www.typescriptlang.org/docs/handbook/2/template-literal-types.html): a `string` type with infinitely many possible values, other than plain `string`.
@@ -54,10 +52,7 @@ type B = RouteHandler<`/users/${string}`>;
 @category Type Guard
 @category Utilities
 */
-// The plain-`string` check also rejects `any`; only `never` needs a separate guard.
-export type IsTemplateLiteral<Value> = IsNever<Value> extends true
-	? false
-	: _IsTemplateLiteral<CollapseLiterals<Value extends object ? UnwrapBrandedPrimitive<Value> : Value>>;
+export type IsTemplateLiteral<Value> = _IsTemplateLiteral<LiteralPredicateInput<Value>>;
 
 type _IsTemplateLiteral<Value> =
 	Value extends string

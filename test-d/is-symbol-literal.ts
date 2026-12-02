@@ -126,3 +126,12 @@ expectTypeOf<IsSymbolLiteral<LiteralUnion<typeof symbol1, string> | {token?: sym
 expectTypeOf<IsSymbolLiteral<Tagged<LiteralUnion<typeof symbol1, symbol>, 'Token'> | {token?: symbol}>>().toBe<false>();
 expectTypeOf<IsSymbolLiteral<LiteralUnion<Tagged<typeof symbol1, 'Token'>, symbol> | {token?: symbol}>>().toBe<false>();
 expectTypeOf<IsSymbolLiteral<LiteralUnion<'auto', string> | Record<string, typeof symbol1>>>().toBe<false>();
+
+// A generic consumer can infer a boxed result and check whether it can be true.
+declare const wrappedSymbol: unique symbol;
+type InferResult<Value> = [IsSymbolLiteral<Value>] extends infer Result extends [boolean] ? ([true] extends Result ? 'match' : 'other') : never;
+expectTypeOf<InferResult<typeof wrappedSymbol>>().toBe<'match'>();
+expectTypeOf<InferResult<symbol>>().toBe<'other'>();
+expectTypeOf<InferResult<any>>().toBe<'other'>();
+expectTypeOf<InferResult<never>>().toBe<'other'>();
+expectTypeOf<InferResult<unknown>>().toBe<'other'>();
