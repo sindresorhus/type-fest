@@ -172,10 +172,12 @@ type _Includes<
 					? true
 					: _Includes<Rest, Item, Options, Found | (true extends Result ? boolean : false), [...Steps, unknown]>
 				: never // Should never happen
-			// Only the rest element is left, which can hold any number of elements, including none, so a match is only possible.
+			// Only the rest element is left, and even a matching rest element can be empty.
 			: Array_ extends readonly []
 				? Found // No certain match, so only a remembered possible match is left
-				: Found | (true extends IsEqualOrExtend<Array_[number], Item, Options['distributeItem']> ? boolean : false)
+				: Found | (true extends IsEqualOrExtend<Array_[number], Item, Options['distributeItem']>
+					? IsNever<Array_[number]> extends true ? false : boolean // A `never` rest cannot hold a value.
+					: false)
 		// The array starts with a fixed element, which can be optional, so the elements are searched from the start.
 		: Array_ extends readonly [(infer First)?, ...infer Rest]
 			// Optional inference preserves explicitly declared `undefined` without adding the missing-position value. A required element is read with `Array_[0]`, because inference from a tuple intersection, such as a tuple with metadata, widens `First` to every element. An indexed value without `undefined` can only be a required element, so the property check, which is slow for long tuples, is only needed when it includes `undefined`.

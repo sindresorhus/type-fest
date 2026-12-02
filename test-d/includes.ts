@@ -440,3 +440,10 @@ function _readWideSuffixMatch<Before, After>(result: Includes<readonly [...strin
 type WrappedIncludes<Array_ extends readonly unknown[]> = [Includes<Array_, 1>] extends infer Result extends [boolean] ? ([true] extends Result ? 'included' : 'other') : never;
 expectTypeOf<WrappedIncludes<[1, 2]>>().toBe<'included'>();
 expectTypeOf<WrappedIncludes<[2]>>().toBe<'other'>();
+
+// A `never` rest has no possible matches, while a required `never` position is compared by type.
+expectTypeOf<Includes<readonly never[], never>>().toBe<false>();
+expectTypeOf<Includes<readonly [1, ...never[], 2], never>>().toBe<false>();
+expectTypeOf<Includes<readonly [1, ...never[], 2], never, {distributeItem: true}>>().toBe<false>();
+expectTypeOf<Includes<readonly [never, ...never[]], never>>().toBe<true>();
+expectTypeOf<Includes<readonly [...never[], never], never>>().toBe<true>();
