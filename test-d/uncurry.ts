@@ -1,5 +1,5 @@
 import {expectTypeOf} from 'nz';
-import type {Curry, Uncurry} from '../index.d.ts';
+import type {FunctionParameters, Curry, TupleOf, Uncurry} from '../index.d.ts';
 
 expectTypeOf<Uncurry<(path: string) => (attempts: number) => boolean>>().toBe<(path: string, attempts: number) => boolean>();
 expectTypeOf<Uncurry<(a: string) => (b: number, c: boolean) => (d: Date) => string>>().toBe<(a: string, b: number, c: boolean, d: Date) => string>();
@@ -216,3 +216,19 @@ type NotCallable = Uncurry<Date>;
 type Chain = (a: string) => Chain;
 // @ts-expect-error A self-referential chain has no finite result.
 type SelfReferential = Uncurry<Chain>;
+
+// A sequence with many stages still flattens to one parameter list.
+type LinearChain<Arguments extends unknown[]> = Arguments extends [infer First, ...infer Rest] ? (value: First) => LinearChain<Rest> : boolean;
+type StagedArguments = [string, ...TupleOf<60, number>, boolean];
+expectTypeOf<Uncurry<LinearChain<StagedArguments>>>().toBe<(...arguments_: StagedArguments) => boolean>();
+
+// Empty stages leave the readonly rest parameter list unchanged.
+type ReadonlyRestHandler = (...messages: readonly string[]) => boolean;
+expectTypeOf<FunctionParameters<Uncurry<ReadonlyRestHandler>>>().toBe<readonly string[]>();
+expectTypeOf<FunctionParameters<Uncurry<() => ReadonlyRestHandler>>>().toBe<readonly string[]>();
+expectTypeOf<FunctionParameters<Uncurry<(...messages: readonly string[]) => () => boolean>>>().toBe<readonly string[]>();
+expectTypeOf<FunctionParameters<Uncurry<() => (...messages: readonly string[]) => () => boolean>>>().toBe<readonly string[]>();
+
+// An impossible parameter list makes the entire chain uncallable.
+expectTypeOf<FunctionParameters<Uncurry<(...arguments_: never) => (path: string) => boolean>>>().toBe<never>();
+expectTypeOf<FunctionParameters<Uncurry<(path: string) => (...arguments_: never) => boolean>>>().toBe<never>();

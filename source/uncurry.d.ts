@@ -2,6 +2,7 @@ import type {AnyFunction} from './basic.d.ts';
 import type {Curry} from './curry.d.ts'; // For `@link`
 import type {JoinOverloads} from './internal/function.d.ts';
 import type {IfNotAnyOrNever, IsAnyOrNever} from './internal/type.d.ts';
+import type {IsNever} from './is-never.d.ts';
 import type {Overloads} from './overloads.d.ts';
 import type {UnknownArray} from './unknown-array.d.ts';
 
@@ -41,7 +42,7 @@ Uncurries each overload, appending its parameters to the accumulated ones.
 */
 type UncurriedOverloads<Arguments extends UnknownArray, Functions extends UnknownArray> = {
 	[Index in keyof Functions]: Functions[Index] extends (...arguments_: infer NextArguments extends UnknownArray) => infer NextReturn
-		? UncurriedChain<[...Arguments, ...NextArguments], NextReturn>
+		? UncurriedChain<AppendArguments<Arguments, NextArguments>, NextReturn>
 		: never;
 };
 
@@ -54,7 +55,21 @@ type UncurriedChain<Arguments extends UnknownArray, Return> =
 	IsAnyOrNever<Return> extends true
 		? (...arguments_: Arguments) => Return
 		: [Return] extends [AnyFunction]
-			? JoinOverloads<UncurriedOverloads<Arguments, Overloads<Return>>>
+			? Overloads<Return> extends infer Signatures extends UnknownArray
+				// A single signature can continue in tail position without mapping an overload tuple.
+				? Signatures extends readonly [(...arguments_: infer NextArguments extends UnknownArray) => infer NextReturn]
+					? UncurriedChain<AppendArguments<Arguments, NextArguments>, NextReturn>
+					: JoinOverloads<UncurriedOverloads<Arguments, Signatures>>
+				: never
 			: (...arguments_: Arguments) => Return;
+
+// A spread would remove the readonly modifier even when the other parameter list is empty.
+type AppendArguments<Arguments extends UnknownArray, NextArguments extends UnknownArray> = true extends IsNever<Arguments> | IsNever<NextArguments>
+	? never
+	: [Arguments] extends [readonly []]
+		? NextArguments
+		: [NextArguments] extends [readonly []]
+			? Arguments
+			: [...Arguments, ...NextArguments];
 
 export {};
