@@ -123,3 +123,8 @@ function _readSingletonChunk<Value>(chunks: ArrayChunk<readonly [{value: Value},
 function _readCompleteChunk<Value>(chunks: ArrayChunk<readonly [{value: Value}, string, number], 2>): Value {
 	return chunks[0][0].value;
 }
+
+// Splitting pairs across many blocks preserves the first pair and the final remainder.
+type ColumnPairs = readonly ['first', ...TupleOf<2000, 'column'>, 'boundary', 'last'];
+expectTypeOf<ArrayChunk<ColumnPairs, 2>>()
+	.toBe<readonly [readonly ['first', 'column'], ...TupleOf<999, readonly ['column', 'column']>, readonly ['column', 'boundary'], readonly ['last']]>();

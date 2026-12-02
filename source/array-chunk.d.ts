@@ -56,7 +56,25 @@ type Chunk<ArrayType extends UnknownArray, Size extends number> = number extends
 	? Array<Array<ArrayType[number]>>
 	: Size extends 1
 		? {-readonly [Index in keyof ArrayType]: [ArrayType[Index]]}
-		: ChunkTuple<ArrayType, Size>;
+		: '499' extends keyof ArrayType
+			? `${Size}` extends keyof TupleOf<51>
+				? ChunkTupleInBlocks<ArrayType, Size>
+				: ChunkTuple<ArrayType, Size>
+			: ChunkTuple<ArrayType, Size>;
+
+type ChunkBlock<Elements extends UnknownArray> = [...Elements, ...Elements, ...Elements, ...Elements, ...Elements, ...Elements, ...Elements, ...Elements];
+
+// A block contains whole chunks. Split large tails once per block, then process its short fixed prefix.
+type ChunkTupleInBlocks<ArrayType extends UnknownArray, Size extends number, Block extends UnknownArray = ChunkBlock<TupleOf<Size>>, Result extends unknown[][] = []> =
+	`${Block['length']}` extends keyof ArrayType
+		? ArrayType extends readonly [...Block, ...infer Rest]
+			? ArrayType extends readonly [...infer Prefix, ...Rest]
+				? ChunkTuple<Prefix, Size> extends infer Groups extends unknown[][]
+					? ChunkTupleInBlocks<Rest, Size, Block, [...Result, ...Groups]>
+					: never
+				: never
+			: never
+		: ChunkTuple<ArrayType, Size, Result>;
 
 /**
 Split off complete chunks until the remaining tuple fits in one chunk.
