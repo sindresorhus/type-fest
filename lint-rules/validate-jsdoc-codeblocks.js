@@ -337,6 +337,54 @@ function getLeftmostQuickInfos(env, line, lineOffset, verbosityLevels) {
 	return [];
 }
 
+function isNamedDeclarationStatement(node) {
+	return ts.isDeclarationStatement(node) || ts.isVariableStatement(node);
+}
+
+function getStatementEndingOnLine(sourceFile, lineStart, lineEnd) {
+	const visit = node => {
+		if (node.end <= lineStart || node.getStart(sourceFile) >= lineEnd) {
+			return undefined;
+		}
+
+		// Comments can follow the statement before either placement of the assertion.
+		const endsOnLine = ts.isStatement(node) && node.end <= lineEnd && ts.skipTrivia(sourceFile.text, node.end) >= lineEnd;
+		return endsOnLine && (isNamedDeclarationStatement(node) || ts.isExpressionStatement(node))
+			? node
+			: ts.forEachChild(node, visit) ?? (endsOnLine ? node : undefined);
+	};
+
+	return ts.forEachChild(sourceFile, visit);
+}
+
+function getFirstBindingName(name) {
+	if (ts.isIdentifier(name)) {
+		return name;
+	}
+
+	return name.elements.values()
+		.filter(element => ts.isBindingElement(element))
+		.map(element => getFirstBindingName(element.name))
+		.find(Boolean);
+}
+
+function getStatementQuickInfos(env, sourceFile, {text, offset, statement}, verbosityLevels) {
+	// Prefer the declaration's name to earlier statements or references on its closing line.
+	const preferStatementStart = statement && isNamedDeclarationStatement(statement);
+	const quickInfos = preferStatementStart ? [] : getLeftmostQuickInfos(env, text, offset, verbosityLevels);
+	if (!statement || quickInfos.length > 0) {
+		return quickInfos;
+	}
+
+	// A closing brace or parenthesis can finish a statement without offering quick info on that line. The binding can also start on a later line.
+	const name = ts.isVariableStatement(statement)
+		? statement.declarationList.declarations.values().map(declaration => getFirstBindingName(declaration.name)).find(Boolean)
+		: statement.name;
+	const start = name?.getStart(sourceFile) ?? statement.getStart(sourceFile);
+	const end = name?.end ?? Math.min(statement.end, sourceFile.getLineEndOfPosition(start));
+	return getLeftmostQuickInfos(env, sourceFile.text.slice(start, end), start, verbosityLevels);
+}
+
 function extractTypeFromQuickInfo(quickInfo) {
 	const {displayParts} = quickInfo;
 
@@ -496,16 +544,21 @@ function isTwoslashContinuationLine(line) {
 }
 
 // Inspect trivia at parsed token boundaries so comment-like text inside literals is never treated as a comment.
-function getSingleLineCommentPositions(sourceFile) {
-	const positions = new Set();
+function getTwoslashCommentColumns(sourceFile) {
+	const columns = new Map();
 
 	const visit = node => {
 		const children = node.getChildren(sourceFile);
 		if (children.length === 0) {
-			for (const comment of ts.getLeadingCommentRanges(sourceFile.text, node.getFullStart()) ?? []) {
-				if (comment.kind === ts.SyntaxKind.SingleLineCommentTrivia) {
-					positions.add(comment.pos);
+			const leading = ts.getLeadingCommentRanges(sourceFile.text, node.getFullStart()) ?? [];
+			const trailing = ts.getTrailingCommentRanges(sourceFile.text, node.end) ?? [];
+			for (const comment of [...leading, ...trailing]) {
+				if (comment.kind !== ts.SyntaxKind.SingleLineCommentTrivia || !sourceFile.text.startsWith(TWOSLASH_COMMENT, comment.pos)) {
+					continue;
 				}
+
+				const {line, character} = sourceFile.getLineAndCharacterOfPosition(comment.pos);
+				columns.set(line, character);
 			}
 		}
 
@@ -515,17 +568,17 @@ function getSingleLineCommentPositions(sourceFile) {
 	};
 
 	visit(sourceFile);
-	return positions;
+	return columns;
 }
 
 // Reads the twoslash comment that starts at the line `index`, with the continuation lines that belong to its type.
-function readTwoslashComment(lines, index) {
+function readTwoslashComment(lines, index, commentColumn, isInline) {
 	let endLine = index;
 	while (endLine + 1 < lines.length && isTwoslashContinuationLine(lines[endLine + 1])) {
 		endLine++;
 	}
 
-	const commentLines = lines.slice(index, endLine + 1).map(commentLine => commentLine.trimStart());
+	const commentLines = [lines[index].slice(commentColumn), ...lines.slice(index + 1, endLine + 1).map(commentLine => commentLine.trimStart())];
 	const typeLines = [
 		commentLines[0].slice(TWOSLASH_COMMENT.length),
 		...commentLines.slice(1).map(commentLine => commentLine.slice(commentLine.startsWith('// ') ? 3 : 2)), // Remove the `//` prefix and its formatting space, preserving literal indentation.
@@ -533,11 +586,18 @@ function readTwoslashComment(lines, index) {
 	const typeSource = ts.createSourceFile('twoslash-type.ts', `type Expected = ${typeLines.join('\n')}`, ts.ScriptTarget.Latest);
 	const typeNode = typeSource.statements[0].type;
 	// Validate whole lines because the replacement owns whole lines; parser recovery can stop inside prose after a dangling operator.
-	const parsedType = ts.createSourceFile('twoslash-type.ts', typeSource.text.slice(0, typeSource.getLineEndOfPosition(typeNode.end)), ts.ScriptTarget.Latest);
+	const typeEnd = typeSource.getLineEndOfPosition(typeNode.end);
+	const parsedType = ts.createSourceFile('twoslash-type.ts', typeSource.text.slice(0, typeEnd), ts.ScriptTarget.Latest);
 	// Only complete syntax owns continuation lines; malformed multiline expectations are report-only.
 	const isCompleteType = typeSource.getLineAndCharacterOfPosition(typeNode.getStart(typeSource)).line === 0
 		&& parsedType.statements.length === 1
-		&& parsedType.parseDiagnostics.length === 0;
+		&& parsedType.parseDiagnostics.length === 0
+		// Inline expectations can have explanations after the type, including a second comment marker.
+		&& (!isInline || !typeSource.text.slice(typeNode.end, typeEnd).trim());
+	if (isInline && !isCompleteType) {
+		return undefined;
+	}
+
 	if (isCompleteType) {
 		endLine = index + typeSource.getLineAndCharacterOfPosition(typeNode.end).line;
 	}
@@ -556,35 +616,33 @@ function validateTwoslashTypes(context, env, code, codeStartIndex) {
 		return;
 	}
 
-	const sourceFile = env.languageService.getProgram().getSourceFile(FILENAME);
-	const commentPositions = getSingleLineCommentPositions(sourceFile);
-	const lines = code.split(/\r?\n/v);
+	const program = env.languageService.getProgram();
+	const sourceFile = program.getSourceFile(FILENAME);
+	const commentColumns = getTwoslashCommentColumns(sourceFile);
+	const lines = code.split(/\r\n|[\n\r\u{2028}\u{2029}]/v);
 	// Multiline fixes keep the line endings of the file.
 	const lineBreak = code.includes('\r\n') ? '\r\n' : '\n';
 
 	const specifiedVerbosityLevels = context.options[0].verbosityLevels;
 	const verbosityLevels = [0, ...specifiedVerbosityLevels, Infinity]; // Keep `Infinity` last since suggestion logic relies on the order
 
-	for (const [index, line] of lines.entries()) {
-		const dedentedLine = line.trimStart();
-		if (!dedentedLine.startsWith(TWOSLASH_COMMENT)) {
-			continue;
-		}
-
-		const actualCommentIndex = line.indexOf(TWOSLASH_COMMENT);
+	for (const [index, actualCommentIndex] of commentColumns) {
+		const line = lines[index];
 		const actualCommentStartOffset = sourceFile.getPositionOfLineAndCharacter(index, actualCommentIndex);
-		if (!commentPositions.has(actualCommentStartOffset)) {
-			continue;
-		}
-
-		const previousLineIndex = index - 1;
+		const beforeComment = line.slice(0, actualCommentIndex);
+		const isInline = Boolean(beforeComment.trim());
+		const previousLineIndex = isInline ? index : index - 1;
 		if (previousLineIndex < 0) {
 			continue;
 		}
 
-		const {endLine: actualCommentEndLine, canFix, comment: actualComment, type: rawActualType} = readTwoslashComment(lines, index);
+		const expectation = readTwoslashComment(lines, index, actualCommentIndex, isInline);
+		if (!expectation) {
+			continue;
+		}
 
-		const previousLine = lines[previousLineIndex];
+		const {endLine: actualCommentEndLine, canFix, comment: actualComment, type: rawActualType} = expectation;
+		const previousLine = isInline ? beforeComment : lines[previousLineIndex];
 		const previousLineOffset = sourceFile.getPositionOfLineAndCharacter(previousLineIndex, 0);
 
 		const actualCommentEndOffset = sourceFile.getPositionOfLineAndCharacter(actualCommentEndLine, lines[actualCommentEndLine].length);
@@ -592,21 +650,35 @@ function validateTwoslashTypes(context, env, code, codeStartIndex) {
 		const start = codeStartIndex + actualCommentStartOffset;
 		const end = codeStartIndex + actualCommentEndOffset;
 
-		const indent = line.slice(0, actualCommentIndex);
+		const indent = line.slice(0, line.length - line.trimStart().length);
 
-		const quickInfos = getLeftmostQuickInfos(env, previousLine, previousLineOffset, verbosityLevels);
+		const statement = getStatementEndingOnLine(sourceFile, previousLineOffset, previousLineOffset + previousLine.trimEnd().length);
+		let expectedTypeTexts;
+		if (statement && ts.isExpressionStatement(statement)) {
+			const {expression} = statement;
+			const checker = program.getTypeChecker();
+			const type = checker.getTypeAtLocation(expression);
+			const flags = ts.TypeFormatFlags.NoTruncation;
+			expectedTypeTexts = [
+				checker.typeToString(type, expression, flags + ts.TypeFormatFlags.InTypeAlias),
+				// Use QuickInfo's type renderer on the full expression type without its hover length limit.
+				...verbosityLevels.map(level => ts.displayPartsToString(ts.typeToDisplayParts(checker, type, expression, flags, Infinity, level))),
+			];
+		} else {
+			expectedTypeTexts = getStatementQuickInfos(env, sourceFile, {text: previousLine, offset: previousLineOffset, statement}, verbosityLevels)
+				.map(info => extractTypeFromQuickInfo(info));
+		}
 
-		if (quickInfos.length === 0) {
+		if (expectedTypeTexts.length === 0) {
 			continue;
 		}
 
-		const expectedTypeTexts = quickInfos.map(info => extractTypeFromQuickInfo(info));
 		const expectedTypes = new Map([...new Set(expectedTypeTexts)].map(type => [type, normalizeType(type)]));
 		const actualType = expectedTypes.get(rawActualType.trim()) ?? normalizeType(rawActualType);
 
 		const isTypeMatch = expectedTypes.values().toArray().includes(actualType);
 		// If the types match, check for formatting errors and unordered numbers in unions
-		// For suggestion, use infinite verbosity, and it should be the last one
+		// When there are several representations, suggest the expanded one.
 		const expectedComment = getCommentForType(isTypeMatch ? normalizeType(rawActualType, true) : expectedTypes.get(expectedTypeTexts.at(-1)));
 
 		if (!isTypeMatch || actualComment !== expectedComment) {

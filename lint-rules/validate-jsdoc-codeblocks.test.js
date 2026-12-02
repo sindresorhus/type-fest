@@ -155,6 +155,72 @@ test('syntax errors suppress semantic errors in the same example', () => {
 	assert.match(repaired[0].message, /not assignable to type 'number'/v);
 });
 
+for (const lineBreak of ['\n', '\r\n']) {
+	const lineEndingName = lineBreak === '\n' ? 'LF' : 'CRLF';
+	test(`validates twoslash assertions after a multiline ${lineEndingName} statement`, () => {
+		const linter = new Linter();
+		const configuration = [{
+			files: ['**/*.ts'],
+			languageOptions: {parser: tsParser},
+			plugins: {test: {rules: {validate: validateJSDocCodeblocksRule}}},
+			rules: {'test/validate': 'error'},
+		}];
+		const example = dedenter`
+			type ParsedQuery = {
+				[Key in 'page' | 'limit']: number;
+			};
+			//=> string
+
+			const value = {
+				count: 1,
+			};
+			//=> boolean
+
+			type Left = {left: string};
+			type Combined = {
+				right: number;
+			} & Left;
+			//=> unknown
+
+			const
+				amount = 2;
+			//=> RegExp
+
+			const {
+				size,
+			} = {size: '2'};
+			//=> bigint
+
+			function run() {
+				const nested = [
+					'complete',
+				];
+				//=> number
+
+				const later = {
+					ready: true,
+				} as const;
+				//=> number[]
+			}
+		`;
+
+		const code = exportType(jsdoc(fence(example))).replaceAll('\n', () => lineBreak);
+		const expected = code.replace('//=> string', '//=> {page: number; limit: number}')
+			.replace('//=> boolean', '//=> {count: number}')
+			.replace('//=> unknown', '//=> {right: number} & {left: string}')
+			.replace('//=> RegExp', '//=> 2')
+			.replace('//=> bigint', '//=> string')
+			.replace('//=> number', '//=> string[]')
+			.replace('//=> number[]', '//=> {readonly ready: true}');
+		const options = {filename: 'multiline-assertions.ts'};
+		const {messages, output, fixed} = linter.verifyAndFix(code, configuration, options);
+		assert.equal(fixed, true);
+		assert.equal(output, expected);
+		assert.deepEqual(messages, []);
+		assert.equal(linter.verifyAndFix(output, configuration, options).fixed, false);
+	});
+}
+
 test('markerless examples still validate code and later examples still validate assertions', () => {
 	const linter = new Linter();
 	const configuration = [{
@@ -1489,12 +1555,12 @@ ruleTester.run('validate-jsdoc-codeblocks', validateJSDocCodeblocksRule, {
 			//=> Foo
 		`))),
 
-		// Enum Member
+		// Enum member access in a multiline `void` expression.
 		exportTypeAndOption(jsdoc(fence(dedenter`
 			enum Foo { A }
 			void Foo
 			.A;
-			//=> 0
+			//=> undefined
 		`))),
 	],
 	invalid: [
@@ -2494,6 +2560,73 @@ test('validates examples for inline properties of composed options', () => {
 	assert.equal(result.output, code.replace('//=> number', '//=> 1').replace('//=> string', '//=> \'ready\''));
 	assert.deepEqual(result.messages, []);
 	assert.equal(linter.verifyAndFix(result.output, configuration, options).fixed, false);
+});
+
+test('validates inline twoslash expectations without changing explanatory comments or strings', () => {
+	const linter = new Linter();
+	const configuration = [{
+		files: ['**/*.ts'],
+		languageOptions: {parser: tsParser},
+		plugins: {test: {rules: {validate: validateJSDocCodeblocksRule}}},
+		rules: {'test/validate': 'error'},
+	}];
+	const code = exportType(jsdoc(fence(dedenter`
+		type Count = 1; //=> number
+		type Called = 'ready'; //=> string
+		const retries = 0; const state = 'ready'; //=> 'ready'
+		const count = 0; const status = 'pending'; //=> boolean
+		type Marked = '//=> marker'; //=> boolean
+		type Explained = true; //=> boolean (a note for the reader)
+		type ExplainedInComment = true; //=> boolean // A separate note for the reader.
+		const literal = 'left //=> string';
+	`)));
+	const options = {filename: 'inline-expectations.ts'};
+	const messages = linter.verify(code, configuration, options);
+	assert.deepEqual(messages.map(({messageId}) => messageId), Array.from({length: 4}, () => 'incorrectTwoslashType'));
+	const result = linter.verifyAndFix(code, configuration, options);
+	assert.deepEqual(result.messages, []);
+	assert.equal(result.output, code
+		.replace('//=> number', '//=> 1')
+		.replace('//=> string', '//=> \'ready\'')
+		.replace('\'pending\'; //=> boolean', '\'pending\'; //=> \'pending\'')
+		.replace('; //=> boolean\n', '; //=> \'//=> marker\'\n'));
+});
+
+test('validates the whole expression with inline and standalone expectations', () => {
+	const linter = new Linter();
+	const configuration = [{
+		files: ['**/*.ts'],
+		languageOptions: {parser: tsParser},
+		plugins: {test: {rules: {validate: validateJSDocCodeblocksRule}}},
+		rules: {'test/validate': ['error', {verbosityLevels: [2]}]},
+	}];
+	const code = exportType(jsdoc(fence(dedenter`
+		const user = {name: 'Ada'};
+		user.name; //=> string
+		user.name;
+		//=> string
+		user.name; // Read the property.
+		//=> string
+		const format = (name: string) => name.toUpperCase();
+		format(user.name); //=> string
+		const wrap = <const Value>(value: Value) => [value] as const;
+		wrap(42); //=> readonly [42]
+		type Report = {count: number};
+		declare const report: Report;
+		report; //=> {count: number}
+		declare function getReport(): Report;
+		getReport(); //=> {count: number}
+		type Nested = {account: Pick<{profile: Pick<{name: string}, 'name'>}, 'profile'>};
+		declare const nested: Nested;
+		nested; //=> {account: {profile: {name: string}}}
+		declare function getNested(): Nested;
+		getNested();
+		//=> {account: {profile: Pick<{name: string}, 'name'>}}
+		42; //=> string
+	`)));
+	const result = linter.verifyAndFix(code, configuration, {filename: 'inline-expressions.ts'});
+	assert.equal(result.output, code.replace('42; //=> string', '42; //=> 42'));
+	assert.deepEqual(result.messages, []);
 });
 
 test('export-list examples receive stable twoslash fixes', () => {
