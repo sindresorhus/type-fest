@@ -550,3 +550,16 @@ function _readKnownExactIndex<Options extends {distributeItem: false}>(value: In
 function _readUnresolvedIndex<Distribute extends boolean>(value: IndexOf<readonly [1 | 2], 1, {distributeItem: Distribute}>): never {
 	return value;
 }
+
+// A wide search can reject a type outside its declared positions, but must still compare possible matches exactly.
+type IndexedColumns = readonly ['first', ...TupleOf<80, 'column'>, 'last', 'last'?];
+expectTypeOf<IndexOf<IndexedColumns, 'missing'>>().toBe<never>();
+expectTypeOf<IndexOf<IndexedColumns, 'last'>>().toBe<81 | 82>();
+expectTypeOf<IndexOf<readonly [string, ...IndexedColumns], 'missing'>>().toBe<never>();
+expectTypeOf<IndexOf<readonly [string, ...IndexedColumns], 'missing', {distributeItem: true}>>().toBe<0>();
+expectTypeOf<IndexOf<readonly ['first', ...TupleOf<80, 'column'>, ...Array<'missing'>], 'missing'>>().toBe<number>();
+
+// A wide generic payload cannot hide a known literal match.
+function _readIndexedColumn<Payload extends number>(index: IndexOf<readonly ['first', ...TupleOf<80, 'column'>, Payload], 'first'>): 0 | 81 {
+	return index;
+}

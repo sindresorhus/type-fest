@@ -115,7 +115,14 @@ type IndexOfEach<Array_ extends UnknownArray, Item, Distribute extends boolean> 
 /**
 Maps each declared position before a rest element to its numeric index when the item can be found there.
 */
-type IndexOfFixedPart<Array_ extends UnknownArray, Item, Distribute extends boolean> = {
+type IndexOfFixedPart<Array_ extends UnknownArray, Item, Distribute extends boolean> = ['31', Distribute] extends [keyof Array_, false]
+	// An exact match must be assignable to one of the values at declared positions.
+	? [Item] extends [Array_[keyof Array_ & `${number}`]]
+		? MapMatchingIndices<Array_, Item, Distribute>
+		: never
+	: MapMatchingIndices<Array_, Item, Distribute>;
+
+type MapMatchingIndices<Array_ extends UnknownArray, Item, Distribute extends boolean> = {
 	[Key in keyof Array_ & `${number}`]: Key extends `${infer Index extends number}`
 		? ElementMatches<Array_, Index, Item, Distribute> extends true
 			? Index
