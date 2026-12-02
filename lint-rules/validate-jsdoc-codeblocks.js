@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import ts from 'typescript';
 import {createFSBackedSystem, createVirtualTypeScriptEnvironment} from '@typescript/vfs';
@@ -27,11 +28,75 @@ const compilerOptions = {
 
 const rootDir = path.join(import.meta.dirname, '..');
 let defaultEnvironment;
+const defaultFileStats = new Map();
 
-function createExampleEnvironment(code = '// Can\'t be empty', sourceFiles = [], options = compilerOptions) {
+function getFileStats(filename) {
+	try {
+		return fs.statSync(filename, {throwIfNoEntry: false});
+	} catch {
+		return undefined;
+	}
+}
+
+function createExampleEnvironment(code = '// Can\'t be empty', sourceFiles = [], options = compilerOptions, fileStats) {
 	const files = new Map([[FILENAME, code], ...sourceFiles]);
 	const system = createFSBackedSystem(files, rootDir, ts);
+	if (fileStats) {
+		const {readFile, fileExists, directoryExists} = system;
+		system.readFile = filename => {
+			if (!files.has(filename) && !fileStats.has(filename)) {
+				const stats = getFileStats(filename);
+				if (stats) {
+					fileStats.set(filename, stats);
+				}
+			}
+
+			return readFile(filename);
+		};
+
+		// TypeScript caches failed module lookups. A directory can gain a declaration between lint runs.
+		const rememberDirectory = directory => {
+			if (path.isAbsolute(directory) && !fileStats.has(directory)) {
+				fileStats.set(directory, getFileStats(directory));
+			}
+		};
+
+		system.fileExists = filename => {
+			const exists = fileExists(filename);
+			if (!exists) {
+				rememberDirectory(path.dirname(filename));
+			}
+
+			return exists;
+		};
+
+		system.directoryExists = directory => {
+			const exists = directoryExists(directory);
+			if (!exists) {
+				rememberDirectory(directory);
+			}
+
+			return exists;
+		};
+	}
+
 	return createVirtualTypeScriptEnvironment(system, [FILENAME], ts, options);
+}
+
+function getDefaultExampleEnvironment() {
+	// The VFS keeps imported declarations even when later examples do not use them.
+	if (defaultEnvironment && defaultFileStats.entries().some(([filename, previous]) => {
+		const current = getFileStats(filename);
+		// A file can be edited or replaced with its original modification time.
+		return current?.ctimeMs !== previous?.ctimeMs || current?.mtimeMs !== previous?.mtimeMs || current?.ino !== previous?.ino || current?.size !== previous?.size;
+	})) {
+		defaultEnvironment.languageService.dispose();
+		defaultEnvironment = undefined;
+		defaultFileStats.clear();
+	}
+
+	defaultEnvironment ??= createExampleEnvironment(undefined, [], compilerOptions, defaultFileStats);
+	return defaultEnvironment;
 }
 
 function parseCompilerOptions(code) {
@@ -179,25 +244,18 @@ export const validateJSDocCodeblocksRule = /** @type {const} */ ({
 					.toArray()));
 			},
 			'Program:exit'() {
-				const diskSource = ts.sys.readFile(filename);
-				const cachedSource = defaultEnvironment?.getSourceFile(filename);
-				// The VFS does not refresh imported files when they change on disk.
-				if (cachedSource && cachedSource.text !== diskSource) {
-					defaultEnvironment.languageService.dispose();
-					defaultEnvironment = undefined;
-				}
-
 				if (examples.length === 0) {
 					return;
 				}
 
+				const diskSource = ts.sys.readFile(filename);
 				const source = context.sourceCode.getText();
 				const hasUnsavedSource = source !== diskSource;
 				const sourceFiles = hasUnsavedSource ? [[filename, source]] : [];
 				// All examples resolve declarations through their imports. The unsaved source is available through the virtual file system.
 				const environment = hasUnsavedSource
 					? createExampleEnvironment(undefined, sourceFiles)
-					: (defaultEnvironment ??= createExampleEnvironment());
+					: getDefaultExampleEnvironment();
 
 				try {
 					for (const example of examples) {

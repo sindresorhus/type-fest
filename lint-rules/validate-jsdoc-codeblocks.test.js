@@ -1,5 +1,6 @@
 /* eslint-disable max-lines -- Many test cases. */
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import path from 'node:path';
 import {test} from 'node:test';
 import {Linter} from 'eslint';
@@ -47,28 +48,70 @@ test('uses unsaved source only for the examples in that file', async () => {
 	assert.deepEqual(linter.verify(otherFile, configuration, {filename: 'other-examples.ts'}), []);
 });
 
-test('reads saved changes to declarations without examples', async t => {
-	const {validateJSDocCodeblocksRule: freshRule} = await import('./validate-jsdoc-codeblocks.js?saved-dependency');
-	const declaration = value => `export type Model = '${value}';\nexport {};`;
-	const {fixtureRoot, fixturePath, writeFixture} = createFixtures(cleanup => t.after(cleanup), {'model.d.ts': declaration('before')});
-	const linter = new Linter({cwd: fixtureRoot});
-	const configuration = [{
-		files: ['**/*.ts'],
-		languageOptions: {parser: tsParser},
-		plugins: {test: {rules: {validate: freshRule}}},
-		rules: {'test/validate': 'error'},
-	}];
-	const dependency = fixturePath('model.d.ts').replaceAll('\\', '/');
-	const filename = fixturePath('consumer.d.ts');
-	const example = exportType(jsdoc(fence(`import type {Model} from '${dependency}';\ntype Value = Model;\n//=> 'before'`)));
-	writeFixture('consumer.d.ts', example);
+for (const projectService of [false, true]) {
+	const mode = projectService ? 'with a TypeScript project' : 'without a TypeScript project';
+	test(`refreshes saved example dependencies ${mode}`, async t => {
+		const {validateJSDocCodeblocksRule: freshRule} = await import(`./validate-jsdoc-codeblocks.js?saved-dependency-${projectService}`);
+		const declaration = value => `export type Model = '${value}';\nexport {};`;
+		const {fixtureRoot, fixturePath, writeFixture} = createFixtures(cleanup => t.after(cleanup), {
+			'model.d.ts': declaration('before'),
+			'tsconfig.json': '{"include":["*.d.ts"]}',
+		});
+		const linter = new Linter({cwd: fixtureRoot});
+		const configuration = [{
+			files: ['**/*.ts'],
+			languageOptions: {parser: tsParser, parserOptions: {projectService, tsconfigRootDir: fixtureRoot}},
+			plugins: {test: {rules: {validate: freshRule}}},
+			rules: {'test/validate': 'error'},
+		}];
+		const dependency = fixturePath('model.d.ts').replaceAll('\\', '/');
+		const filename = fixturePath('consumer.d.ts');
+		const example = exportType(jsdoc(fence(`import type {Model} from '${dependency}';\ntype Value = Model;\n//=> 'before'`)));
+		const unrelated = exportType(jsdoc(fence('const value = 1;\n//=> 1')));
+		writeFixture('consumer.d.ts', example);
+		writeFixture('unrelated.d.ts', unrelated);
+		const originalTimestamp = new Date('2026-01-01T00:00:00Z');
+		fs.utimesSync(dependency, originalTimestamp, originalTimestamp);
 
-	t.assert.deepStrictEqual(linter.verify(example, configuration, {filename}), []);
-	writeFixture('model.d.ts', declaration('after'));
-	t.assert.deepStrictEqual(linter.verify(declaration('after'), configuration, {filename: dependency}), []);
-	const messages = linter.verify(example, configuration, {filename});
-	t.assert.deepStrictEqual(messages.map(({messageId, fix}) => [messageId, fix.text]), [['incorrectTwoslashType', '//=> \'after\'']]);
-});
+		t.assert.deepStrictEqual(linter.verify(unrelated, configuration, {filename: fixturePath('unrelated.d.ts')}), []);
+		t.assert.deepStrictEqual(linter.verify(example, configuration, {filename}), []);
+		// An editor or copy command can preserve the original modification time.
+		writeFixture('model.d.ts', declaration('second'));
+		fs.utimesSync(dependency, originalTimestamp, originalTimestamp);
+		const messages = linter.verify(example, configuration, {filename});
+		t.assert.deepStrictEqual(messages.map(({messageId, fix}) => [messageId, fix.text]), [['incorrectTwoslashType', '//=> \'second\'']]);
+
+		writeFixture('model.d.ts', declaration('latest'));
+		t.assert.deepStrictEqual(linter.verify(declaration('latest'), configuration, {filename: dependency}), []);
+		const refreshedMessages = linter.verify(example, configuration, {filename});
+		t.assert.deepStrictEqual(refreshedMessages.map(({messageId, fix}) => [messageId, fix.text]), [['incorrectTwoslashType', '//=> \'latest\'']]);
+	});
+}
+
+for (const dependencyPath of ['model.d.ts', 'models/model.d.ts']) {
+	test(`refreshes a missing transitive declaration when ${dependencyPath} is created`, async t => {
+		const {validateJSDocCodeblocksRule: freshRule} = await import(`./validate-jsdoc-codeblocks.js?new-transitive-dependency=${dependencyPath}`);
+		const {fixtureRoot, fixturePath, writeFixture} = createFixtures(cleanup => t.after(cleanup), {
+			'index.d.ts': `export type {Model} from './${dependencyPath}';\n`,
+		});
+		const linter = new Linter({cwd: fixtureRoot});
+		const configuration = [{
+			files: ['**/*.ts'],
+			languageOptions: {parser: tsParser},
+			plugins: {test: {rules: {validate: freshRule}}},
+			rules: {'test/validate': 'error'},
+		}];
+		const modulePath = fixturePath('index.d.ts').replaceAll('\\', '/');
+		const code = exportType(jsdoc(fence(`import type {Model} from '${modulePath}';\ntype Value = Model;\n//=> 'ready'`)));
+		writeFixture('consumer.d.ts', code);
+		const options = {filename: fixturePath('consumer.d.ts')};
+		const messages = linter.verify(code, configuration, options);
+		t.assert.deepStrictEqual(messages.map(({messageId, fix}) => [messageId, fix.text]), [['incorrectTwoslashType', '//=> Model']]);
+
+		writeFixture(dependencyPath, 'export type Model = \'ready\';\n');
+		t.assert.deepStrictEqual(linter.verify(code, configuration, options), []);
+	});
+}
 
 test('requires examples to import global augmentations in their declaration file', t => {
 	const {fixtureRoot, fixturePath, writeFixture} = createFixtures(cleanup => t.after(cleanup), {});
