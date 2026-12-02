@@ -104,15 +104,16 @@ type _ArraySlice<
 	End extends number = Array_['length'],
 > = And<IsEqual<Start, never>, IsEqual<End, never>> extends true
 	? Array_
-	: number extends Array_['length']
-		// Infinite bounds clamp to the start or end even when the length is unknown.
-		? IsEqual<End, NegativeInfinity> extends true
-			? ArraySliceResult<Array_, []>
-			: VariableLengthArraySliceHelper<Array_, IsNever<Start> extends true ? 0 : Start extends NegativeInfinity ? 0 : Start, End extends PositiveInfinity ? never : End>
-		// A non-literal index can be any value, so the slice can start or end anywhere and its length is unknown.
-		: `${number}` extends `${Start | End}`
-			? UnknownLengthArraySlice<Array_>
-			: ArraySliceResult<Array_, ArraySliceHelper<Array_, IsEqual<Start, never> extends true ? 0 : Start, IsEqual<End, never> extends true ? MaxLength<Array_> : End>>;
+	// These bounds leave an empty range regardless of input length or the other bound.
+	: true extends IsEqual<Start, PositiveInfinity> | IsEqual<End, NegativeInfinity> | IsEqual<`${End}`, '0'>
+		? ArraySliceResult<Array_, []>
+		: number extends Array_['length']
+			// Infinite bounds clamp to the start or end even when the length is unknown.
+			? VariableLengthArraySliceHelper<Array_, IsNever<Start> extends true ? 0 : Start extends NegativeInfinity ? 0 : Start, End extends PositiveInfinity ? never : End>
+			// A non-literal index can be any value, so the slice can start or end anywhere and its length is unknown.
+			: `${number}` extends `${Start | End}`
+				? UnknownLengthArraySlice<Array_>
+				: ArraySliceResult<Array_, ArraySliceHelper<Array_, IsEqual<Start, never> extends true ? 0 : Start, IsEqual<End, never> extends true ? MaxLength<Array_> : End>>;
 
 /**
 `Array#slice()` returns a fresh array, but a `readonly` input keeps its `readonly` modifier, whichever branch produced the slice.
@@ -120,14 +121,12 @@ type _ArraySlice<
 type ArraySliceResult<Array_ extends readonly unknown[], Sliced> =
 	IsReadonlyArray<Array_> extends true ? Readonly<Sliced> : Sliced;
 
+// Clamping either two negative offsets or two nonnegative offsets keeps their order.
 type VariableLengthArraySliceHelper<
 	Array_ extends readonly unknown[],
 	Start extends number,
 	End extends number,
-> = And<
-	And<Not<IsNegative<Start>>, Not<IsNegative<End>>>,
-	IsEqual<LessThanOrEqual<End, Start>, true>
-> extends true
+> = [IsNegative<Start>, IsNegative<End>, LessThanOrEqual<End, Start>] extends [true, true, true] | [false, false, true]
 	? ArraySliceResult<Array_, []>
 	: And<Not<IsNegative<Start>>, IsEqual<End, never>> extends true
 		? ArraySplice<Array_, 0, Start>
@@ -135,9 +134,14 @@ type VariableLengthArraySliceHelper<
 			And<Not<IsNegative<Start>>, Not<IsNegative<End>>>,
 			IsEqual<GreaterThan<End, Start>, true>
 		> extends true
-			? HasNoStaticElements<Array_> extends true
-				? UnknownLengthArraySlice<Array_>
-				: ArraySliceResult<Array_, SliceByPositiveIndex<Array_, Start, End>>
+			// A range wholly inside the declared prefix can retain its optional positions.
+			? ['0' | `${Subtract<End, 1>}`, [...Array_]] extends [keyof Array_, Array_]
+				? ArraySliceByPositiveTuple<Array_, Start, End> extends infer Prefix extends readonly unknown[]
+					? ArraySliceResult<Array_, Prefix>
+					: never
+				: HasNoStaticElements<Array_> extends true
+					? UnknownLengthArraySlice<Array_>
+					: ArraySliceResult<Array_, SliceByPositiveIndex<Array_, Start, End>>
 			: UnknownLengthArraySlice<Array_>;
 
 /**

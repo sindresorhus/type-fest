@@ -421,3 +421,27 @@ expectTypeOf<ArraySlice<readonly [1, ...string[]], NegativeInfinity, 2>>().toBe<
 expectTypeOf<ArraySlice<readonly [1, ...string[]], 1, NegativeInfinity>>().toBe<readonly []>();
 expectTypeOf<ArraySlice<string[], number, NegativeInfinity>>().toBe<[]>();
 expectTypeOf<ArraySlice<readonly [1, ...string[]], Tagged<NegativeInfinity, 'Start'>, PositiveInfinity>>().toBe<readonly [1, ...string[]]>();
+
+// Some bounds always describe an empty slice, even when the other bound is unknown.
+expectTypeOf<ArraySlice<readonly [1, ...string[]], PositiveInfinity, -1>>().toBe<readonly []>();
+expectTypeOf<ArraySlice<readonly [1, 2?], Tagged<PositiveInfinity, 'Start'>, number>>().toBe<readonly []>();
+expectTypeOf<ArraySlice<readonly [1, 2?], number, NegativeInfinity>>().toBe<readonly []>();
+expectTypeOf<ArraySlice<[1, ...string[]], -1, 0>>().toBe<[]>();
+
+// A numeric enum zero is the same exclusive endpoint as the plain zero.
+enum SliceEndpoint {
+	Beginning = 0,
+}
+expectTypeOf<ArraySlice<readonly [1, 2], number, SliceEndpoint.Beginning>>().toBe<readonly []>();
+
+// Ordered negative offsets stay ordered when they are clamped to the beginning.
+expectTypeOf<ArraySlice<number[], -1, -1>>().toBe<[]>();
+expectTypeOf<ArraySlice<readonly [1, ...string[], 2], -1, -3>>().toBe<readonly []>();
+expectTypeOf<ArraySlice<readonly [1, ...string[]], Tagged<-1, 'Offset'>, Tagged<-3, 'Offset'>>>().toBe<readonly []>();
+expectTypeOf<ArraySlice<readonly [1, ...string[]], -3, -1>>().toBe<ReadonlyArray<1 | string>>();
+
+// A range wholly inside the declared prefix keeps each optional modifier and explicit `undefined`.
+expectTypeOf<ArraySlice<readonly [tag?: string, ...flags: boolean[]], 0, 1>>().toBe<readonly [tag?: string]>();
+expectTypeOf<ArraySlice<readonly [key: 1, tag?: string | undefined, ...flags: boolean[]], 1, 2>>().toBe<readonly [tag?: string | undefined]>();
+expectTypeOf<ArraySlice<[key: 1, tag?: string, ...flags: boolean[]], 0, 2>>().toBe<[key: 1, tag?: string]>();
+expectTypeOf<ArraySlice<[key: 1, tag?: string, ...flags: boolean[]], 0, 3>>().toBe<[1, string | undefined, boolean]>();
