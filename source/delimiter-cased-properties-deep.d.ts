@@ -1,6 +1,6 @@
 import type {DelimiterCase} from './delimiter-case.d.ts'; // For `@link`
 import type {UnwrapBrandedPrimitive} from './unwrap-branded-primitive.d.ts';
-import type {CasedPropertiesDeep} from './internal/cased-properties-deep.d.ts';
+import type {CasedPropertiesDeep} from './internal/cased-properties.d.ts';
 import type {WordsOptions} from './words.d.ts';
 import type {DelimiterCasedProperties} from './delimiter-cased-properties.d.ts'; // For `@link`
 

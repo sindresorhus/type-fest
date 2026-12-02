@@ -1,4 +1,5 @@
-import type {DelimiterCase} from './delimiter-case.d.ts';
+import type {CasedProperties} from './internal/cased-properties.d.ts';
+import type {DelimiterCase} from './delimiter-case.d.ts'; // For `@link`
 import type {UnwrapBrandedPrimitive} from './unwrap-branded-primitive.d.ts';
 import type {WordsOptions} from './words.d.ts';
 import type {DelimiterCasedPropertiesDeep} from './delimiter-cased-properties-deep.d.ts'; // For `@link`
@@ -44,16 +45,7 @@ export type DelimiterCasedProperties<
 	Delimiter extends string,
 	Options extends WordsOptions = {},
 > = [Delimiter] extends [never]
-	? DelimiterCasedPropertiesImplementation<Value, Delimiter, Options>
-	: {[Choice in UnwrapBrandedPrimitive<Delimiter> & string]: DelimiterCasedPropertiesImplementation<Value, Choice, Options>}[UnwrapBrandedPrimitive<Delimiter> & string];
-
-type DelimiterCasedPropertiesImplementation<Value, Delimiter extends string, Options extends WordsOptions> = Value extends Function
-	? Value
-	: Value extends readonly unknown[]
-		// Arrays pass through unchanged, since they have no properties to re-case.
-		? Value
-		: {[K in keyof Value as
-			DelimiterCase<K, Delimiter, Options>
-			]: Value[K]};
+	? CasedProperties<Value, {delimiter: Delimiter}, Options>
+	: {[Choice in UnwrapBrandedPrimitive<Delimiter> & string]: CasedProperties<Value, {delimiter: Choice}, Options>}[UnwrapBrandedPrimitive<Delimiter> & string];
 
 export {};

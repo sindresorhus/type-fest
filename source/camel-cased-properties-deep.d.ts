@@ -1,5 +1,5 @@
 import type {CamelCaseOptions, CamelCase} from './camel-case.d.ts';
-import type {CasedPropertiesDeep} from './internal/cased-properties-deep.d.ts';
+import type {CasedPropertiesDeep} from './internal/cased-properties.d.ts';
 import type {CamelCasedProperties} from './camel-cased-properties.d.ts'; // For `@link`
 
 /**

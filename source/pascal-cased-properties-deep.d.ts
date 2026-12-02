@@ -1,5 +1,5 @@
 import type {CamelCaseOptions} from './camel-case.d.ts';
-import type {CasedPropertiesDeep} from './internal/cased-properties-deep.d.ts';
+import type {CasedPropertiesDeep} from './internal/cased-properties.d.ts';
 import type {PascalCase} from './pascal-case.d.ts'; // For `@link`
 import type {PascalCasedProperties} from './pascal-cased-properties.d.ts'; // For `@link`
 

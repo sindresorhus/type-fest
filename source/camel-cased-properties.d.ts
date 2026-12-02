@@ -1,3 +1,4 @@
+import type {CasedProperties} from './internal/cased-properties.d.ts';
 import type {CamelCase, CamelCaseOptions} from './camel-case.d.ts';
 import type {CamelCasedPropertiesDeep} from './camel-cased-properties-deep.d.ts'; // For `@link`
 
@@ -36,15 +37,7 @@ const noSplitOnPunctuation: CamelCasedProperties<{'foo::bar': string}, {splitOnP
 @category Template literal
 @category Object
 */
-export type CamelCasedProperties<Value, Options extends CamelCaseOptions = {}> = Value extends Function
-	? Value
-	: Value extends readonly unknown[]
-		// Arrays pass through unchanged, since they have no properties to re-case.
-		? Value
-		: {
-			[K in keyof Value as
-			CamelCase<K, Options>
-			]: Value[K];
-		};
+export type CamelCasedProperties<Value, Options extends CamelCaseOptions = {}> =
+	CasedProperties<Value, 'camel', Options>;
 
 export {};

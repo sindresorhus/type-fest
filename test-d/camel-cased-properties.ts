@@ -11,6 +11,11 @@ expectTypeOf(bar).toBe<Array<{helloWorld: string}>>();
 declare const fooBar: CamelCasedProperties<() => {a: string}>;
 expectTypeOf(fooBar).toBe<() => {a: string}>();
 
+// `null` and `undefined` pass through.
+expectTypeOf<CamelCasedProperties<null>>().toBe<null>();
+expectTypeOf<CamelCasedProperties<undefined>>().toBe<undefined>();
+expectTypeOf<CamelCasedProperties<{a_b: 1} | null>>().toBe<{aB: 1} | null>();
+
 // Numbers are not split by default, so a key survives a round trip through snake case.
 expectTypeOf<CamelCasedProperties<SnakeCasedProperties<{p2pNetwork: 1}>>>().toBe<{p2pNetwork: 1}>();
 expectTypeOf<CamelCasedProperties<{p2p_network: 1}, {splitOnNumbers: true}>>().toBe<{p2PNetwork: 1}>();

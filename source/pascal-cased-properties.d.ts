@@ -1,5 +1,6 @@
+import type {CasedProperties} from './internal/cased-properties.d.ts';
 import type {CamelCaseOptions} from './camel-case.d.ts';
-import type {PascalCase} from './pascal-case.d.ts';
+import type {PascalCase} from './pascal-case.d.ts'; // For `@link`
 import type {PascalCasedPropertiesDeep} from './pascal-cased-properties-deep.d.ts'; // For `@link`
 
 /**
@@ -37,11 +38,7 @@ const noSplitOnPunctuation: PascalCasedProperties<{'foo::bar': string}, {splitOn
 @category Template literal
 @category Object
 */
-export type PascalCasedProperties<Value, Options extends CamelCaseOptions = {}> = Value extends Function
-	? Value
-	: Value extends readonly unknown[]
-		// Arrays pass through unchanged, since they have no properties to re-case.
-		? Value
-		: {[K in keyof Value as PascalCase<K, Options>]: Value[K]};
+export type PascalCasedProperties<Value, Options extends CamelCaseOptions = {}> =
+	CasedProperties<Value, 'pascal', Options>;
 
 export {};

@@ -1,4 +1,4 @@
-import type {CasedPropertiesDeep} from './internal/cased-properties-deep.d.ts';
+import type {CasedPropertiesDeep} from './internal/cased-properties.d.ts';
 import type {WordsOptions} from './words.d.ts';
 import type {ScreamingSnakeCase} from './screaming-snake-case.d.ts'; // For `@link`
 import type {ScreamingSnakeCasedProperties} from './screaming-snake-cased-properties.d.ts'; // For `@link`

@@ -8,7 +8,7 @@ import type {IsArrayOfUnknownLength} from './array.d.ts';
 import type {NonRecursiveType} from './type.d.ts';
 
 /**
-The casing that {@link CasedPropertiesDeep} converts every key to: camel case, pascal case, screaming snake case, or a delimiter case such as `{delimiter: '-'}`.
+The casing applied to property keys. Accepts camel case, pascal case, screaming snake case, or a delimiter case such as `{delimiter: '-'}`.
 */
 export type PropertyCasing = 'camel' | 'pascal' | 'screamingSnake' | {delimiter: string};
 
@@ -25,6 +25,18 @@ type CaseKey<Key, Casing extends PropertyCasing, Options extends WordsOptions> =
 				: Casing extends {delimiter: infer Delimiter extends string}
 					? DelimiterCase<Key, Delimiter, Options>
 					: never;
+
+/**
+Converts top-level property keys while preserving their values. Functions, arrays, and objects with no public keys pass through unchanged.
+*/
+export type CasedProperties<Value, Casing extends PropertyCasing, Options extends WordsOptions> =
+	Value extends Function | UnknownArray
+		? Value
+		// An object with no public keys passes through. Anything else goes through the homomorphic map, which also returns `null` and `undefined` as they are.
+		: (Value extends object ? [keyof Value] extends [never] ? true : false : false) extends true
+			? Value
+			// The mapped type is inline so that hovers and errors show the converted keys, not a helper name.
+			: {[Key in keyof Value as CaseKey<Key, Casing, Options>]: Value[Key]};
 
 /**
 The shared walker behind `CamelCasedPropertiesDeep`, `PascalCasedPropertiesDeep`, `ScreamingSnakeCasedPropertiesDeep` and `DelimiterCasedPropertiesDeep`. Converts the keys of every object it finds, and rebuilds arrays, tuples, maps and sets around their converted contents.
@@ -55,7 +67,10 @@ export type CasedPropertiesDeep<Value, Casing extends PropertyCasing, Options ex
 								: Value extends WeakSet<infer Item>
 									? WeakSet<CasedPropertiesDeep<Item, Casing, Options>>
 									: Value extends object
-										? {[Key in keyof Value as CaseKey<Key, Casing, Options>]: CasedPropertiesDeep<Value[Key], Casing, Options>}
+										? keyof Value extends never
+											// A mapped type would erase non-public members on a class with no public keys.
+											? Value
+											: {[Key in keyof Value as CaseKey<Key, Casing, Options>]: CasedPropertiesDeep<Value[Key], Casing, Options>}
 										: Value;
 
 export {};

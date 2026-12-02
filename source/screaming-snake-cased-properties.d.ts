@@ -1,4 +1,5 @@
-import type {ScreamingSnakeCase} from './screaming-snake-case.d.ts';
+import type {CasedProperties} from './internal/cased-properties.d.ts';
+import type {ScreamingSnakeCase} from './screaming-snake-case.d.ts'; // For `@link`
 import type {WordsOptions} from './words.d.ts';
 import type {ScreamingSnakeCasedPropertiesDeep} from './screaming-snake-cased-properties-deep.d.ts'; // For `@link`
 
@@ -40,11 +41,6 @@ const noSplitOnPunctuation: ScreamingSnakeCasedProperties<{'foo::bar': string}, 
 export type ScreamingSnakeCasedProperties<
 	Value,
 	Options extends WordsOptions = {},
-> = Value extends Function
-	? Value
-	: Value extends readonly unknown[]
-		// Arrays pass through unchanged, since they have no properties to re-case.
-		? Value
-		: {[K in keyof Value as ScreamingSnakeCase<K, Options>]: Value[K]};
+> = CasedProperties<Value, 'screamingSnake', Options>;
 
 export {};
