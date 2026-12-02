@@ -167,4 +167,20 @@ export type WithKeyAliases<Item extends object> = Item extends unknown
 	? {[Key in keyof Item | `${keyof Item & number}` | MatchingKeyOf<Record<number, unknown>, keyof Item & string>]: unknown}
 	: never;
 
+// Only broad selectors can hide the spelling of a named property in `keyof`.
+type SignatureKeys<Keys extends PropertyKey> = Keys extends unknown
+	? IsIndexSignatureKey<Keys> extends true ? Keys : never
+	: never;
+
+/**
+Read named properties covered by the selected index signatures, so their declared values and optionality are not lost when indexing with the broad key.
+*/
+export type IndexCoveredNamedValues<ObjectType, Keys extends PropertyKey, Signatures = SignatureKeys<Keys>> = [Signatures] extends [never]
+	? never
+	: ObjectType extends unknown
+		? DeclaredValues<OmitIndexSignature<ObjectType>, Signatures>
+		: never;
+
+type DeclaredValues<ObjectType, Keys> = ObjectType[Extract<keyof ObjectType, Keys>];
+
 export {};

@@ -4,6 +4,7 @@ import type {IsEqual} from './is-equal.d.ts';
 import type {NonRecursiveType} from './internal/type.d.ts';
 import type {UnknownArray} from './unknown-array.d.ts';
 import type {ValueOf} from './value-of.d.ts'; // For `@link`
+import type {IndexCoveredNamedValues} from './internal/keys.d.ts';
 import type {Get} from './get.d.ts'; // For `@link`
 import type {Paths} from './paths.d.ts'; // For `@link`
 
@@ -86,20 +87,26 @@ type ValueOfDeepRecursive<ObjectType, Seen extends unknown[], OriginalType = Obj
 			? ObjectType
 			: Seen['length'] extends 50
 				? never
-				: true extends IsSeen<ObjectType, Seen[number]>
+				: true extends IsSeen<ObjectType, Seen>
 					? never
 					: ObjectType extends readonly unknown[]
 						? ValueOfDeepRecursive<ObjectType[number], [...Seen, OriginalType]>
 						: ObjectType extends object
-							? ValueOfDeepRecursive<ObjectType[keyof ObjectType], [...Seen, OriginalType]>
+							? ValueOfDeepRecursive<ObjectType[keyof ObjectType] | IndexCoveredNamedValues<ObjectType, keyof ObjectType>, [...Seen, OriginalType]>
 							: ObjectType;
 
 /**
-Compare the current type with each ancestor union member separately. A `true` result for any member stops recursion; assignability alone could skip a narrower type with additional leaf values.
+An ancestor union's common keys belong to every member, so a missing one rules out the whole union before comparing members individually.
 */
-type IsSeen<ObjectType, AncestorTypes> =
-	AncestorTypes extends unknown
-		? IsEqual<ObjectType, AncestorTypes>
-		: never;
+type IsSeen<ObjectType, Ancestors extends unknown[]> = {
+	[Index in keyof Ancestors]: [keyof Ancestors[Index]] extends [keyof ObjectType]
+		? IsSeenMember<ObjectType, Ancestors[Index]>
+		: false;
+}[number];
+
+// Exact equality distinguishes recursive types from assignable shapes with different leaf values.
+type IsSeenMember<ObjectType, AncestorMembers> = AncestorMembers extends unknown
+	? IsEqual<ObjectType, AncestorMembers>
+	: never;
 
 export {};

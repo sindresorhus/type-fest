@@ -1,5 +1,4 @@
-import type {IsIndexSignatureKey} from './internal/index-signature.d.ts';
-import type {OmitIndexSignature} from './omit-index-signature.d.ts';
+import type {IndexCoveredNamedValues} from './internal/keys.d.ts';
 import type {IsAny} from './is-any.d.ts';
 import type {KeysOfUnion} from './keys-of-union.d.ts';
 import type {Get} from './get.d.ts'; // For `@link`
@@ -75,26 +74,12 @@ export type ValueOf<ObjectType, ValueType extends KeysOfUnion<ObjectType> = Keys
 			: ObjectType extends unknown ? MemberValue<ObjectType, Extract<ValueType, keyof ObjectType> | Extract<keyof ObjectType, ValueType>> : never)
 		// The undistributed read keeps a generic `ObjectType[Key]` assignable to the result, because a value is assignable to a union when it is assignable to one of its members. For a concrete type it adds nothing, since it is a subset of the distributed read, except for a `never` key on a type with an index signature, where it reads the index signature's value (limitation). It is only added when every member has the same keys, because reading a union at a key that only some members' index signatures cover is invalid and gives `unknown`, like `({[key: string]: 1} | {[key: `x${string}`]: 2})[`x${string}`]`. TypeScript treats a generic type as passing this check, so the generic read stays.
 		| ([ObjectType extends unknown ? keyof ObjectType : never] extends [keyof ObjectType] ? ObjectType[ValueType & keyof ObjectType] : never)
-		| NamedValues<ObjectType, SignatureKeys<ValueType>>
+		| IndexCoveredNamedValues<ObjectType, ValueType>
 		: never;
 
 /**
 Read the member at each key. Distributing over the keys skips a member that has none of them, because reading a type with an index signature at `never` gives the index signature's value.
 */
 type MemberValue<Member, Key extends keyof Member> = Key extends unknown ? Member[Key] : never;
-
-// Only broad selectors can hide the spelling of a named property in `keyof`.
-type SignatureKeys<Keys extends PropertyKey> = Keys extends unknown
-	? IsIndexSignatureKey<Keys> extends true ? Keys : never
-	: never;
-
-// Read covered named properties separately so an optional property's `undefined` is kept.
-type NamedValues<ObjectType, Keys> = [Keys] extends [never]
-	? never
-	: ObjectType extends unknown
-		? DeclaredValues<OmitIndexSignature<ObjectType>, Keys>
-		: never;
-
-type DeclaredValues<ObjectType, Keys> = ObjectType[Extract<keyof ObjectType, Keys>];
 
 export {};

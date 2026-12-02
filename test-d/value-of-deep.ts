@@ -1,5 +1,5 @@
 import {expectTypeOf} from 'nz';
-import type {JsonValue, ValueOfDeep} from '../index.d.ts';
+import type {DigitCharacter, JsonValue, ValueOfDeep} from '../index.d.ts';
 
 // The example from the issue.
 type Config = {
@@ -172,3 +172,15 @@ type MapWithMetadata = ReadonlyMap<string, {value: number}> & {metadata?: {hidde
 expectTypeOf<ValueOfDeep<MapWithMetadata>>().toBe<MapWithMetadata>();
 expectTypeOf<ValueOfDeep<{readonly collection?: WeakSet<symbol>}>>().toBe<WeakSet<symbol> | undefined>();
 expectTypeOf<ValueOfDeep<ReadonlyArray<MapWithMetadata | {value: 42}>>>().toBe<MapWithMetadata | 42>();
+
+// A wide nested config visits distinct records without comparing each one to every sibling.
+type FieldName = `field-${DigitCharacter}${DigitCharacter}${DigitCharacter}`;
+type FieldCatalog = {readonly [Name in FieldName]: {data: {metadata: {id: Name; valid: Name}; title: {label: Name}}}};
+expectTypeOf<ValueOfDeep<FieldCatalog>>().toBe<FieldName>();
+
+// A named optional property still contributes `undefined` when an index signature covers its key.
+expectTypeOf<ValueOfDeep<{[key: string]: {value: string}; default?: {value: string}}>>().toBe<string | undefined>();
+expectTypeOf<ValueOfDeep<{[key: `field-${string}`]: {value: number}; readonly 'field-default'?: {value: number}}>>().toBe<number | undefined>();
+expectTypeOf<ValueOfDeep<{[key: number]: {value: boolean}; 0: {value: true}}>>().toBe<boolean>();
+expectTypeOf<ValueOfDeep<{[key: string]: {value: number}; default: {value: number; details: {source: 'default'}}}>>()
+	.toBe<number | 'default'>();
