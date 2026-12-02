@@ -1,4 +1,4 @@
-import type {IsUnknown} from './is-unknown.d.ts';
+import type {FunctionFromParameters} from './internal/function.d.ts';
 import type {NormalizedKeys} from './internal/index.d.ts';
 import type {PropertyValue} from './property-value.d.ts';
 import type {_SplitOnRestElement} from './split-on-rest-element.d.ts';
@@ -160,13 +160,7 @@ export type SetParameterType<Function_ extends (...arguments_: any[]) => unknown
 	// Just using `Parameters<Fn>` isn't ideal because it doesn't handle the `this` fake parameter.
 	// The inferred array constraint also accepts a readonly rest parameter.
 	Function_ extends (this: infer ThisArgument, ...arguments_: infer Arguments extends UnknownArray) => infer Return
-		? (
-			// If a function did not specify the `this` fake parameter, it will be inferred to `unknown`.
-			// We want to detect this situation just to display a friendlier type upon hovering on an IntelliSense-powered IDE.
-			IsUnknown<ThisArgument> extends true
-				? (...arguments_: MergeObjectToArray<Arguments, P>) => Return
-				: (this: ThisArgument, ...arguments_: MergeObjectToArray<Arguments, P>) => Return
-		)
+		? FunctionFromParameters<ThisArgument, MergeObjectToArray<Arguments, P>, Return>
 		: Function_;	// This part should be unreachable
 
 export {};

@@ -77,9 +77,69 @@ expectTypeOf<Asyncify<() => void>>().toBe<() => Promise<void>>();
 expectTypeOf<Asyncify<() => unknown>>().toBe<() => Promise<unknown>>();
 expectTypeOf<Asyncify<() => any>>().toBe<() => Promise<any>>();
 
+declare function readEntry(path: string): string;
+declare function readEntry(path: string, encoding: 'bytes'): Uint8Array;
+declare function readEntry(path: string, encoding: 'optional'): string | undefined;
+declare const readEntryAsync: Asyncify<typeof readEntry>;
+expectTypeOf(readEntryAsync('config.json')).toBe<Promise<string>>();
+expectTypeOf(readEntryAsync('config.json', 'bytes')).toBe<Promise<Uint8Array>>();
+expectTypeOf(readEntryAsync('config.json', 'optional')).toBe<Promise<string | undefined>>();
+// @ts-expect-error The async wrapper must preserve accepted encodings as well as result types.
+void readEntryAsync('config.json', 'text');
+
+declare const lookupAsync: Asyncify<{
+	(this: RegExp, value: string): boolean;
+	(this: RegExp, value: number, fallback?: string): PromiseLike<string>;
+}>;
+const lookupReceiver = Object.assign(/example/, {lookupAsync});
+expectTypeOf(lookupReceiver.lookupAsync('prefix')).toBe<Promise<boolean>>();
+expectTypeOf(lookupReceiver.lookupAsync(1)).toBe<Promise<string>>();
+
+declare const prioritizeAsync: Asyncify<{
+	(options: {cached: true}): 'cached';
+	(options: {cached: boolean}): Promise<PromiseLike<'loaded'>>;
+}>;
+expectTypeOf(prioritizeAsync({cached: true})).toBe<Promise<'cached'>>();
+expectTypeOf(prioritizeAsync({cached: false})).toBe<Promise<'loaded'>>();
+
 // A generic wrapper preserves readonly parameters and the receiver while awaiting its result.
 function _constructReadonlyAsyncCallback<Receiver, Arguments extends readonly unknown[], Result>(
 	callback: (this: Receiver, ...arguments_: Arguments) => Promise<Awaited<Result>>,
 ): Asyncify<(this: Receiver, ...arguments_: Arguments) => Result> {
 	return callback;
 }
+
+// Equal awaited results still preserve the distinct explicit receivers.
+type LookupReceivers = {
+	(this: Date, key: 'id'): 'found';
+	(this: unknown, key: 'id'): Promise<'found'>;
+};
+declare const asyncLookup: Asyncify<LookupReceivers>;
+expectTypeOf(asyncLookup('id')).toBe<Promise<'found'>>();
+
+// Generic overloads that infer the same shape fall back to the last signature.
+type SimilarTrailingOverloads = {
+	(name: 'sync', value: number): number;
+	<Value>(name: Value, value: Value): Value;
+	<Name, Value>(name: Name, value: Value): Name;
+};
+declare const asyncLoad: Asyncify<SimilarTrailingOverloads>;
+expectTypeOf(asyncLoad('sync', 42)).toBe<Promise<unknown>>();
+
+// Awaiting the result must not remove a receiver-free overload that remains callable on its own.
+type ReadWithOptionalReceiver = {(this: Date, key: 'id'): 'found'; (key: 'id'): Promise<'found'>};
+declare const readWithOptionalReceiver: ReadWithOptionalReceiver;
+expectTypeOf(readWithOptionalReceiver('id')).toBe<Promise<'found'>>();
+declare const readWithOptionalReceiverAsync: Asyncify<ReadWithOptionalReceiver>;
+expectTypeOf(readWithOptionalReceiverAsync('id')).toBe<Promise<'found'>>();
+
+declare const asyncReadonlyRest: Asyncify<{
+	(...values: readonly number[]): 1;
+	(...values: readonly string[]): 2;
+}>;
+expectTypeOf(asyncReadonlyRest(1, 2)).toBe<Promise<1>>();
+expectTypeOf(asyncReadonlyRest('a', 'b')).toBe<Promise<2>>();
+
+// Parameters that cannot receive a value do not widen the awaited result.
+expectTypeOf<Asyncify<(...values: never[]) => {status: 'ready'}>>().toBe<(...values: never[]) => Promise<{status: 'ready'}>>();
+expectTypeOf<Asyncify<(value: never) => 1>>().toBe<(value: never) => Promise<1>>();

@@ -73,4 +73,11 @@ Extracts returns from the function's own parameters, preserving readonly rest pa
 export type ReturnFromParameters<FunctionType extends (...arguments_: any) => any> =
 	FunctionType extends (...arguments_: FunctionParameters<FunctionType>) => infer Return ? Return : never;
 
+/**
+Builds a function with the given parameters and result. An inferred `unknown` receiver is omitted to keep the signature concise in editors.
+*/
+export type FunctionFromParameters<Receiver, Arguments extends UnknownArray, Result> = IsUnknown<Receiver> extends true
+	? (...arguments_: Arguments) => Result
+	: (this: Receiver, ...arguments_: Arguments) => Result;
+
 export {};

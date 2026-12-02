@@ -1,4 +1,4 @@
-import type {IsUnknown} from './is-unknown.d.ts';
+import type {FunctionFromParameters} from './internal/function.d.ts';
 import type {UnknownArray} from './unknown-array.d.ts';
 
 /**
@@ -22,13 +22,9 @@ type MyWrappedFunction = SetReturnType<MyFunctionThatCanThrow, ReturnType<MyFunc
 */
 export type SetReturnType<Function_ extends (...arguments_: any[]) => any, TypeToReturn> =
 	// Just using `Parameters<Fn>` isn't ideal because it doesn't handle the `this` fake parameter.
-	Function_ extends (this: infer ThisArgument, ...arguments_: infer Arguments extends UnknownArray) => any ? (
-		// If a function did not specify the `this` fake parameter, it will be inferred to `unknown`.
-		// We want to detect this situation just to display a friendlier type upon hovering on an IntelliSense-powered IDE.
-		IsUnknown<ThisArgument> extends true ? (...arguments_: Arguments) => TypeToReturn : (this: ThisArgument, ...arguments_: Arguments) => TypeToReturn
-	) : (
+	Function_ extends (this: infer ThisArgument, ...arguments_: infer Arguments extends UnknownArray) => any
+		? FunctionFromParameters<ThisArgument, Arguments, TypeToReturn>
 		// This part should be unreachable, but we make it meaningful just in case…
-		(...arguments_: Parameters<Function_>) => TypeToReturn
-	);
+		: (...arguments_: Parameters<Function_>) => TypeToReturn;
 
 export {};
