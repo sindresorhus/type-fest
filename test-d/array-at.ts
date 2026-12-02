@@ -350,6 +350,12 @@ expectTypeOf<ArrayAt<LongVariadicTuple, -1099>>().toBe<'field'>();
 expectTypeOf<ArrayAt<LongVariadicTuple, -1102>>().toBe<'header' | 'revision' | number>();
 expectTypeOf<ArrayAt<LongVariadicTuple, -1103>>().toBe<'header' | 'revision' | number | undefined>();
 
+// Crossing a trailing rest can reach a wide required prefix without walking every position.
+type LongPrefixWithRest = readonly ['first', ...TupleOf<1200, 'column'>, 'boundary', ...number[]];
+expectTypeOf<ArrayAt<LongPrefixWithRest, -1201>>().toBe<'column' | 'boundary' | number>();
+expectTypeOf<ArrayAt<LongPrefixWithRest, -1202>>().toBe<'first' | 'column' | 'boundary' | number>();
+expectTypeOf<ArrayAt<LongPrefixWithRest, -1203>>().toBe<'first' | 'column' | 'boundary' | number | undefined>();
+
 // A short suffix leaves the full recursion budget available for a long prefix.
 expectTypeOf<ArrayAt<readonly ['first', ...TupleOf<996, 'column'>, ...number[], 'end'], -998>>().toBe<'first' | 'column' | number>();
 

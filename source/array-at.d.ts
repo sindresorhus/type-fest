@@ -1,6 +1,7 @@
 import type {UnwrapBrandedPrimitive} from './unwrap-branded-primitive.d.ts';
 import type {Absolute} from './absolute.d.ts';
 import type {IntRange} from './int-range.d.ts';
+import type {DropLeadingElementsFromFixedArray} from './internal/array.d.ts';
 import type {IfNotAnyOrNever} from './internal/type.d.ts';
 import type {LessThan} from './less-than.d.ts';
 import type {IsNegative} from './numeric.d.ts';
@@ -185,7 +186,7 @@ type ArrayAtNegativeIndex<TArray extends UnknownArray, Index extends number, Lef
 				: _SplitOnRestElement<TArray, {preserveOptionalModifier: true}> extends [infer TWithoutRest extends UnknownArray, infer Rest extends UnknownArray, unknown]
 					// Remove the rest element and recurse further with the elements before the rest element,
 					// Set `Index` to `-1` & `Left` to `Sum<Index, 1>`, so that elements keep getting matched until `Left` reaches `0`.
-					? ArrayAtNegativeIndex<TWithoutRest, -1, Sum<Index, 1>, Rest[number] | Result> // Also, add the rest element to `Result`.
+					? ArrayAtBeforeRest<TWithoutRest, Index, Rest[number] | Result> // Also, add the rest element to `Result`.
 					: never // Should never happen
 			// Enters this branch, if `TArray` contains no rest element.
 			: TArray extends readonly [...infer Rest, (infer Last)?]
@@ -199,5 +200,15 @@ type ArrayAtNegativeIndex<TArray extends UnknownArray, Index extends number, Lef
 						? ArrayAtNegativeIndex<Rest, Sum<Index, 1>, Left, Result> // If `Last` is not optional, just increment `Index`.
 						: ArrayAtNegativeIndex<Rest, Sum<Index, 1>, Subtract<Left, 1>, Result> // If `Last` is optional, increment `Index` and decrement `Left`.
 				: never; // Should never happen
+
+/**
+When the offset reaches far into a required prefix, collect its possible positions in one slice.
+*/
+type ArrayAtBeforeRest<Prefix extends UnknownArray, Index extends number, Result> =
+	[LessThan<Index, -25>, `${Index}`, Prefix] extends [true, `${bigint}`, Required<Prefix>]
+		? Sum<Prefix['length'], Index> extends infer Start extends number
+			? Result | (IsNegative<Start> extends true ? Prefix[number] | undefined : DropLeadingElementsFromFixedArray<Prefix, Start, []>[number])
+			: never
+		: ArrayAtNegativeIndex<Prefix, -1, Sum<Index, 1>, Result>;
 
 export {};
