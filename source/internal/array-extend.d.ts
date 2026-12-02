@@ -1,4 +1,6 @@
+import type {ArrayChunk} from '../array-chunk.d.ts';
 import type {ApplyDefaultOptions} from '../apply-default-options.d.ts';
+import type {IndexTuple} from '../index-tuple.d.ts';
 import type {IsAny} from '../is-any.d.ts';
 import type {IsNever} from '../is-never.d.ts';
 import type {Not} from '../not.d.ts';
@@ -7,7 +9,6 @@ import type {_SplitOnRestElement} from '../split-on-rest-element.d.ts';
 import type {TupleOf} from '../tuple-of.d.ts';
 import type {UnknownArray} from '../unknown-array.d.ts';
 import type {CollapseRestElement} from './array.d.ts';
-import type {NonNegativeIntegerSum} from './numeric.d.ts';
 import type {IfNotAnyOrNever} from './type.d.ts';
 
 type ArrayExtendOptions = {strictNever?: boolean};
@@ -31,7 +32,7 @@ export type ArrayExtend<
 					? ReconstructedRequiredTuple<Underlying> extends infer Tuple extends UnknownArray
 						? IsNever<Tuple> extends true
 							? CheckElements<Underlying, Target, ResolvedOptions, Decisive>
-							: CheckFixedElements<Tuple, Target, ResolvedOptions, Decisive>
+							: CheckRequiredElements<Tuple, Target, ResolvedOptions, Decisive>
 						: never
 					: Initial
 				: never
@@ -61,7 +62,7 @@ type ReconstructedRequiredTuple<Array_ extends UnknownArray> = Array_ extends re
 // A `never` element matches `never`, `any`, or a target checked with strict mode disabled.
 type NeverMatches<Target, Options extends Required<ArrayExtendOptions>> = Or<Or<IsNever<Target>, IsAny<Target>>, Not<Options['strictNever']>>;
 
-// Keep `IfNotAnyOrNever` outside both traversals so definite checks stay in tail position. A partly matching element yields a union with the remaining checks and can still reach the instantiation limit.
+// Keep `IfNotAnyOrNever` outside both traversals so definite checks stay in tail position. This traversal still branches at a partly matching element and can reach the instantiation limit.
 // Infer optional values one at a time so implicit absence does not become an explicit `undefined`.
 type CheckElements<Array_ extends UnknownArray, Target, Options extends Required<ArrayExtendOptions>, Decisive extends boolean> =
 	'0' extends keyof Array_
@@ -82,29 +83,65 @@ type CheckElements<Array_ extends UnknownArray, Target, Options extends Required
 			// Reuse the batched splitter and indexed traversal for wide suffixes whose shape survives a copy.
 			: [Array_, [...Array_]] extends [readonly [...unknown[], ...TupleOf<100>], Array_]
 				? _SplitOnRestElement<Array_, {preserveOptionalModifier: false}> extends [unknown, infer Rest extends UnknownArray, infer Suffix extends UnknownArray]
-					? CheckFixedElements<[Rest[number], ...Suffix], Target, Options, Decisive>
+					? CheckRequiredElements<[Rest[number], ...Suffix], Target, Options, Decisive>
 					: never
 				// Collapse only an unconsumed rest element and its fixed suffix.
 				: CheckElements<CollapseRestElement<Array_>, Target, Options, Decisive>;
 
+// A wide tuple needs a new traversal budget after each block.
+type CheckRequiredElements<Array_ extends UnknownArray, Target, Options extends Required<ArrayExtendOptions>, Decisive extends boolean> =
+	'949' extends keyof Array_
+		? CheckElementBlocks<ArrayChunk<Array_, 100>, Target, Options, Decisive>
+		: CheckFixedElements<Array_, Target, Options, Decisive>;
+
+// A definite result still decides the predicate. Otherwise carry uncertainty into the next block.
+type CheckElementBlocks<
+	Blocks extends readonly UnknownArray[],
+	Target,
+	Options extends Required<ArrayExtendOptions>,
+	Decisive extends boolean,
+	UndecidedResult extends boolean = Decisive extends true ? false : true,
+> =
+	Blocks extends readonly [infer Block extends UnknownArray, ...infer Rest extends readonly UnknownArray[]]
+		? CheckFixedElements<Block, Target, Options, Decisive, 0, UndecidedResult> extends infer Result extends boolean
+			? boolean extends Result
+				? CheckElementBlocks<Rest, Target, Options, Decisive, boolean>
+				: Result extends Decisive ? Decisive : CheckElementBlocks<Rest, Target, Options, Decisive, UndecidedResult>
+			: never
+		: UndecidedResult;
+
+// Drop index zero so each position reads the index that follows it.
+type NextIndices<Length extends number> = IndexTuple<[unknown, ...TupleOf<Length>]> extends [unknown, ...infer Indices extends number[]]
+	? Indices
+	: never;
+
+// Use a short shared lookup first so early exits avoid building the full index tuple.
+type NextIndex<Length extends number, Index extends number> = `${Index}` extends keyof NextIndices<16>
+	? NextIndices<16>[Index]
+	: NextIndices<Length>[Index];
+
 // Keep the original tuple and advance its numeric index instead of inferring a new tail at each position.
+// Carry `boolean` after an uncertain comparison so the next step stays in tail position.
 type CheckFixedElements<
 	Array_ extends UnknownArray,
 	Target,
 	Options extends Required<ArrayExtendOptions>,
 	Decisive extends boolean,
 	Index extends number = 0,
+	UndecidedResult extends boolean = Decisive extends true ? false : true,
 	Element = Array_[Index],
 > = Index extends Array_['length']
-	? Decisive extends true ? false : true
+	? UndecidedResult
 	: IsNever<Element> extends true
 		? NeverMatches<Target, Options> extends true
-			? Decisive extends true ? true : CheckFixedElements<Array_, Target, Options, Decisive, NonNegativeIntegerSum<Index, 1>>
-			: Decisive extends true ? CheckFixedElements<Array_, Target, Options, Decisive, NonNegativeIntegerSum<Index, 1>> : false
+			? Decisive extends true ? true : CheckFixedElements<Array_, Target, Options, Decisive, NextIndex<Array_['length'], Index>, UndecidedResult>
+			: Decisive extends true ? CheckFixedElements<Array_, Target, Options, Decisive, NextIndex<Array_['length'], Index>, UndecidedResult> : false
 		: (Element extends Target ? true : false) extends infer Matches extends (Element extends Target ? true : false)
-			? Matches extends Decisive
-				? Decisive
-				: CheckFixedElements<Array_, Target, Options, Decisive, NonNegativeIntegerSum<Index, 1>>
+			? boolean extends Matches
+				? CheckFixedElements<Array_, Target, Options, Decisive, NextIndex<Array_['length'], Index>, boolean>
+				: Matches extends Decisive
+					? Decisive
+					: CheckFixedElements<Array_, Target, Options, Decisive, NextIndex<Array_['length'], Index>, UndecidedResult>
 			: never;
 
 export {};

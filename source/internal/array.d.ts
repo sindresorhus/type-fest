@@ -4,6 +4,7 @@ import type {IsEqual} from '../is-equal.d.ts';
 import type {IsNever} from '../is-never.d.ts';
 import type {Not} from '../not.d.ts';
 import type {Or} from '../or.d.ts';
+import type {_SplitOnRestElement} from '../split-on-rest-element.d.ts';
 import type {TupleOf} from '../tuple-of.d.ts';
 import type {UnknownArray} from '../unknown-array.d.ts';
 import type {IfNotAnyOrNever} from './type.d.ts';
@@ -213,33 +214,13 @@ type B = CollapseRestElement<[(string | undefined)?, (string | undefined)?, ...n
 */
 export type CollapseRestElement<TArray extends UnknownArray> = IfNotAnyOrNever<TArray, {ifNot: _CollapseRestElement<TArray>}>;
 
-type _CollapseRestElement<
-	TArray extends UnknownArray,
-	ForwardAccumulator extends UnknownArray = [],
-	BackwardAccumulator extends UnknownArray = [],
-> =
-	TArray extends UnknownArray // For distributing `TArray`
-		? '0' extends keyof TArray
-			// Enters this branch, if `TArray` starts with a non-rest element (e.g., `[string, number]` or `[string, ...number[]]`).
-			? TArray extends readonly [(infer First)?, ...infer Rest]
-				? _CollapseRestElement<
-					Rest,
-					[
-						...ForwardAccumulator,
-						// Required and optional elements use the same inferred value, so no optional-position check is needed. Explicitly declared `undefined` is preserved.
-						First,
-					],
-					BackwardAccumulator
-				>
-				: never // Should never happen, since `[(infer First)?, ...infer Rest]` is a top-type for arrays.
-			// Enters this branch, if `TArray` is empty (e.g., []),
-			// or `TArray` contains no non-rest elements preceding the rest element (e.g., `[...string[]]` or `[...string[], string]`).
-			: TArray extends readonly [...infer Rest, infer Last]
-				? _CollapseRestElement<Rest, ForwardAccumulator, [Last, ...BackwardAccumulator]> // Accumulate elements that are present after the rest element.
-				: TArray extends readonly []
-					? [...ForwardAccumulator, ...BackwardAccumulator]
-					: [...ForwardAccumulator, TArray[number], ...BackwardAccumulator] // Add the rest element between the accumulated elements.
-		: never; // Should never happen
+type _CollapseRestElement<Array_ extends UnknownArray> = Array_ extends unknown // For distributing `Array_`
+	// The splitter preserves explicitly declared `undefined` when removing optional modifiers.
+	? _SplitOnRestElement<Array_, {preserveOptionalModifier: false}> extends [infer Prefix extends UnknownArray, infer Rest extends UnknownArray, infer Suffix extends UnknownArray]
+		// Add the element type of a rest array between the fixed prefix and suffix.
+		? [...Prefix, ...Rest extends readonly [] ? [] : [Rest[number]], ...Suffix]
+		: never
+	: never;
 
 /**
 Returns the count of elements in the given list that are exactly equal to the given search type.

@@ -204,6 +204,13 @@ expectTypeOf<AllExtend<Readonly<TupleOf<998, 1>>, number>>().toBe<true>();
 expectTypeOf<AllExtend<readonly [...TupleOf<200, 1 | 2>, 3 | 'stop'], number>>().toBe<boolean>();
 expectTypeOf<AllExtend<[...TupleOf<200, 1 | 2>, 3 | 'stop', 'stop'], number>>().toBe<false>();
 
+// Hundreds of possible mismatches remain uncertain until a definite mismatch.
+type PartlyMatching = Readonly<TupleOf<800, number | string>>;
+expectTypeOf<AllExtend<PartlyMatching, number>>().toBe<boolean>();
+expectTypeOf<AllExtend<readonly [...PartlyMatching, 'stop'], number>>().toBe<false>();
+expectTypeOf<AllExtend<readonly [...PartlyMatching, never], number, {strictNever: false}>>().toBe<boolean>();
+expectTypeOf<AllExtend<[...TupleOf<16, 1>, 'stop', 1], number>>().toBe<false>();
+
 // A known strict mode remains constructible while its options are generic.
 function _strictNeverAllOptions<Options extends {strictNever: true}>(): AllExtend<[never], number, Options> {
 	return false;
@@ -272,3 +279,9 @@ numericList([1, 2 as number | string]);
 function _constructKnownFailure<Value>(): AllExtend<readonly ['stop', Value], number> {
 	return false;
 }
+
+// A definite mismatch after a wide block still decides the result.
+type RequiredNumericRun = readonly [...TupleOf<1050, 1>];
+expectTypeOf<AllExtend<RequiredNumericRun, number>>().toBe<true>();
+expectTypeOf<AllExtend<readonly [number | 'bad', ...RequiredNumericRun, 'bad'], number>>().toBe<false>();
+expectTypeOf<AllExtend<readonly [number | 'bad', ...RequiredNumericRun], number>>().toBe<boolean>();

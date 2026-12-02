@@ -1,4 +1,5 @@
 import {expectTypeOf} from 'nz';
+import type {TupleOf} from '../../index.d.ts';
 import type {CollapseRestElement} from '../../source/internal/array.d.ts';
 
 // Simple arrays
@@ -66,3 +67,10 @@ expectTypeOf<CollapseRestElement<readonly string[] | [...rest: number[], l1: num
 // Boundary cases
 expectTypeOf<CollapseRestElement<any>>().toBe<any>();
 expectTypeOf<CollapseRestElement<never>>().toBe<never>();
+
+// Collapse wide fixed sides without losing declared optional values or the rest position.
+type Options = TupleOf<1100, 'option'>;
+expectTypeOf<CollapseRestElement<readonly [number, (undefined | 'explicit')?, ...Partial<Options>, ...boolean[]]>>()
+	.toBe<[number, undefined | 'explicit', ...Options, boolean]>();
+expectTypeOf<CollapseRestElement<readonly [...boolean[], ...Options, 'end']>>()
+	.toBe<[boolean, ...Options, 'end']>();

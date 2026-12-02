@@ -202,6 +202,13 @@ expectTypeOf<SomeExtend<Readonly<TupleOf<998, 1>>, string>>().toBe<false>();
 expectTypeOf<SomeExtend<readonly [...TupleOf<200, 1 | 2>, 3 | 'found'], string>>().toBe<boolean>();
 expectTypeOf<SomeExtend<[...TupleOf<200, 1 | 2>, 3 | 'found', 'found'], string>>().toBe<true>();
 
+// Hundreds of possible matches remain uncertain until a definite match, including after a leading rest.
+type PartlyMatching = Readonly<TupleOf<800, number | string>>;
+expectTypeOf<SomeExtend<PartlyMatching, string>>().toBe<boolean>();
+expectTypeOf<SomeExtend<readonly [...number[], ...PartlyMatching, 'found'], string>>().toBe<true>();
+expectTypeOf<SomeExtend<readonly [...PartlyMatching, never], string, {strictNever: false}>>().toBe<true>();
+expectTypeOf<SomeExtend<[...TupleOf<17, 1>, 'found', 1], string>>().toBe<true>();
+
 // A known strict mode remains constructible while its options are generic.
 function _strictNeverSomeOptions<Options extends {strictNever: true}>(): SomeExtend<[never], number, Options> {
 	return false;
@@ -270,3 +277,9 @@ containsString([1 as number | string]);
 function _constructKnownSuccess<Value>(): SomeExtend<readonly ['ready', Value], string> {
 	return true;
 }
+
+// A definite match after a wide block still decides the result.
+type RequiredTextRun = readonly [...TupleOf<1050, 'pending'>];
+expectTypeOf<SomeExtend<RequiredTextRun, number>>().toBe<false>();
+expectTypeOf<SomeExtend<readonly [number | 'pending', ...RequiredTextRun, 1], number>>().toBe<true>();
+expectTypeOf<SomeExtend<readonly [number | 'pending', ...RequiredTextRun], number>>().toBe<boolean>();
