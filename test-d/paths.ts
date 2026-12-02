@@ -1,5 +1,5 @@
 import {expectTypeOf} from 'nz';
-import type {Get, NonNullableDeep, Paths, PathsOptions, Subtract, Tagged, UnknownArray, UnknownCollection} from '../index.d.ts';
+import type {DigitCharacter, Get, NonNullableDeep, Paths, PathsOptions, Subtract, Tagged, UnknownArray, UnknownCollection} from '../index.d.ts';
 import type {NonRecursiveType} from '../source/internal/type.d.ts';
 
 declare const normal: Paths<{foo: string}>;
@@ -1125,6 +1125,21 @@ getStringPath(valueTypeConfig, 'nested');
 declare const indexSignature: Paths<{[x: string]: {a: string; b: number}}>;
 expectTypeOf(indexSignature).toBe<string>(); // Collapsed union
 
+// The root string index covers a configuration whose descendants would exceed the compiler's union limit.
+type SettingsGroup<Value> = {[Key in `field${DigitCharacter}${DigitCharacter}`]: Value};
+type LocalizedSettings = SettingsGroup<SettingsGroup<SettingsGroup<{disabled: boolean}>>>;
+expectTypeOf<Paths<Record<string, LocalizedSettings>>>().toBe<string>();
+
+// An explicit numeric index still contributes numeric root paths in dot notation.
+type MixedIndexPaths = {[locale: string]: unknown; [position: number]: {name: string}};
+expectTypeOf<Paths<MixedIndexPaths>>().toBe<string | number>();
+expectTypeOf<Paths<MixedIndexPaths, {bracketNotation: true}>>().toBe<string>();
+
+// Arrays expose only their numeric paths, even when intersected with a string index.
+type IndexedRows = ReadonlyArray<{name: string}> & Record<string, unknown>;
+expectTypeOf<Paths<IndexedRows>>().toBe<number | `${number}` | `${number}.name`>();
+expectTypeOf<Paths<IndexedRows, {bracketNotation: true}>>().toBe<`[${number}]` | `[${number}].name`>();
+
 declare const indexSignature1: Paths<{[x: Lowercase<string>]: {a: string; b: number}}>;
 expectTypeOf(indexSignature1).toBe<Lowercase<string> | `${Lowercase<string>}.a` | `${Lowercase<string>}.b`>();
 
@@ -1420,3 +1435,14 @@ type AnnotatedReadonlyMap = ReadonlyMap<string, number> & {metadata?: {hidden: s
 expectTypeOf<Paths<{cache: AnnotatedReadonlyMap}, {leavesOnly: true}>>().toBe<'cache'>();
 expectTypeOf<Paths<{items: readonly AnnotatedReadonlyMap[]}>>().toBe<'items' | `items.${number}`>();
 expectTypeOf<Paths<{cache: AnnotatedReadonlyMap | {value: number}}>>().toBe<'cache' | 'cache.value'>();
+
+// A required root string index covers its descendants before the compiler builds them.
+type IndexedPathBranchNames = `column${DigitCharacter}${DigitCharacter}`;
+type IndexedPathCells = Record<IndexedPathBranchNames, string>;
+type IndexedPathRows = Record<IndexedPathBranchNames, IndexedPathCells>;
+type IndexedPathSheets = Record<IndexedPathBranchNames, IndexedPathRows>;
+expectTypeOf<Paths<Record<string, IndexedPathSheets>, {requiredOnly: true}>>().toBe<string>();
+
+type IndexedPathControls = {[key: string]: {name: string}; notes?: {name: string}};
+expectTypeOf<Paths<IndexedPathControls, {requiredOnly: true; depth: 1}>>().toBe<`${string}.name`>();
+expectTypeOf<Paths<IndexedPathControls, {requiredOnly: true; leavesOnly: true}>>().toBe<`${string}.name`>();

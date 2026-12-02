@@ -484,11 +484,21 @@ type InternalPaths<T, Options extends Required<PathsOptions>, CurrentDepth exten
 			| (Options['depth'] extends CurrentDepth // No deeper path can match this depth.
 				? never
 				: GreaterThan<Options['maxRecursionDepth'], CurrentDepth> extends true // Limit the depth to prevent infinite recursion
-					? `${TransformedKey}${_Paths<PathValue<T, Key>, Options, Sum<CurrentDepth, 1>, Seen> & (string | number)}`
+					? `${TransformedKey}${_Paths<DescendantValue<T, Key, Options, CurrentDepth>, Options, Sum<CurrentDepth, 1>, Seen> & (string | number)}`
 					: never)
 			: never
 		: never
 	}[keyof T & (T extends UnknownArray ? number : unknown)];
+
+// A broad string at the root already includes every descendant path. A string index signature is never optional, and the current key map can still emit numeric indices.
+type DescendantValue<Type, Key extends keyof Type, Options extends Required<PathsOptions>, CurrentDepth extends number> =
+	([CurrentDepth, string] extends [0, keyof Type]
+		? Type extends UnknownArray
+			? false
+			: [Options['leavesOnly'], 0, unknown] extends [false, Options['depth'], Options['valueType']] ? true : false
+		: false) extends true
+		? never
+		: PathValue<Type, Key>;
 
 // Reading one required property removes implicit absence without transforming array elements.
 type PathValue<Type, Key extends keyof Type> = Required<Pick<Type, Key>>[Key];
