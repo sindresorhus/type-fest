@@ -850,3 +850,6 @@ const statusMessage: PropertyValue<StatusMessages, '200' | 404> = 'OK';
 expectTypeOf(statusMessage).toBe<'OK'>();
 // @ts-expect-error Nothing is assignable to the value of a missing key.
 const missingStatusMessage: PropertyValue<StatusMessages, 500> = 'OK';
+
+// Resolve the alias before it can be absorbed by the numeric index type.
+expectTypeOf<PropertyValue<{[key: number]: string; 0?: 'auto'}, number | '0'>>().toBe<string | undefined>();

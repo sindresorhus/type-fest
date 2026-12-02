@@ -1,3 +1,4 @@
+import type {MatchingKeyOf} from './internal/keys.d.ts';
 import type {MatchingKey} from './matching-key.d.ts'; // For `@link`
 import type {Get} from './get.d.ts'; // For `@link`
 import type {ValueOf} from './value-of.d.ts'; // For `@link`
@@ -62,25 +63,17 @@ type SuccessData = ValueOf<ApiResponse, 'data'>;
 
 @category Object
 */
-export type PropertyValue<BaseType, Key extends PropertyKey> =
-	Key extends keyof BaseType
-		? PropertyValueOfUnion<BaseType, Key>
-		: Key extends number
-			? `${Key}` extends keyof BaseType
-				? PropertyValueOfUnion<BaseType, `${Key}`>
-				: never
-			: Key extends `${infer NumberKey extends number}`
-				// A numeric-looking string names a number key only when its spelling survives the conversion.
-				? `${NumberKey}` extends Key
-					? NumberKey extends keyof BaseType
-						? PropertyValueOfUnion<BaseType, NumberKey>
-						: never
-					: never
-				: never;
+// Resolve aliases one at a time so an index signature cannot absorb a declared optional key before it is read.
+export type PropertyValue<BaseType, Key extends PropertyKey> = Key extends unknown
+	? PropertyValueOfUnion<BaseType, MatchingKeyOf<BaseType, Key>>
+	: never;
 
 /**
 Read `Key` from each member of a `BaseType` union. `Key` is resolved against the whole union, so it exists in every member. An undistributed read can widen a declared symbol property's value to `unknown` when another member has a symbol index signature.
 */
-type PropertyValueOfUnion<BaseType, Key extends keyof BaseType> = BaseType extends unknown ? BaseType[Key] : never;
+type PropertyValueOfUnion<BaseType, Key extends keyof BaseType> = Key extends unknown
+	? BaseType extends unknown ? BaseType[Key] : never
+	// A missing key must produce `never`, even when indexing the base with `never` would read its index signature.
+	: never;
 
 export {};

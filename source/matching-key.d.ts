@@ -1,4 +1,4 @@
-import type {KeyToString} from './internal/string.d.ts';
+import type {MatchingKeyOf} from './internal/keys.d.ts';
 import type {PropertyValue} from './property-value.d.ts'; // For `@link`
 
 /**
@@ -35,18 +35,6 @@ type Success = PickByKey<StatusMessages, '200'>;
 
 @category Object
 */
-export type MatchingKey<ObjectType extends object, Key extends PropertyKey> =
-	Key extends keyof ObjectType
-		? Key
-		: KeyToString<Key> extends keyof ObjectType
-			? KeyToString<Key>
-			: Key extends `${infer NumberKey extends number}`
-				// A numeric-looking string names a number key only when its spelling survives the conversion.
-				? `${NumberKey}` extends Key
-					? NumberKey extends keyof ObjectType
-						? NumberKey
-						: never
-					: never
-				: never;
+export type MatchingKey<ObjectType extends object, Key extends PropertyKey> = MatchingKeyOf<ObjectType, Key>;
 
 export {};

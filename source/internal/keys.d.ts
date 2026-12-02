@@ -1,8 +1,24 @@
-import type {MatchingKey} from '../matching-key.d.ts';
 import type {OmitIndexSignature} from '../omit-index-signature.d.ts';
 import type {UnknownArray} from '../unknown-array.d.ts';
 import type {IsIndexSignatureKey} from './index-signature.d.ts';
 import type {KeyToString} from './string.d.ts';
+
+/**
+Resolves a key for an unconstrained base type, including the primitives supported by `PropertyValue`.
+*/
+export type MatchingKeyOf<ObjectType, Key extends PropertyKey> =
+	Key extends keyof ObjectType
+		? Key
+		: KeyToString<Key> extends keyof ObjectType
+			? KeyToString<Key>
+			: Key extends `${infer NumberKey extends number}`
+				// A numeric-looking string names a number key only when its spelling survives the conversion.
+				? `${NumberKey}` extends Key
+					? NumberKey extends keyof ObjectType
+						? NumberKey
+						: never
+					: never
+				: never;
 
 // Returns `never` if the key or property is not jsonable without testing whether the property is required or optional otherwise return the key.
 type BaseKeyFilter<Type, Key extends keyof Type> = Key extends symbol
@@ -89,7 +105,7 @@ Returns the canonical numeric spelling of the mapped `Key` when the selector `Ke
 
 A mapped type hands tuple elements over under their string form, so `'0'` must match a selector of `0`. Other numeric-looking names, such as `'01'`, stay distinct.
 */
-export type SelectedKeyAlias<Keys, Key> = MatchingKey<Record<Keys & PropertyKey, never>, Extract<Key, number | `${number}`>>;
+export type SelectedKeyAlias<Keys, Key> = MatchingKeyOf<Record<Keys & PropertyKey, never>, Extract<Key, number | `${number}`>>;
 
 /**
 Returns the keys of `Type` that the given `Keys` select.
@@ -139,7 +155,7 @@ export type KeySelector<Key> =
 Adds numeric key aliases to each element before finding the common keys of their union.
 */
 export type WithKeyAliases<Item extends object> = Item extends unknown
-	? {[Key in keyof Item | `${keyof Item & number}` | MatchingKey<Record<number, unknown>, keyof Item & string>]: unknown}
+	? {[Key in keyof Item | `${keyof Item & number}` | MatchingKeyOf<Record<number, unknown>, keyof Item & string>]: unknown}
 	: never;
 
 export {};
