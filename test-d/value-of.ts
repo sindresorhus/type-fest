@@ -1,4 +1,5 @@
 import {expectTypeOf} from 'nz';
+import type {DigitCharacter} from '../source/characters.d.ts';
 import type {KeysOfUnion, ValueOf} from '../index.d.ts';
 
 const value: ValueOf<{a: 1; b: 2; c: 3}> = 3;
@@ -416,3 +417,16 @@ type PartlyInvalidNumericKeys = ValueOf<{0: 1} | {1: 2}, 0 | 2>;
 type PartlyInvalidSymbolKeys = ValueOf<{[token]: 1}, typeof token | typeof otherToken>;
 // @ts-expect-error A valid string key does not permit a key from an absent numeric domain.
 type InvalidMixedKeyDomains = ValueOf<{value: 1}, 'value' | number>;
+
+// Selecting every value reads each member's own keys, including keys exclusive to that member.
+type ValueRoute = `${DigitCharacter}${DigitCharacter}${'a' | 'b' | 'c'}`;
+type RouteVariants = {[Name in ValueRoute]: {readonly [Property in `route-${Name}`]: {name: Name}}}[ValueRoute];
+expectTypeOf<ValueOf<RouteVariants>>().toBe<{[Name in ValueRoute]: {name: Name}}[ValueRoute]>();
+
+// A broad key can read a named optional property as well as an index signature value.
+type IndexedConfig = {[key: string]: string; readonly mode?: 'auto'};
+expectTypeOf<ValueOf<IndexedConfig>>().toBe<string | undefined>();
+expectTypeOf<ValueOf<IndexedConfig, string>>().toBe<string | undefined>();
+expectTypeOf<ValueOf<IndexedConfig, number>>().toBe<string>();
+expectTypeOf<ValueOf<{[key: `data-${string}`]: string; readonly 'data-mode'?: 'auto'}, `data-${string}`>>().toBe<string | undefined>();
+expectTypeOf<ValueOf<{[key: `data-${string}`]: string; readonly mode?: 'auto'}, `data-${string}`>>().toBe<string>();
