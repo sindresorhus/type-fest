@@ -1,6 +1,4 @@
-import type {UnwrapBrandedPrimitive} from './unwrap-branded-primitive.d.ts';
-
-type Recursive<T> = Array<T | Recursive<T>>;
+import type {BuildMultidimensionalArray} from './internal/multidimensional-array.d.ts';
 
 /**
 Create a type that represents a multidimensional array of the given type and dimension.
@@ -30,18 +28,6 @@ const boolean2DMatrix = emptyMatrix<boolean>()(2);
 
 @category Array
 */
-export type MultidimensionalArray<Element, Dimensions extends number> =
-	Dimensions extends unknown // For distributing `Dimensions` before a wide branded number can erase a zero-dimension alternative.
-		? MultidimensionalArrayImplementation<Element, Dimensions extends object ? UnwrapBrandedPrimitive<Dimensions> : Dimensions>
-		: never;
-
-// Classify the primitive dimension once so a branded runtime number keeps every nesting depth.
-// Count nesting levels directly instead of subtracting from the dimension at every level.
-type MultidimensionalArrayImplementation<Element, Dimensions extends number, Counter extends unknown[] = []> =
-	`${number}` extends `${Dimensions}`
-		? Recursive<Element>
-		: Dimensions extends Counter['length']
-			? Element
-			: Array<MultidimensionalArrayImplementation<Element, Dimensions, [...Counter, unknown]>>;
+export type MultidimensionalArray<Element, Dimensions extends number> = BuildMultidimensionalArray<Element, Dimensions, false>;
 
 export {};
