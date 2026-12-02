@@ -1,5 +1,5 @@
 import {expectTypeOf} from 'nz';
-import type {ReadonlyKeysOf, UnknownRecord} from '../index.d.ts';
+import type {DigitCharacter, ReadonlyKeysOf, UnknownRecord} from '../index.d.ts';
 
 type TestType1 = {
 	a: string;
@@ -158,3 +158,8 @@ expectTypeOf<ReadonlyKeysOf<readonly string[] | readonly [number, number]>>().to
 
 // Works with functions
 expectTypeOf<ReadonlyKeysOf<(() => void) | {(): void; readonly a: 1}>>().toBe<'a'>();
+
+// Known declared fields retain their modifiers across a large schema.
+type ReadonlyRoute = `${DigitCharacter}${DigitCharacter}${'a' | 'b' | 'c'}`;
+type RouteFields = {readonly [Name in ReadonlyRoute as `fixed-${Name}`]?: {id: Name}} & {[Name in ReadonlyRoute as `mutable-${Name}`]: {id: Name}};
+expectTypeOf<ReadonlyKeysOf<RouteFields>>().toBe<`fixed-${ReadonlyRoute}`>();

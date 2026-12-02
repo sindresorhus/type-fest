@@ -1,5 +1,4 @@
-import type {IsAny} from './is-any.d.ts';
-import type {IsReadonlyProperty} from './internal/object.d.ts';
+import type {KeysWithModifier} from './internal/keys-with-modifier.d.ts';
 import type {PickWritable} from './pick-writable.d.ts'; // For `@link`
 
 /**
@@ -28,16 +27,6 @@ Known limitations:
 
 @category Utilities
 */
-export type WritableKeysOf<Type extends object> =
-	IsAny<Type> extends true ? keyof Type // `any` has every key, and none of them are readonly.
-		: Type extends unknown // For distributing `Type`
-			? (keyof {[Key in keyof Type as
-				// Each mapped key belongs to this distributed member, so compare its modifiers directly.
-				IsReadonlyProperty<Type, Key> extends true
-					? never
-					: Key
-				]: never
-			}) & keyof Type // Intersect with `keyof Type` to narrow the member's own keys. For a union this runs per member, see the note on unions in the docs.
-			: never; // Should never happen
+export type WritableKeysOf<Type extends object> = KeysWithModifier<Type, 'writable'>;
 
 export {};

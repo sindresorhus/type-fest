@@ -1,4 +1,4 @@
-import type {IsAny} from './is-any.d.ts';
+import type {KeysWithModifier} from './internal/keys-with-modifier.d.ts';
 
 /**
 Extract all optional keys from the given type.
@@ -36,16 +36,6 @@ Known limitations:
 
 @category Utilities
 */
-export type OptionalKeysOf<Type extends object> =
-	// Check `any` once; each mapped key already belongs to the distributed member.
-	IsAny<Type> extends true ? never
-		: Type extends unknown // For distributing `Type`
-			? (keyof {[Key in keyof Type as
-				Type extends Record<Key, Type[Key]>
-					? never
-					: Key
-				]: never
-			}) & keyof Type // Intersect with `keyof Type` to narrow the member's own keys. For a union this runs per member, see the note on unions in the docs.
-			: never; // Should never happen
+export type OptionalKeysOf<Type extends object> = KeysWithModifier<Type, 'optional'>;
 
 export {};

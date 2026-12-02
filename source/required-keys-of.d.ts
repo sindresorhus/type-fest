@@ -1,4 +1,4 @@
-import type {IsAny} from './is-any.d.ts';
+import type {KeysWithModifier} from './internal/keys-with-modifier.d.ts';
 
 /**
 Extract all required keys from the given type.
@@ -34,10 +34,6 @@ Known limitations:
 
 @category Utilities
 */
-export type RequiredKeysOf<Type extends object> =
-	IsAny<Type> extends true ? keyof Type
-		: Type extends unknown // For distributing `Type`
-			? (keyof {[Key in keyof Type as Type extends Record<Key, Type[Key]> ? Key : never]: never}) & keyof Type
-			: never; // Should never happen
+export type RequiredKeysOf<Type extends object> = KeysWithModifier<Type, 'required'>;
 
 export {};

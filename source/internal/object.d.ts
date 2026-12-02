@@ -83,11 +83,16 @@ export type IsReadonlyProperty<ObjectType, Key extends keyof ObjectType> =
 				? [SpecificKey] extends [never] ? string : SpecificKey
 				: never
 	) extends infer MappedKey extends keyof ObjectType
-		? IsEqual<
-			{[Property in MappedKey]: ObjectType[Property]},
-			{readonly [Property in MappedKey]: ObjectType[Property]}
-		>
+		? IsReadonlyDeclaredProperty<ObjectType, MappedKey>
 		: never;
+
+/**
+Checks the readonly modifier of a mapped key. An enumerated key already names its property or index signature, so no alias or signature lookup is needed.
+*/
+export type IsReadonlyDeclaredProperty<ObjectType, Key extends keyof ObjectType> = IsEqual<
+	{[Property in Key]: ObjectType[Property]},
+	{readonly [Property in Key]: ObjectType[Property]}
+>;
 
 /**
 Normalize keys by including string and number representations wherever applicable.
