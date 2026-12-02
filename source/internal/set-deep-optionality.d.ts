@@ -12,11 +12,13 @@ export type SetDeepOptionality<BaseType, KeyPaths, Modifier extends 'optional' |
 		? BaseType
 		: BaseType extends NonRecursiveType
 			? BaseType
-			: SetOptionality<
-				{[Key in keyof BaseType]: SetDeepOptionality<BaseType[Key], DeepSubPaths<KeyPaths, Key, BaseType>, Modifier>},
-				DeepTerminalKeys<KeyPaths, BaseType>,
-				Modifier
-			>;
+			: keyof BaseType extends never
+				? BaseType
+				: SetOptionality<
+					{[Key in keyof BaseType]: SetDeepOptionality<BaseType[Key], DeepSubPaths<KeyPaths, Key, BaseType>, Modifier>},
+					DeepTerminalKeys<KeyPaths, BaseType>,
+					Modifier
+				>;
 
 type SetOptionality<BaseType, Keys extends KeysOfUnion<BaseType>, Modifier extends 'optional' | 'required'> =
 	// Intermediate nodes only need their descendants transformed, so skip the no-op shallow setter.

@@ -78,10 +78,12 @@ type SetNonNullableDeepHelper<BaseType, KeyPaths> =
 		? BaseType
 		: BaseType extends NonRecursiveType | ReadonlySet<unknown> | ReadonlyMap<unknown, unknown> // Also distributes `BaseType`
 			? BaseType
-			: ([DeepTerminalKeys<KeyPaths, BaseType>] extends [never]
+			: keyof BaseType extends never
 				? BaseType
-				: SetNonNullable<BaseType, DeepTerminalKeys<KeyPaths, BaseType>>) extends infer Result
-				? {[Key in keyof Result]: SetNonNullableDeepHelper<Result[Key], DeepSubPaths<KeyPaths, Key, Result>>}
-				: never;
+				: ([DeepTerminalKeys<KeyPaths, BaseType>] extends [never]
+					? BaseType
+					: SetNonNullable<BaseType, DeepTerminalKeys<KeyPaths, BaseType>>) extends infer Result
+					? {[Key in keyof Result]: SetNonNullableDeepHelper<Result[Key], DeepSubPaths<KeyPaths, Key, Result>>}
+					: never;
 
 export {};

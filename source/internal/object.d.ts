@@ -5,11 +5,13 @@ import type {Not} from '../not.d.ts';
 import type {IsNumericLiteral} from '../is-numeric-literal.d.ts';
 import type {KeysOfUnion} from '../keys-of-union.d.ts';
 import type {IsNever} from '../is-never.d.ts';
+import type {IsStringLiteral} from '../is-string-literal.d.ts';
+import type {IsUnion} from '../is-union.d.ts';
 import type {StringToNumber} from '../string-to-number.d.ts';
 import type {OmitIndexSignature} from '../omit-index-signature.d.ts';
 import type {PickIndexSignature} from '../pick-index-signature.d.ts';
 import type {DefinedKeyFilter, OptionalKeyFilter} from './keys.d.ts';
-import type {KeyToString} from './string.d.ts';
+import type {KeyToString, ObjectSubPaths} from './string.d.ts';
 
 /**
 Flatten an object type. This is the plain definition `Simplify` had before it started returning a function, a class constructor, or a branded primitive as is.
@@ -184,10 +186,19 @@ export type DeepTerminalKeys<KeyPaths, BaseType> = KeyPaths extends `${string}.$
 		? (Keys & keyof BaseType) | Extract<keyof OmitIndexSignature<BaseType>, Exclude<Keys, keyof PickIndexSignature<BaseType>>>
 		: never;
 
+// Group multiple literal paths once on objects with only declared properties. Index signatures need the original matching rules.
+type DescendantPathGroups<BaseType, KeyPaths, StringPaths extends string = Extract<KeyPaths, string>> =
+	[IsUnion<StringPaths>, IsStringLiteral<StringPaths>, keyof PickIndexSignature<BaseType>] extends [true, true, never]
+		? ObjectSubPaths<StringPaths>
+		: never;
+
 /**
 Finds the subpaths whose first property matches `Key` in `BaseType`. A declared property is selected on its own, without also changing its covering index signature.
 */
-export type DeepSubPaths<KeyPaths, Key, BaseType> = KeyPaths extends `${infer Property}.${infer RestPath}`
+export type DeepSubPaths<KeyPaths, Key, BaseType, Groups = DescendantPathGroups<BaseType, KeyPaths>> =
+	[Groups] extends [never] ? MatchDeepSubPaths<KeyPaths, Key, BaseType> : Groups[KeyToString<Key> & keyof Groups];
+
+type MatchDeepSubPaths<KeyPaths, Key, BaseType> = KeyPaths extends `${infer Property}.${infer RestPath}`
 	// A noncanonical numeric segment, such as `01`, does not name a number key or an array index.
 	? Property extends KeyToString<(Key & string) | MatchingKey<Record<Key & number, unknown>, Property>>
 		? Property extends `${keyof OmitIndexSignature<BaseType> & (string | number)}`

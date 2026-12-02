@@ -1,6 +1,6 @@
 import {expectTypeOf} from 'nz';
 import type {Opaque, Tagged} from '../source/tagged.d.ts';
-import type {DigitCharacter, LiteralUnion, Paths, SetRequiredDeep} from '../index.d.ts';
+import type {DigitCharacter, LiteralUnion, Paths, SetNonNullableDeep, SetOptionalDeep, SetRequiredDeep} from '../index.d.ts';
 
 // Set nested key to required
 declare const variation1: SetRequiredDeep<{a?: number; b?: {c?: string}}, 'b.c'>;
@@ -400,3 +400,20 @@ function readPatternSelectedId<Value>(input: SetRequiredDeep<{rows: [{id?: Value
 }
 
 expectTypeOf(readPatternSelectedId({rows: [{id: 'ready'}]} as const)).toBe<'ready'>();
+
+// A wide nested object can require a field at every selected path.
+type FormFieldName = `field${DigitCharacter}${DigitCharacter}${DigitCharacter}`;
+type DraftFields = {readonly [Field in FormFieldName]: {value?: Field; hint?: string}};
+type SavedFields = {readonly [Field in FormFieldName]: {value: Field; hint?: string}};
+expectTypeOf<SetRequiredDeep<{fields: DraftFields; title: string}, `fields.${FormFieldName}.value`>>()
+	.toBe<{fields: SavedFields; title: string}>();
+
+// A missing path does not change a nominal value that has no public keys.
+declare class OpaqueSetting {
+	protected readonly value: string;
+}
+
+type OpaqueSettings = {readonly token?: OpaqueSetting; mode: 'auto' | null};
+expectTypeOf<SetRequiredDeep<OpaqueSettings, 'token.missing' | 'token'>>().toBe<{readonly token: OpaqueSetting; mode: 'auto' | null}>();
+expectTypeOf<SetOptionalDeep<OpaqueSettings, 'token.missing' | 'mode'>>().toBe<{readonly token?: OpaqueSetting; mode?: 'auto' | null}>();
+expectTypeOf<SetNonNullableDeep<OpaqueSettings, 'token.missing' | 'mode'>>().toBe<{readonly token?: OpaqueSetting; mode: 'auto'}>();

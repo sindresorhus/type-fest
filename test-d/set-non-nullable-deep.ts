@@ -391,3 +391,16 @@ expectTypeOf<SetNonNullableDeep<{0: {id: number | null}}, '00.id'>>().toBe<{0: {
 expectTypeOf<SetNonNullableDeep<{[key: `item${string}`]: {id: number | null}}, `${string}.id`>>().toBe<{[key: `item${string}`]: {id: number}}>();
 expectTypeOf<SetNonNullableDeep<{a?: {child: {id?: number | null}}} | undefined, `${string}.${string}.id`>>().toBe<{a?: {child: {id?: number}}} | undefined>();
 expectTypeOf<SetNonNullableDeep<{rows: readonly [{id: number | null}, {id?: string | undefined}]}, `rows.${number}.id`>>().toBe<{rows: readonly [{id: number}, {id?: string}]}>();
+
+// A wide nested object can make the values at every selected path non-nullable.
+type TableColumn = `column${DigitCharacter}${DigitCharacter}${DigitCharacter}`;
+type DraftColumns = {readonly [Column in TableColumn]: {value: Column | null; note?: string | undefined}};
+type CompletedColumns = {readonly [Column in TableColumn]: {value: Column; note?: string | undefined}};
+expectTypeOf<SetNonNullableDeep<{columns: DraftColumns; name: string}, `columns.${TableColumn}.value`>>()
+	.toBe<{columns: CompletedColumns; name: string}>();
+
+// A numeric terminal path does not prevent grouping hundreds of named descendants.
+type CatalogRoute = `route-${DigitCharacter}${DigitCharacter}${'a' | 'b' | 'c'}`;
+type DraftStore = {[Name in CatalogRoute]: {value: Name | undefined}} & {0: number | null};
+expectTypeOf<SetNonNullableDeep<DraftStore, `${CatalogRoute}.value` | 0>>()
+	.toBe<{[Name in CatalogRoute | 0]: Name extends 0 ? number : {value: Name}}>();
