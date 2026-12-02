@@ -171,3 +171,15 @@ expectTypeOf<IsWritableKeyOf<readonly string[], 'length'>>().toBe<false>();
 type NumericTemplateSignature = {readonly [key: `${number}`]: number; [key: string]: number};
 expectTypeOf<IsWritableKeyOf<NumericTemplateSignature, '0'>>().toBe<false>();
 expectTypeOf<IsWritableKeyOf<NumericTemplateSignature, 0>>().toBe<true>();
+
+// A writable number index signature takes precedence for non-finite numeric property names.
+type MixedNonFiniteNumericProperties = {readonly [key: string]: number; [key: number]: number};
+declare const mixedNonFiniteNumericProperties: MixedNonFiniteNumericProperties;
+mixedNonFiniteNumericProperties['Infinity'] = 0;
+expectTypeOf<IsWritableKeyOf<MixedNonFiniteNumericProperties, 'NaN' | 'Infinity' | '-Infinity'>>().toBe<true>();
+expectTypeOf<IsWritableKeyOf<MixedNonFiniteNumericProperties, 'other'>>().toBe<false>();
+
+// Combining declared and signature-covered keys keeps each property's own modifier.
+type ViewSchema = {readonly [key: `view-${string}`]: number; [key: string]: number; readonly changed: number};
+expectTypeOf<IsWritableKeyOf<ViewSchema, 'view-start' | 'changed'>>().toBe<false>();
+expectTypeOf<IsWritableKeyOf<ViewSchema, 'view-start' | 'plain'>>().toBe<boolean>();

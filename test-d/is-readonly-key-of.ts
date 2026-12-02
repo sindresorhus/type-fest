@@ -164,3 +164,16 @@ expectTypeOf<IsReadonlyKeyOf<readonly string[], 'length'>>().toBe<true>();
 type NumericTemplateSignature = {readonly [key: `${number}`]: number; [key: string]: number};
 expectTypeOf<IsReadonlyKeyOf<NumericTemplateSignature, '0'>>().toBe<true>();
 expectTypeOf<IsReadonlyKeyOf<NumericTemplateSignature, 0>>().toBe<false>();
+
+// A number index signature also covers the canonical names of non-finite numbers.
+type NonFiniteNumericProperties = {readonly [key: number]: number; [key: string]: number};
+declare const nonFiniteNumericProperties: NonFiniteNumericProperties;
+// @ts-expect-error TypeScript routes a non-finite numeric property to the readonly number signature.
+nonFiniteNumericProperties['NaN'] = 0;
+expectTypeOf<IsReadonlyKeyOf<NonFiniteNumericProperties, 'NaN' | 'Infinity' | '-Infinity'>>().toBe<true>();
+expectTypeOf<IsReadonlyKeyOf<NonFiniteNumericProperties, 'other'>>().toBe<false>();
+
+// Combining declared and signature-covered keys keeps each property's own modifier.
+type ViewSchema = {readonly [key: `view-${string}`]: number; [key: string]: number; readonly changed: number};
+expectTypeOf<IsReadonlyKeyOf<ViewSchema, 'view-start' | 'changed'>>().toBe<true>();
+expectTypeOf<IsReadonlyKeyOf<ViewSchema, 'view-start' | 'plain'>>().toBe<boolean>();

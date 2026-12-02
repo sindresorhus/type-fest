@@ -1,5 +1,4 @@
-import type {IsAny} from './is-any.d.ts';
-import type {IsReadonlyProperty} from './internal/object.d.ts';
+import type {IsKeyOfWithReadonly} from './internal/object.d.ts';
 
 /**
 Returns a boolean for whether the given key is a readonly key of type.
@@ -45,15 +44,6 @@ type T5 = IsReadonlyKeyOf<User | Admin, 'id'>;
 @category Type Guard
 @category Utilities
 */
-export type IsReadonlyKeyOf<Type extends object, Key extends keyof Type> =
-	// `any` is checked before `never`, so generic code that wraps the result keeps resolving it after instantiation. `any` has every key, and none of them are readonly.
-	IsAny<Type | Key> extends true
-		? [Type, Key] extends [never, unknown] | [unknown, never] ? false : IsAny<Type> extends true ? false : boolean
-		: [Type, Key] extends [never, unknown] | [unknown, never] ? false
-			: Key extends unknown // For distributing `Key`
-				? Type extends unknown // For distributing `Type`
-					? IsReadonlyProperty<Type, Key>
-					: never // Should never happen
-				: never; // Should never happen
+export type IsReadonlyKeyOf<Type extends object, Key extends keyof Type> = IsKeyOfWithReadonly<Type, Key, true>;
 
 export {};

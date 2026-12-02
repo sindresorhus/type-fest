@@ -1,6 +1,4 @@
-import type {IsReadonlyKeyOf} from './is-readonly-key-of.d.ts';
-import type {Not} from './not.d.ts';
-import type {IsAny} from './is-any.d.ts';
+import type {IsKeyOfWithReadonly} from './internal/object.d.ts';
 
 /**
 Returns a boolean for whether the given key is a writable key of type.
@@ -46,14 +44,6 @@ type T5 = IsWritableKeyOf<User | Admin, 'id'>;
 @category Type Guard
 @category Utilities
 */
-export type IsWritableKeyOf<Type extends object, Key extends keyof Type> =
-	// `any` is checked before `never`, so generic code that wraps the result keeps resolving it after instantiation. `any` has every key, and none of them are readonly.
-	IsAny<Type | Key> extends true
-		? [Type, Key] extends [never, unknown] | [unknown, never] ? false : IsAny<Type> extends true ? true : boolean
-		: [Type, Key] extends [never, unknown] | [unknown, never] ? false
-			// `never` is handled above, so `IsReadonlyKeyOf` is a boolean here, and `Not` cannot turn a `never` result into `true`.
-			: Key extends keyof Type
-				? Not<IsReadonlyKeyOf<Type, Key>>
-				: false;
+export type IsWritableKeyOf<Type extends object, Key extends keyof Type> = IsKeyOfWithReadonly<Type, Key, false>;
 
 export {};

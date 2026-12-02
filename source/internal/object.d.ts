@@ -1,6 +1,7 @@
 import type {MatchingKey} from '../matching-key.d.ts';
 import type {IsEqual} from '../is-equal.d.ts';
 import type {IsAny} from '../is-any.d.ts';
+import type {Not} from '../not.d.ts';
 import type {IsNever} from '../is-never.d.ts';
 import type {StringToNumber} from '../string-to-number.d.ts';
 import type {OmitIndexSignature} from '../omit-index-signature.d.ts';
@@ -68,6 +69,9 @@ export type JsonifyObjectProperties<T extends object> = SimplifyObject<
 	}
 >;
 
+// TypeScript's number index signatures also cover the canonical names of non-finite numbers.
+type NumberIndexStringKey = `${number}` | 'NaN' | 'Infinity' | '-Infinity';
+
 /**
 Returns whether the given key of `ObjectType` has the `readonly` modifier.
 
@@ -79,12 +83,28 @@ export type IsReadonlyProperty<ObjectType, Key extends keyof ObjectType> =
 		Required<ObjectType> extends Record<Key, unknown>
 			? Key
 			// A mapped type over a literal key copies only the modifier of a declared property, so map over the index signatures that cover the key instead. Like in TypeScript, a `number` index signature also covers numeric string keys, and a `string` index signature applies only when no other index signature covers the key. The mapped type visits each index signature on its own, while `keyof` would merge a template literal signature into `string`.
-			: keyof {[Property in keyof ObjectType as Key extends Property | (number extends Property ? `${number}` : never) ? (string extends Property ? never : Property) : never]: never} extends infer SpecificKey
+			: keyof {[Property in keyof ObjectType as Key extends Property | (number extends Property ? NumberIndexStringKey : never) ? (string extends Property ? never : Property) : never]: never} extends infer SpecificKey
 				? [SpecificKey] extends [never] ? string : SpecificKey
 				: never
 	) extends infer MappedKey extends keyof ObjectType
 		? IsReadonlyDeclaredProperty<ObjectType, MappedKey>
 		: never;
+
+/**
+Checks whether a key has the readonly or writable modifier, including keys covered by an index signature.
+*/
+export type IsKeyOfWithReadonly<Type extends object, Key extends keyof Type, Readonly extends boolean> =
+	// Check `any` before `never` so inference preserves a generic result. An `any` object has every key, and all are writable.
+	IsAny<Type | Key> extends true
+		? [Type, Key] extends [never, unknown] | [unknown, never] ? false : IsAny<Type> extends true ? Not<Readonly> : boolean
+		: [Type, Key] extends [never, unknown] | [unknown, never] ? false
+			: Key extends unknown // For distributing `Key`
+				// Check for `never` before negating, so an impossible input does not become writable.
+				? Readonly extends true ? IsReadonlyInEachMember<Type, Key> : Not<IsReadonlyInEachMember<Type, Key>>
+				: never;
+
+// A key common to every member can have a different modifier in each one.
+type IsReadonlyInEachMember<Type, Key extends keyof Type> = Type extends unknown ? IsReadonlyProperty<Type, Key> : never;
 
 /**
 Checks the readonly modifier of a mapped key. An enumerated key already names its property or index signature, so no alias or signature lookup is needed.
