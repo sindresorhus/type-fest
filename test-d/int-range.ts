@@ -361,6 +361,10 @@ expectTypeOf<IntRange<-7, 0, 3>>().toBe<-7 | -4 | -1>();
 expectTypeOf<IntRange<-7, 1, 3>>().toBe<-7 | -4 | -1>();
 expectTypeOf<IntRange<-7, 3, 3>>().toBe<-7 | -4 | -1 | 2>();
 
+// A large negative progression can stay below zero or keep its step after crossing it.
+expectTypeOf<IntRange<-996, -3, 3>>().toBe<Negate<IntRange<6, 997, 3>>>();
+expectTypeOf<IntRange<-998, 999, 3>>().toBe<Negate<IntRange<2, 999, 3>> | IntRange<1, 999, 3>>();
+
 // Every combination of negative bounds and steps contributes a complete range.
 expectTypeOf<IntRange<-8 | -5, -2 | 1, 3>>().toBe<-8 | -5 | -2>();
 expectTypeOf<IntRange<-6, -1, 2 | 3>>().toBe<-6 | -4 | -3 | -2>();
@@ -377,3 +381,21 @@ expectTypeOf<Extract<IntRange<-10, -5>, IntRange<-5, 0>>>().toBe<never>();
 type NegativeOffsets = IntRange<-7, -1, 2>;
 expectTypeOf<keyof Record<NegativeOffsets, string>>().toBe<-7 | -5 | -3>();
 expectTypeOf<Extract<NegativeOffsets, -1 | 0 | 'length' | '-7'>>().toBe<never>();
+
+// Dense strides share one lookup while independently selecting their starting position.
+expectTypeOf<IntRange<0 | 1, 999, 2 | 3>>().toBe<IntRange<0, 999>>();
+expectTypeOf<Extract<IntRange<1, 999, 3>, 1 | 2 | 4 | 511 | 512 | 997 | 998 | 999>>().toBe<1 | 4 | 511 | 997>();
+expectTypeOf<IntRange<Tagged<1, 'Start'>, Tagged<999, 'End'>, Tagged<3, 'Stride'>>>().toBe<IntRange<1, 999, 3>>();
+expectTypeOf<IntRange<800, 999, 73>>().toBe<800 | 873 | 946>();
+
+// A dense stride stops at its exclusive negative bound without visiting the bound itself.
+type NegativeStride = IntRange<-998, -398, 3>;
+expectTypeOf<-998 | -401>().toBeAssignableTo<NegativeStride>();
+expectTypeOf<Extract<NegativeStride, -999 | -997 | -398 | 0>>().toBe<never>();
+expectTypeOf<NegativeStride>().toBe<Negate<IntRange<401, 999, 3>>>();
+
+// A stride crossing zero preserves its alignment rather than starting again from zero.
+type CrossingStride = IntRange<Tagged<-998, 'Start'>, 999, 3>;
+expectTypeOf<-2 | 1 | 997>().toBeAssignableTo<CrossingStride>();
+expectTypeOf<Extract<CrossingStride, 0 | 998 | 999>>().toBe<never>();
+expectTypeOf<CrossingStride>().toBe<Negate<IntRange<2, 999, 3>> | IntRange<1, 999, 3>>();

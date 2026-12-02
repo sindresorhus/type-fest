@@ -137,3 +137,11 @@ declare const statusLabels: Record<Status, string>;
 expectTypeOf(statusLabels[202]).toBe<string>();
 // @ts-expect-error The next value lies beyond the inclusive endpoint.
 const _outsideStatusLabel: unknown = statusLabels[203];
+
+// The indexed traversal includes the endpoint after the exclusive bound is adjusted.
+expectTypeOf<Extract<IntClosedRange<2, 998, 3>, 2 | 3 | 5 | 996 | 997 | 998 | 999>>().toBe<2 | 5 | 998>();
+
+// Landing on zero starts the positive portion at zero and keeps an aligned closed endpoint.
+type ClosingStride = IntClosedRange<-996, 12, 3>;
+expectTypeOf<-996 | -3 | 0 | 3 | 12>().toBeAssignableTo<ClosingStride>();
+expectTypeOf<Extract<ClosingStride, -997 | -1 | 13>>().toBe<never>();

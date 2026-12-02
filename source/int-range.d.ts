@@ -8,7 +8,8 @@ import type {TupleMin} from './tuple-min.d.ts';
 import type {UnwrapBrandedPrimitive} from './unwrap-branded-primitive.d.ts';
 import type {IntClosedRange} from './int-closed-range.d.ts'; // For `@link`
 import type {ArrayIndices} from './array-indices.d.ts';
-import type {NonNegativeIntegerSum} from './internal/numeric.d.ts';
+import type {IndexTuple} from './index-tuple.d.ts';
+import type {NonNegativeIntegerDifference, NonNegativeIntegerSum} from './internal/numeric.d.ts';
 import type {PositiveNumericStringGt} from './internal/string.d.ts';
 
 /**
@@ -71,38 +72,60 @@ export type IntRange<Start extends number, End extends number, Step extends numb
 		: never; // Should never happen
 
 /**
-Removes `StepTuple['length']` elements from the front of `Tuple`, or empties it when it is too short.
-*/
-type DropStep<Tuple extends UnknownArray, StepTuple extends UnknownArray> =
-	Tuple extends [...StepTuple, ...infer Rest extends UnknownArray] ? Rest : [];
-
-/**
 The implementation of `IntRange` for a negative `Start`.
 
-A tuple length can never be negative, so unit steps reverse a range of magnitude indices directly. For larger steps, `Magnitude` counts down from `-Start` and the value is `-Magnitude['length']`. Once `Magnitude` is too short to step again, the range has crossed zero and the rest is delegated to `PrivateIntRange`.
+A tuple length can never be negative, so unit steps reverse a range of magnitude indices directly. For larger steps, count down from the start magnitude and hand off to the positive traversal at zero.
 */
 type PrivateNegativeIntRange<
 	Start extends number,
 	End extends number,
 	Step extends number,
-	// How much of the range is left to generate, shortened by the bounded step each time, so the range stops at `End`
+	// The span determines whether the range is empty and bounds the largest useful step.
 	Remaining extends UnknownArray = TupleOf<Subtract<End, Start>>,
 	// A `Step` below `1` cannot advance the range, so fall back to `1` like `PrivateIntRange` does. A step beyond the remaining span needs no larger tuple.
 	StepTuple extends UnknownArray = TupleOf<TupleMin<[Step, Remaining['length']]>> extends [] ? [unknown] : TupleOf<TupleMin<[Step, Remaining['length']]>>,
-	// The magnitude of the current value, so the value itself is `-Magnitude['length']`
+	// The starting value is the negated length of this tuple.
 	Magnitude extends UnknownArray = TupleOf<Absolute<Start>>,
-	Result = never,
 > = Remaining extends []
-	? Result
+	? never
 	: StepTuple['length'] extends 1
 		// Shift both magnitude tuples by one so the negative start is included and the negative end is excluded. A non-negative end gives an empty reversed tuple, excluding only zero from the negative half.
-		? Result | Negate<Exclude<ArrayIndices<[...Magnitude, unknown]>, ArrayIndices<[...TupleOf<Negate<End>>, unknown]>>> | PrivateIntRange<0, End, 1>
-		: Magnitude extends [...StepTuple, ...infer NextMagnitude extends UnknownArray]
-			? PrivateNegativeIntRange<Start, End, Step, DropStep<Remaining, StepTuple>, StepTuple, NextMagnitude, Result | Negate<Magnitude['length']>>
-			// Less than a step is left below zero, so `Crossover` is the amount the next step overshoots it by, and counting up can take over from there
-			: StepTuple extends [...Magnitude, ...infer Crossover extends UnknownArray]
-				? Result | Negate<Magnitude['length']> | PrivateIntRange<Crossover['length'], End, Step>
-				: never;
+		? Negate<Exclude<ArrayIndices<[...Magnitude, unknown]>, ArrayIndices<[...TupleOf<Negate<End>>, unknown]>>> | PrivateIntRange<0, End, 1>
+		: CollectNegativeRange<Magnitude, IsNegative<End> extends true ? Absolute<End> : 0, StepTuple['length'], End, Step>;
+
+type CollectNegativeRange<Magnitude extends UnknownArray, Stop extends number, Stride extends number, End extends number, Step extends number> =
+	IsDenseSteppedRange<TupleOf<Stop>, Magnitude, Stride> extends true
+		? CollectIndexedNegativeIndices<Magnitude, Stop, Stride, End, Step>
+		: CollectSteppedNegativeIndices<Magnitude['length'], Stop, Stride, End, Step>;
+
+// A magnitude at or below the stride has no next negative position. In the table, `never` marks this handoff to the positive traversal.
+type CollectIndexedNegativeIndices<Magnitude extends UnknownArray, Stop extends number, Stride extends number, End extends number, Step extends number> =
+	IndexTuple<Magnitude> extends [0, ...infer NonZeroIndices extends number[]]
+		? FollowPreviousStride<[...TupleOf<Stride, never>, never, ...NonZeroIndices], [...TupleOf<Stop>, unknown], Magnitude['length'], End, Step, Stride>
+		: never;
+
+type FollowPreviousStride<
+	Previous extends number[],
+	Excluded extends UnknownArray,
+	Current extends number,
+	End extends number,
+	Step extends number,
+	Stride extends number,
+	Result extends number = never,
+> =
+	`${Current}` extends keyof Excluded
+		? Negate<Result>
+		: [Previous[Current]] extends [never]
+			? Negate<Result | Current> | PrivateIntRange<NonNegativeIntegerDifference<Stride, Current>, End, Step>
+			: FollowPreviousStride<Previous, Excluded, Previous[Current], End, Step, Stride, Result | Current>;
+
+// Decrease the magnitude without rebuilding a tuple at each step. The first non-negative index is the part of the stride past zero.
+type CollectSteppedNegativeIndices<Current extends number, Stop extends number, Stride extends number, End extends number, Step extends number, Result extends number = never> =
+	PositiveNumericStringGt<`${Current}`, `${Stop}`> extends true
+		? PositiveNumericStringGt<`${Current}`, `${Stride}`> extends true
+			? CollectSteppedNegativeIndices<NonNegativeIntegerDifference<Current, Stride>, Stop, Stride, End, Step, Result | Negate<Current>>
+			: Result | Negate<Current> | PrivateIntRange<NonNegativeIntegerDifference<Stride, Current>, End, Step>
+		: Result;
 
 /**
 Build the non-negative portion of `IntRange` from the normalized endpoint tuples.
@@ -123,11 +146,31 @@ type PrivateIntRange<
 		? Exclude<ArrayIndices<EndTuple>, ArrayIndices<Prefix>>
 		: EndTuple extends [...Prefix, unknown, ...unknown[]]
 			// A stride larger than the end only needs to reach it.
-			? CollectSteppedIndices<Prefix['length'], EndTuple['length'], TupleMin<[Step, EndTuple['length']]>>
+			? CollectPositiveRange<Prefix, EndTuple, TupleMin<[Step, EndTuple['length']]>>
 			: never
 	: never;
 
+// An index table pays for itself on wide ranges with many steps. Sparse ranges can finish sooner with arithmetic.
+type IsDenseSteppedRange<Prefix extends UnknownArray, Extent extends UnknownArray, Stride extends number> =
+	[Stride, Extent] extends [2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10, readonly [...Prefix, ...TupleOf<200>, ...unknown[]]] ? true : false;
+
+type CollectPositiveRange<Prefix extends UnknownArray, EndTuple extends UnknownArray, Stride extends number> =
+	IsDenseSteppedRange<Prefix, EndTuple, Stride> extends true
+		? CollectIndexedRange<Prefix['length'], EndTuple, TupleOf<Stride>>
+		: CollectSteppedIndices<Prefix['length'], EndTuple['length'], Stride>;
+
+// Match away the first stride so each index points straight to the next index in the range.
+type CollectIndexedRange<Start extends number, EndTuple extends UnknownArray, Stride extends UnknownArray> =
+	IndexTuple<[...EndTuple, ...Stride]> extends [...Stride, ...infer NextIndices extends number[]]
+		? FollowStride<NextIndices, Start>
+		: never;
+
 // Advance the numeric index directly to avoid rebuilding a longer counter tuple on every step.
+type FollowStride<NextIndices extends number[], Current extends number, Result extends number = never> =
+	`${Current}` extends keyof NextIndices
+		? FollowStride<NextIndices, NextIndices[Current], Result | Current>
+		: Result;
+
 type CollectSteppedIndices<Current extends number, End extends number, Stride extends number, Result extends number = never> =
 	PositiveNumericStringGt<`${End}`, `${Current}`> extends true
 		? CollectSteppedIndices<NonNegativeIntegerSum<Current, Stride>, End, Stride, Result | Current>
