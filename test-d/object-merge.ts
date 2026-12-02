@@ -1,5 +1,6 @@
 import {expectTypeOf} from 'nz';
 import type {ObjectMerge} from '../source/object-merge.d.ts';
+import type {DigitCharacter} from '../source/characters.d.ts';
 import type {Tagged} from '../source/tagged.d.ts';
 
 declare const sym: unique symbol;
@@ -375,3 +376,10 @@ expectTypeOf<ObjectMerge<{value: number}, AnnotatedMap | {name: string}>>().toBe
 
 // Collection-valued fields remain intact when the outer records are merged.
 expectTypeOf<ObjectMerge<{cache: AnnotatedMap}, {cache?: AnnotatedWeakMap}>>().toBe<{cache: AnnotatedMap | AnnotatedWeakMap}>();
+
+// Optional overrides of named properties keep either complete value, without keeping readonly.
+type ConfigRoute = `${DigitCharacter}${DigitCharacter}${'a' | 'b' | 'c'}`;
+type InitialRouteConfig = {readonly [Name in ConfigRoute as `route-${Name}`]: {id: Name; enabled: false}};
+type RouteOverrides = {readonly [Name in ConfigRoute as `route-${Name}`]?: {id: Name; enabled: true}};
+expectTypeOf<ObjectMerge<InitialRouteConfig, RouteOverrides>>()
+	.toBe<{[Name in ConfigRoute as `route-${Name}`]: {id: Name; enabled: false} | {id: Name; enabled: true}}>();

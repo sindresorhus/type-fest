@@ -100,19 +100,35 @@ export type ObjectMerge<First extends object, Second extends object> =
 						? unknown
 						: Second extends UnknownCollection
 							? unknown
-							: _ObjectMerge<
-								First,
-								Second,
-								NormalizedLiteralKeys<First>,
-								NormalizedLiteralKeys<Second>,
-								Required<First>,
-								Required<Second>
-							>
+							: [keyof PickIndexSignature<First> | keyof PickIndexSignature<Second>] extends [never]
+								? MergeDeclaredProperties<First, Second>
+								: _ObjectMerge<
+									First,
+									Second,
+									NormalizedLiteralKeys<First>,
+									NormalizedLiteralKeys<Second>,
+									Required<First>,
+									Required<Second>
+								>
 					: never // Should never happen
 				: never; // Should never happen
 		}>;
 		ifAny: First & Second;
 	}>;
+
+// A required source property replaces the destination. An optional source property adds its declared value to an existing destination.
+type MergeDeclaredProperties<
+	First extends object,
+	Second extends object,
+	RequiredSecondKeys = KeyAliases<RequiredKeysOf<Second>>,
+> = SimplifyObject<{
+	-readonly [Key in keyof Second as Key extends KeyAliases<keyof First>
+		? Key extends RequiredSecondKeys ? Key : never
+		: Key]: Second[Key];
+} & {
+	-readonly [Key in keyof First as Key extends RequiredSecondKeys ? never : Key]:
+	First[Key] | Required<Second>[Extract<keyof Second, KeyAliases<Key>>];
+}>;
 
 type _ObjectMerge<
 	First extends object,
