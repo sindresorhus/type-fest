@@ -151,8 +151,9 @@ export const jsdocCodeblocksProcessor = {
 					start = lineStart;
 				}
 
-				// The resulting code must not close its JSDoc, including a terminator joined at a replacement boundary.
-				if ((originalCode.slice(0, start) + fix.text + originalCode.slice(end)).includes('*/')) {
+				// The original code cannot contain a JSDoc terminator. Check the fix and the one character on either side.
+				const replacement = originalCode.slice(Math.max(start - 1, 0), start) + fix.text + (originalCode[end] ?? '');
+				if (replacement.includes('*/')) {
 					return;
 				}
 

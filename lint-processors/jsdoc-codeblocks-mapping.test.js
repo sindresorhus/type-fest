@@ -7,6 +7,26 @@ import {jsdocCodeblocksProcessor} from './jsdoc-codeblocks.js';
 
 const stylisticPlugin = xoConfig.find(configuration => configuration.plugins?.['@stylistic']).plugins['@stylistic'];
 
+test('fixes and suggestions cannot add a JSDoc terminator at either replacement boundary', () => {
+	const filename = 'test-terminator-boundaries.d.ts';
+	const code = ['/**', '\t```ts', '\tconst text = \'* safe /\';', '\t```', '*/', 'export type Example = string;'].join('\n');
+	const [, virtual] = jsdocCodeblocksProcessor.preprocess(code, filename);
+	const asterisk = virtual.text.indexOf('*');
+	const slash = virtual.text.indexOf('/');
+	const replacements = [
+		{range: [asterisk + 1, asterisk + 1], text: '/'},
+		{range: [slash, slash], text: '*'},
+		{range: [asterisk + 1, slash], text: ''},
+		{range: [asterisk + 1, slash], text: '*/'},
+	];
+	const fixes = replacements.map(fix => ({
+		ruleId: 'test/replacement', severity: 2, message: 'Replace text.', line: 1, column: 1,
+		fix: structuredClone(fix), suggestions: [{desc: 'Replace text.', fix: structuredClone(fix)}],
+	}));
+	const mapped = jsdocCodeblocksProcessor.postprocess([[], fixes], filename);
+	assert.deepEqual(mapped.map(({fix, suggestions}) => ({fix, suggestions})), Array.from({length: replacements.length}, () => ({fix: undefined, suggestions: []})));
+});
+
 for (const newline of ['\n', '\r\n']) {
 	const lineEndingName = newline === '\n' ? 'LF' : 'CRLF';
 	for (const {name, range, text} of [
