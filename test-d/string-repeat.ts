@@ -176,3 +176,9 @@ expectTypeOf<StringRepeat<'x', Tagged<RepeatCount, 'Count'>>>().toBe<'xx' | 'xxx
 function _readRepeatedNumericUnion<Count extends number>(value: StringRepeat<'x', Count | 2>): string {
 	return value;
 }
+
+// An impossible input stays impossible, even when the count would produce an empty string.
+expectTypeOf<StringRepeat<never, -0.5>>().toBe<never>();
+expectTypeOf<StringRepeat<Tagged<never, 'Text'>, 1e-7>>().toBe<never>();
+expectTypeOf<StringRepeat<never, -1 | 0 | 1e-7 | 2>>().toBe<never>();
+expectTypeOf<StringRepeat<never, any>>().toBe<never>();
