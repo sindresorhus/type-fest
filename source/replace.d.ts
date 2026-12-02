@@ -2,6 +2,7 @@ import type {WhitespaceCharacter} from './whitespace-character.d.ts';
 import type {UnwrapBrandedPrimitive} from './unwrap-branded-primitive.d.ts';
 import type {ApplyDefaultOptions} from './apply-default-options.d.ts';
 import type {IsStringLiteral} from './is-string-literal.d.ts';
+import type {ReplaceLiteralMatches} from './internal/string.d.ts';
 
 export type ReplaceOptions = {
 	/**
@@ -112,27 +113,12 @@ type _Replace<
 						// An unknown part can contain an earlier match, so pattern inference cannot predict the replaced output.
 						? IsStringLiteral<Input> extends true
 							// The string intersection starts a fresh recursion budget while preserving the string return constraint.
-							? _ReplaceLiteralSearch<Input, Search, Replacement, All, ''> & string
+							? ReplaceLiteralMatches<Input, Search, Replacement, All> & string
 							: string
 						: never
 					: _ReplaceNonLiteralSearch<Input, Search, Replacement, All, ''>
 		: never
 	: never;
-
-// The input is already a literal, so consume up to two matches per step without repeating the boundary checks.
-type _ReplaceLiteralSearch<
-	Input extends string,
-	Search extends string,
-	Replacement extends string,
-	All extends boolean,
-	Accumulator extends string,
-> = Input extends `${infer Head}${Search}${infer Tail}`
-	? All extends true
-		? Tail extends `${infer Middle}${Search}${infer Rest}`
-			? _ReplaceLiteralSearch<Rest, Search, Replacement, All, `${Accumulator}${Head}${Replacement}${Middle}${Replacement}`>
-			: `${Accumulator}${Head}${Replacement}${Tail}`
-		: `${Head}${Replacement}${Tail}`
-	: `${Accumulator}${Input}`;
 
 /**
 Replaces a non-literal `Search`, like `${number}` or `Uppercase<string>`, by checking whether `Input` starts with it at each character. The pattern in `_Replace` cannot do this, because TypeScript infers an empty head and then fails to match the rest. Literal searches skip this, because walking one character at a time limits the input length.

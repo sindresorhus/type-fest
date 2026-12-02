@@ -148,6 +148,8 @@ expectTypeOf<JsonPointer<{'a/b': {'': string}}>>().toBe<'' | '/a~1b' | '/a~1b/'>
 // A long key with many escaped characters does not hit the recursion limit.
 expectTypeOf<JsonPointer<Record<StringRepeat<'~', 100>, string>>>().toBe<'' | `/${StringRepeat<'~0', 100>}`>();
 expectTypeOf<JsonPointer<Record<StringRepeat<'/', 100>, string>>>().toBe<'' | `/${StringRepeat<'~1', 100>}`>();
+expectTypeOf<JsonPointer<Record<`start${StringRepeat<'~/', 400>}end`, number>>>().toBe<'' | `/start${StringRepeat<'~0~1', 400>}end`>();
+expectTypeOf<JsonPointer<Record<`part/${number}~/last`, boolean>>>().toBe<'' | `/part~1${number}~0~1last`>();
 // An unescaped slash or tilde names a different key.
 expectTypeOf<'/a/b'>().not.toBeAssignableTo<JsonPointer<{'a/b': string}>>();
 expectTypeOf<'/a~1b'>().toBeAssignableTo<JsonPointer<{'a/b': string}>>();

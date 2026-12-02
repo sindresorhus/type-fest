@@ -244,4 +244,25 @@ type FixPathSquareBrackets<Path extends string, Result extends string = ''> =
 			? FixPathSquareBrackets<`[${Middle}]${Tail}`, `${Result}${Head}.`>
 			: `${Result}${Path}`;
 
+/**
+Replace known occurrences of a non-empty literal search, without widening template placeholders.
+
+Consume up to four matches per step without repeating the boundary checks.
+*/
+export type ReplaceLiteralMatches<
+	Input extends string,
+	Search extends string,
+	Replacement extends string,
+	All extends boolean = true,
+	Accumulator extends string = '',
+> = Input extends `${infer Head}${Search}${infer Tail}`
+	? All extends true
+		? Tail extends `${infer Middle}${Search}${infer Rest}`
+			? Rest extends `${infer Third}${Search}${infer Fourth}${Search}${infer Remaining}`
+				? ReplaceLiteralMatches<Remaining, Search, Replacement, All, `${Accumulator}${Head}${Replacement}${Middle}${Replacement}${Third}${Replacement}${Fourth}${Replacement}`>
+				: ReplaceLiteralMatches<Rest, Search, Replacement, All, `${Accumulator}${Head}${Replacement}${Middle}${Replacement}`>
+			: `${Accumulator}${Head}${Replacement}${Tail}`
+		: `${Head}${Replacement}${Tail}`
+	: `${Accumulator}${Input}`;
+
 export {};

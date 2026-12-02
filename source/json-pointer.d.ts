@@ -1,5 +1,5 @@
 import type {UnknownCollection} from './unknown-collection.d.ts';
-import type {NonRecursiveType, KeyToString} from './internal/index.d.ts';
+import type {NonRecursiveType, KeyToString, ReplaceLiteralMatches} from './internal/index.d.ts';
 import type {ApplyDefaultOptions} from './apply-default-options.d.ts';
 import type {GreaterThan} from './greater-than.d.ts';
 import type {IsAny} from './is-any.d.ts';
@@ -151,24 +151,7 @@ type _JsonPointerSuffix<Value, Options extends Required<JsonPointerOptions>, Cur
 /**
 Escape a reference token as RFC 6901 requires: `~` becomes `~0`, then `/` becomes `~1`. A wide token, like `string` or the placeholder in a template literal, is kept as it is, because its matches cannot be determined.
 */
-type EscapeJsonPointerToken<Token extends string> = EscapeJsonPointerSlash<EscapeJsonPointerTilde<Token>>;
-
-/**
-Escape `~` as `~0`. Runs before {@link EscapeJsonPointerSlash}, because escaping `/` first would turn its `~1` output into `~01`.
-*/
-// The escaped part is kept in `Result`, so the recursion is in tail position and a long key does not hit the recursion limit.
-type EscapeJsonPointerTilde<Token extends string, Result extends string = ''> =
-	Token extends `${infer Head}~${infer Tail}`
-		? EscapeJsonPointerTilde<Tail, `${Result}${Head}~0`>
-		: `${Result}${Token}`;
-
-/**
-Escape `/` as `~1`. Runs after {@link EscapeJsonPointerTilde}.
-*/
-// The escaped part is kept in `Result`, so the recursion is in tail position and a long key does not hit the recursion limit.
-type EscapeJsonPointerSlash<Token extends string, Result extends string = ''> =
-	Token extends `${infer Head}/${infer Tail}`
-		? EscapeJsonPointerSlash<Tail, `${Result}${Head}~1`>
-		: `${Result}${Token}`;
+// Run the tilde pass first, because escaping `/` first would turn its `~1` output into `~01`. The matcher uses tail recursion to preserve long keys.
+type EscapeJsonPointerToken<Token extends string> = ReplaceLiteralMatches<ReplaceLiteralMatches<Token, '~', '~0'>, '/', '~1'>;
 
 export {};

@@ -304,3 +304,7 @@ expectTypeOf<Replace<`\u{180E}${number}\u{200B}`, `${number}`, 'N'>>().toBe<'\u{
 expectTypeOf<Replace<`\u{2060}${number}\0`, `${number}`, 'N'>>().toBe<'\u{2060}N\0'>();
 expectTypeOf<Replace<`id\t${number}` | `name\u{A0}${number}`, `${number}`, 'N'>>().toBe<'id\tN' | 'name\u{A0}N'>();
 expectTypeOf<Replace<Tagged<`\u{FEFF}${number}\u{3000}`, 'Text'>, Tagged<`${number}`, 'Search'>, 'N'>>().toBe<'\u{FEFF}N\u{3000}'>();
+
+// A repeated literal match stays within the compiler budget and keeps both boundary fragments.
+type LongMatchInput = `first:${StringRepeat<'ab-', 2600>}:last`;
+expectTypeOf<Replace<LongMatchInput, 'ab', 'R', {all: true}>>().toBe<`first:${StringRepeat<'R-', 2600>}:last`>();
