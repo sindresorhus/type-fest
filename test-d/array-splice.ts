@@ -358,6 +358,7 @@ expectTypeOf<ArraySplice<[1, 2, 3], 1, never>>().toBe<never>();
 expectTypeOf<ArraySplice<readonly [1, ...string[]], 0, never, [2]>>().toBe<never>();
 expectTypeOf<ArraySplice<[1, 2], number, never>>().toBe<never>();
 expectTypeOf<ArraySplice<any, any, never>>().toBe<never>();
+expectTypeOf<['old', 0]>().toBeAssignableTo<ArraySplice<any, 3, 0, [0]>>();
 expectTypeOf<ArraySplice<readonly [1, 2, 3, 4], 1, 0 | 2>>().toBe<readonly [1, 2, 3, 4] | readonly [1, 4]>();
 expectTypeOf<ArraySplice<readonly [1, 2, 3], -2, any>>().toBe<ReadonlyArray<1 | 2 | 3>>();
 

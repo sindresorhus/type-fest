@@ -4,6 +4,7 @@ import type {MaxLength, SplitLeadingRequiredChunks} from './internal/array.d.ts'
 import type {TupleOf} from './tuple-of.d.ts';
 import type {IsReadonlyArray} from './is-readonly-array.d.ts';
 import type {UnknownArray} from './unknown-array.d.ts';
+import type {IsAny} from './is-any.d.ts';
 import type {If} from './if.d.ts';
 import type {ExtractRestElement} from './extract-rest-element.d.ts'; // For `@link`
 import type {ExcludeRestElement} from './exclude-rest-element.d.ts'; // For `@link`
@@ -94,9 +95,27 @@ export type _SplitOnRestElement<
 	// A required fixed tuple has no rest or optional modifier to resolve, so copy it without traversal. Inspect a copy so an array length refinement does not look like a fixed tuple.
 	: [...Array_]['length'] extends MaxLength<[...Array_]>
 		? [[...Array_], [], []]
-		: SplitOnRestElementImplementation<Array_, Options> & {};
+		// A fixed tuple needs no rest traversal when its copy preserves its shape.
+		: [...Array_] extends Array_
+			? [Options['preserveOptionalModifier'] extends false ? RequireTuplePositions<[...Array_]> : [...Array_], [], []]
+			: SplitOnRestElementImplementation<Array_, Options> & {};
 
-type SuffixChunk = TupleOf<25>;
+/**
+Read optional positions by their declared values. Boxing keeps a declared `undefined` when the tuple's optional flags are removed.
+*/
+type RequireTuplePositions<Array_ extends UnknownArray> = UnboxTuplePositions<{
+	[Key in keyof Array_]-?: [{} extends Pick<Array_, Key> ? ReadOptionalTupleValue<Required<Pick<Array_, Key>>[Key]> : Array_[Key]];
+}>;
+
+// Preserve the optional tuple inference used by the traversal for an optional `never` position.
+type ReadOptionalTupleValue<Value> = Value | ([Value] extends [never] ? undefined : never);
+
+type UnboxTuplePositions<Array_ extends UnknownArray> = {
+	[Key in keyof Array_]: Array_[Key] extends [infer Value] ? Value : never;
+};
+
+type FixedChunk = TupleOf<25>;
+type OptionalPrefixChunk = Partial<FixedChunk>;
 
 /**
 Walks tuple positions to separate a rest element and preserve or remove optional modifiers.
@@ -112,28 +131,33 @@ type SplitOnRestElementImplementation<
 		? Array_ extends readonly [infer First, infer Second, infer Third, infer Fourth, infer Fifth, ...infer Rest]
 			// Required positions need no optional-modifier checks, so append five at once.
 			? SplitOnRestElementImplementation<Rest, Options, [...HeadAcc, First, Second, Third, Fourth, Fifth], TailAcc>
-			: Array_ extends readonly [(infer First)?, ...infer Rest]
-				? SplitOnRestElementImplementation<
-					Rest, Options,
-					[
-						...HeadAcc,
-						// A tuple allows fewer than one element only when its first element is optional. Written in exactly this shape because equivalent ones, such as `[] extends Array_`, are several times slower.
-						...Array_ extends readonly [unknown, ...unknown[]]
-							? [First]
-							: Options['preserveOptionalModifier'] extends false
-								? [First] // Optional inference preserves explicitly declared `undefined`.
-								: [First?],
-					],
-					TailAcc
-				> // Accumulate elements that are present before the rest element.
-				: never // Should never happen, since `[(infer First)?, ...infer Rest]` is a top-type for arrays.
+			// Read a block of declared positions when some may be optional. `any` has no declared positions.
+			: [IsAny<Array_>, '24', Array_, [...Array_]] extends [false, keyof Array_, readonly [...OptionalPrefixChunk, ...infer Remaining], Array_]
+				? Array_ extends readonly [...infer Prefix extends OptionalPrefixChunk, ...unknown[]]
+					? SplitOnRestElementImplementation<Remaining, Options, [...HeadAcc, ...(Options['preserveOptionalModifier'] extends false ? RequireTuplePositions<Prefix> : Prefix)], TailAcc>
+					: never
+				: Array_ extends readonly [(infer First)?, ...infer Rest]
+					? SplitOnRestElementImplementation<
+						Rest, Options,
+						[
+							...HeadAcc,
+							// A tuple allows fewer than one element only when its first element is optional. Written in exactly this shape because equivalent ones, such as `[] extends Array_`, are several times slower.
+							...Array_ extends readonly [unknown, ...unknown[]]
+								? [First]
+								: Options['preserveOptionalModifier'] extends false
+									? [First] // Optional inference preserves explicitly declared `undefined`.
+									: [First?],
+						],
+						TailAcc
+					> // Accumulate elements that are present before the rest element.
+					: never // Should never happen, since `[(infer First)?, ...infer Rest]` is a top-type for arrays.
 		// Enters this branch, if `Array_` is empty (e.g., []),
 		// or `Array_` contains no non-rest elements preceding the rest element (e.g., `[...string[]]` or `[...string[], string]`).
 		// Read chunks only if the input has enough suffix positions and a copy keeps its shape.
-		: [Array_, [...Array_]] extends [readonly [...unknown[], ...SuffixChunk], Array_]
-			? Array_ extends readonly [...infer Rest, ...SuffixChunk]
+		: [Array_, [...Array_]] extends [readonly [...unknown[], ...FixedChunk], Array_]
+			? Array_ extends readonly [...infer Rest, ...FixedChunk]
 				// Infer the fixed suffix separately so the compiler can use its known length.
-				? Array_ extends readonly [...unknown[], ...infer Suffix extends SuffixChunk]
+				? Array_ extends readonly [...unknown[], ...infer Suffix extends FixedChunk]
 					? SplitOnRestElementImplementation<Rest, Options, HeadAcc, [...Suffix, ...TailAcc]>
 					: never
 				: never

@@ -122,6 +122,10 @@ expectTypeOf<ExtractRestElement<readonly [1, 2, 3, 4, 5, (Date | undefined)?, ..
 type LongCallbackArguments = readonly [...TupleOf<750, 'before'>, ...Array<{id: string}>, ...TupleOf<753, 'after'>];
 expectTypeOf<ExtractRestElement<LongCallbackArguments>>().toBe<{id: string}>();
 
+// Optional prefixes can be skipped in blocks without taking values from the rest.
+type OptionalCallbackArguments = readonly [enabled: boolean, filter?: string | undefined, ...flags: Partial<TupleOf<1100, number>>, ...patterns: RegExp[]];
+expectTypeOf<ExtractRestElement<OptionalCallbackArguments>>().toBe<RegExp>();
+
 // A long suffix cannot count as part of a short fixed prefix.
 expectTypeOf<ExtractRestElement<readonly [...TupleOf<5, 'before'>, ...number[], ...TupleOf<52, 'after'>]>>().toBe<number>();
 

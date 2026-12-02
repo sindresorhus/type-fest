@@ -83,11 +83,28 @@ expectTypeOf<SplitOnRestElement<readonly [never, any, unknown, undefined]>>().to
 expectTypeOf<SplitOnRestElement<[1, 2], {preserveOptionalModifier: false}>>().toBe<[[1, 2], [], []]>();
 expectTypeOf<SplitOnRestElement<string[] & {length: 3}>>().toBe<[[], string[], []]>();
 expectTypeOf<SplitOnRestElement<TupleOf<500, 'value'>>>().toBe<[TupleOf<500, 'value'>, [], []]>();
+
+// A wide fixed tuple can preserve or remove optional modifiers without a position-by-position split.
+type WideOptionalFields = readonly [key: 'start', onError?: () => void, value?: 1 | undefined, ...fields: Partial<TupleOf<1200, 0>>];
+expectTypeOf<SplitOnRestElement<WideOptionalFields>>().toBe<readonly [[...WideOptionalFields], [], []]>();
+expectTypeOf<SplitOnRestElement<WideOptionalFields, {preserveOptionalModifier: false}>>()
+	.toBe<readonly [['start', () => void, 1 | undefined, ...TupleOf<1200, 0>], [], []]>();
+expectTypeOf<SplitOnRestElement<[never, never?], {preserveOptionalModifier: false}>>().toBe<[[never, undefined], [], []]>();
+
+// A wide optional prefix is also split when the tuple ends with a rest element.
+type WideOptionalFieldsWithRest = readonly [...WideOptionalFields, ...RegExp[]];
+expectTypeOf<SplitOnRestElement<WideOptionalFieldsWithRest>>().toBe<readonly [[...WideOptionalFields], RegExp[], []]>();
+expectTypeOf<SplitOnRestElement<WideOptionalFieldsWithRest, {preserveOptionalModifier: false}>>()
+	.toBe<readonly [['start', () => void, 1 | undefined, ...TupleOf<1200, 0>], RegExp[], []]>();
 // @ts-expect-error The input must be an array.
 type UnknownSplitInput = SplitOnRestElement<unknown>;
 
 function _makeRequiredParts<Value, Options extends {preserveOptionalModifier?: boolean}>(value: Value): SplitOnRestElement<readonly [Value, Value], Options> {
 	return [[value, value], [], []];
+}
+
+function _constructRequiredPosition<Value>(value: Value): SplitOnRestElement<readonly [0, Value?], {preserveOptionalModifier: false}>[0][1] {
+	return value;
 }
 
 declare const requiredParts: SplitOnRestElement<readonly [1, 2]>;

@@ -173,6 +173,7 @@ expectTypeOf<ArraySlice<unknown[], -1>>().toBe<unknown[]>();
 expectTypeOf<ArraySlice<any[], -2>>().toBe<any[]>();
 expectTypeOf<ArraySlice<readonly any[], -2, -1>>().toBe<readonly any[]>();
 expectTypeOf<ArraySlice<any, -2>>().toBe<any[]>();
+expectTypeOf<ArraySlice<any, 3>>().toBe<unknown[]>();
 expectTypeOf<ArraySlice<[1, 2, ...string[]], -2, -1>>().toBe<Array<string | 1 | 2>>();
 expectTypeOf<ArraySlice<[...string[], 1, 2], -2>>().toBe<Array<string | 1 | 2>>();
 expectTypeOf<ArraySlice<readonly [1, ...string[]], -1>>().toBe<ReadonlyArray<string | 1>>();

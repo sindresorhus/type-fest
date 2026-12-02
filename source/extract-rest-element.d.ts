@@ -30,8 +30,8 @@ type T4 = ExtractRestElement<[number, string]>;
 */
 export type ExtractRestElement<Array_ extends UnknownArray> = IfNotAnyOrNever<Array_, {ifNot: ExtractRestElementImplementation<Array_>}>;
 
-// Add these to the usual five-position match when a fixed side is wide enough.
-type AdditionalFixedPositions = TupleOf<45>;
+// Peel this many declared positions at once when a fixed side is wide enough.
+type FixedChunk = TupleOf<50>;
 
 /**
 Peel fixed positions without building the unused tuple parts or their optional and readonly modifiers.
@@ -40,22 +40,22 @@ type ExtractRestElementImplementation<Array_ extends UnknownArray> = Array_ exte
 	// A fixed-length copy has no rest element to find. Copying first keeps ordinary array length refinements on the traversal path.
 	? number extends [...Array_]['length']
 		? '0' extends keyof Array_
-			// Skip required positions without constructing the discarded prefix.
-			? Array_ extends readonly [unknown, unknown, unknown, unknown, unknown, ...infer Rest]
-				? ExtractRestElementImplementation<
-					// Positions after the rest element cannot count towards a prefix chunk.
-					'44' extends keyof Rest
-						? Rest extends readonly [...AdditionalFixedPositions, ...infer Remaining] ? Remaining : Rest
-						: Rest
-				>
-				: Array_ extends readonly [unknown?, ...infer Rest]
+			// Positions after the rest element cannot count towards a prefix chunk.
+			? ['49', Array_] extends [keyof Array_, readonly [...Partial<FixedChunk>, ...infer Rest]]
+				? ExtractRestElementImplementation<Rest>
+				// Skip required positions without constructing the discarded prefix.
+				: Array_ extends readonly [unknown, unknown, unknown, unknown, unknown, ...infer Rest]
 					? ExtractRestElementImplementation<Rest>
-					: never // Should never happen, since the first fixed element can always be matched.
-			: Array_ extends readonly [...infer Rest, unknown, unknown, unknown, unknown, unknown]
-				? ExtractRestElementImplementation<Rest extends readonly [...infer Remaining, ...AdditionalFixedPositions] ? Remaining : Rest>
-				: Array_ extends readonly [...infer Rest, unknown]
+					: Array_ extends readonly [unknown?, ...infer Rest]
+						? ExtractRestElementImplementation<Rest>
+						: never // Should never happen, since the first fixed element can always be matched.
+			: Array_ extends readonly [...infer Rest, ...FixedChunk]
+				? ExtractRestElementImplementation<Rest>
+				: Array_ extends readonly [...infer Rest, unknown, unknown, unknown, unknown, unknown]
 					? ExtractRestElementImplementation<Rest>
-					: Array_[number]
+					: Array_ extends readonly [...infer Rest, unknown]
+						? ExtractRestElementImplementation<Rest>
+						: Array_[number]
 		: never
 	: never;
 
