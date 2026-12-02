@@ -68,6 +68,7 @@ expectTypeOf<ArrayFlat<LongTuple<300>>['length']>().toBe<300>();
 
 type WideRows = readonly [['header'], ...TupleOf<1200, readonly [readonly ['reading']]>, ['checksum']];
 expectTypeOf<ArrayFlat<WideRows>>().toBe<readonly ['header', ...TupleOf<1200, readonly ['reading']>, 'checksum']>();
+expectTypeOf<ArrayFlat<readonly [WideRows], 3>>().toBe<readonly ['header', ...TupleOf<1200, 'reading'>, 'checksum']>();
 
 // Tuples that need no flattening preserve every position and the outer readonly.
 type FlatPositions = IndexTuple<TupleOf<500>>;
@@ -221,6 +222,8 @@ type WideOptionalTuple = readonly [
 ];
 expectTypeOf<ArrayFlat<WideOptionalTuple>>()
 	.toBe<readonly [...rows: TupleOf<997, 1>, boundary: 2, ...optional: Array<3 | 4 | undefined>]>();
+expectTypeOf<ArrayFlat<[WideOptionalTuple], 2>>()
+	.toBe<[...rows: TupleOf<997, 1>, boundary: 2, ...optional: Array<3 | 4 | undefined>]>();
 
 function _genericFlattenDepth<Value extends readonly unknown[], Depth extends number>(value: ArrayFlat<Value, Depth>): readonly unknown[] {
 	return value;

@@ -54,15 +54,7 @@ type ArrayFlatImplementation<Array_ extends UnknownArray, Depth extends number> 
 						// Copy when no element needs flattening and no optional position needs conversion to a rest element.
 						: [unknown extends Array_[number] ? true : false, Extract<Array_[number], UnknownArray>, [...Array_]] extends [false, never, Required<Array_>]
 							? [...Array_]
-							// Inferring the result with an array constraint lets TypeScript use that constraint for a generic `Array_`, instead of expanding the recursion without end.
-							: ('499' extends keyof Array_
-								? FlattenWideArray<Array_, Subtract<Depth, 1>>
-								: Array_ extends readonly [...unknown[], ...TupleOf<500>]
-									? FlattenWideArray<Array_, Subtract<Depth, 1>>
-									: SpreadElements<Array_, Subtract<Depth, 1>>
-							) extends infer Result extends unknown[]
-								? Result
-								: never // Should never happen
+							: SpreadArray<Array_, Subtract<Depth, 1>>
 					: never // Should never happen
 		// Only the outer array keeps its `readonly` modifier. Nested readonly arrays are spread into it.
 		) extends infer Result extends unknown[]
@@ -70,6 +62,19 @@ type ArrayFlatImplementation<Array_ extends UnknownArray, Depth extends number> 
 			: never // Should never happen
 		: never; // Should never happen
 }>;
+
+/**
+Spreads wide tuples in chunks at every nesting level.
+
+Inferring the result with an array constraint lets TypeScript use that constraint for a generic `Array_`, instead of expanding the recursion without end.
+*/
+type SpreadArray<Array_ extends UnknownArray, Depth extends number> = (
+	'499' extends keyof Array_
+		? FlattenWideArray<Array_, Depth>
+		: Array_ extends readonly [...unknown[], ...TupleOf<500>]
+			? FlattenWideArray<Array_, Depth>
+			: SpreadElements<Array_, Depth>
+) extends infer Result extends unknown[] ? Result : never;
 
 /**
 Flattens tuples with at least 500 fixed positions on one side in chunks when the inferred elements reconstruct the input.
@@ -171,7 +176,7 @@ type FlattenElement<Element, Depth extends number> =
 						// At the final level, copy when the spread keeps every required position; optional elements still need the traversal that turns them into a rest element.
 						? [Depth, [...Element]] extends [0, Required<Element>]
 							? [...Element]
-							: SpreadElements<Element, Subtract<Depth, 1>>
+							: SpreadArray<Element, Subtract<Depth, 1>>
 						: never);
 
 export {};
