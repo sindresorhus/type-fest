@@ -1,8 +1,13 @@
+import type {ReadPositions, SplitOptionalTuple} from './internal/array.d.ts';
+import type {RequiredKeepUndefined} from './required-keep-undefined.d.ts';
 import type {AnyFunction} from './basic.d.ts';
 import type {JoinOverloads} from './internal/function.d.ts';
 import type {IfNotAnyOrNever} from './internal/type.d.ts';
 import type {IsAny} from './is-any.d.ts';
 import type {Overloads} from './overloads.d.ts';
+import type {_SplitOnRestElement} from './split-on-rest-element.d.ts';
+import type {Subtract} from './subtract.d.ts';
+import type {TupleOf} from './tuple-of.d.ts';
 import type {UnknownArray} from './unknown-array.d.ts';
 import type {Curry} from './curry.d.ts'; // For `@link`
 
@@ -84,16 +89,64 @@ Distributes over unions of parameter tuples.
 type RemainingParameters<Parameters extends UnknownArray, Arguments extends UnknownArray> = IsAny<Parameters> extends true
 	? any[]
 	: Parameters extends unknown
+		? '99' extends keyof Arguments
+			? number extends Arguments['length']
+				? WalkArguments<Parameters, Arguments>
+				: Arguments extends Required<Arguments>
+					? ApplyWideArguments<Parameters, Arguments>
+					: WalkArguments<Parameters, Arguments>
+			: WalkArguments<Parameters, Arguments>
+		: never;
+
+type ApplyWideArguments<Parameters extends UnknownArray, Arguments extends UnknownArray> = number extends Parameters['length']
+	// Use the original tuple when all arguments fit in its fixed prefix.
+	? `${Subtract<Arguments['length'], 1>}` extends keyof Parameters
+		? ApplyRequiredPrefix<Parameters, Arguments>
+		: ApplyWideRest<Parameters, Arguments>
+	: ApplyRequiredPrefix<Parameters, Arguments>;
+
+// A wide argument list can reach a trailing rest. Compare every position so an `any` argument cannot hide a mismatch elsewhere.
+type ApplyWideRest<Parameters extends UnknownArray, Arguments extends UnknownArray> = _SplitOnRestElement<Parameters, {preserveOptionalModifier: true}> extends [
+	infer Prefix extends UnknownArray,
+	infer Rest extends UnknownArray,
+	infer Suffix extends UnknownArray,
+]
+	? Suffix extends []
+		// Supplied optional parameters accept `undefined`, and the rest starts after the last declared position.
+		? Arguments extends readonly [
+			...(Prefix extends Required<Prefix> ? Prefix : RequiredKeepUndefined<Prefix>),
+			...TupleOf<Subtract<Arguments['length'], Required<Prefix>['length']>, Rest[number]>,
+		]
+			? Prefix extends [] ? Parameters : Rest
+			: never
+		: never
+	: never;
+
+// Read the applied positions by index; inferring them from an open remainder can lose fixed parameter types.
+type ApplyRequiredPrefix<Parameters extends UnknownArray, Arguments extends UnknownArray, Positions extends UnknownArray = Readonly<TupleOf<Arguments['length']>>> =
+	Parameters extends readonly [...Positions, ...infer Remaining]
+		? [Arguments] extends [ReadPositions<Positions, Parameters>] ? Remaining : never
+		: SplitOptionalTuple<Parameters, Arguments['length']> extends infer Parts
+			? [Parts] extends [never]
+				? WalkArguments<Parameters, Arguments>
+				: Parts extends [infer Prefix extends UnknownArray, infer Remaining extends UnknownArray]
+					? [Arguments] extends [Readonly<RequiredKeepUndefined<Prefix>>] ? Remaining : never
+					: never
+			: never;
+
+type WalkArguments<Parameters extends UnknownArray, Arguments extends UnknownArray> = IsAny<Parameters> extends true
+	? any[]
+	: Parameters extends unknown
 		? Arguments extends readonly [infer Argument, ...infer RestArguments]
 			? Parameters extends readonly [infer Parameter, ...infer RestParameters]
-				? [Argument] extends [Parameter] ? RemainingParameters<RestParameters, RestArguments> : never
+				? [Argument] extends [Parameter] ? WalkArguments<RestParameters, RestArguments> : never
 				: '0' extends keyof Parameters // An optional parameter. This excludes empty parameter lists, rest parameters, and leading rest elements.
 					? Parameters extends readonly [(infer Parameter)?, ...infer RestParameters]
-						? [Argument] extends [Parameter | undefined] ? RemainingParameters<RestParameters, RestArguments> : never
+						? [Argument] extends [Parameter | undefined] ? WalkArguments<RestParameters, RestArguments> : never
 						: never
 					: Parameters extends ReadonlyArray<infer Parameter>
 						? Parameter[] extends Parameters // A rest parameter, which keeps accepting arguments. This excludes leading rest elements.
-							? [Argument] extends [Parameter] ? RemainingParameters<Parameters, RestArguments> : never
+							? [Argument] extends [Parameter] ? WalkArguments<Parameters, RestArguments> : never
 							: never
 						: never
 			: Arguments extends readonly [] ? Parameters : never

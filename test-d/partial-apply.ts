@@ -1,5 +1,6 @@
 import {expectTypeOf} from 'nz';
-import type {AnyFunction, PartialApply, UnknownArray} from '../index.d.ts';
+import type {AnyFunction, PartialApply, Tagged, UnknownArray} from '../index.d.ts';
+import type {TupleOf} from '../source/tuple-of.d.ts';
 
 type Request = (url: string, retries: number, timeout?: number) => Promise<string>;
 
@@ -181,3 +182,39 @@ expectTypeOf(logWithPrefix).toBe<(...optionalParameters: any[]) => void>();
 // Incompatible arguments make the helper return `never`.
 const invalidRequest = partial(request, 3);
 expectTypeOf(invalidRequest).toBe<never>();
+
+// Applying a wide required prefix preserves the remaining names and types and checks the final applied value.
+type AppliedColumns = TupleOf<1050, 'column'>;
+type RequestWithColumns = (...arguments_: [...columns: AppliedColumns, finalKey: 'last', deadline?: Date]) => {ready: true};
+expectTypeOf<PartialApply<RequestWithColumns, Readonly<AppliedColumns>>>().toBe<(finalKey: 'last', deadline?: Date) => {ready: true}>();
+expectTypeOf<PartialApply<RequestWithColumns, readonly [...TupleOf<1049, 'column'>, 'invalid']>>().toBe<never>();
+
+// Wide variadic signatures retain their fixed prefix checks and their remaining rest parameters.
+type VariadicColumns = TupleOf<1050, 1>;
+expectTypeOf<PartialApply<(...values: readonly number[]) => boolean, Readonly<VariadicColumns>>>().toBe<(...values: readonly number[]) => boolean>();
+expectTypeOf<PartialApply<(...values: number[]) => boolean, [any, ...TupleOf<1048, 1>, 'invalid']>>().toBe<never>();
+expectTypeOf<PartialApply<(...arguments_: [...columns: VariadicColumns, next: 'next', ...rest: boolean[]]) => 2, VariadicColumns>>().toBe<(next: 'next', ...rest: boolean[]) => 2>();
+expectTypeOf<PartialApply<(...arguments_: [key: 'row', ...rest: number[]]) => 2, ['row', ...VariadicColumns]>>().toBe<(...rest: number[]) => 2>();
+expectTypeOf<PartialApply<(...arguments_: [...columns: VariadicColumns, ...rest: boolean[], final: 'final']) => 2, [...VariadicColumns, 'final']>>().toBe<never>();
+
+// A variadic remainder cannot loosen the types of the applied fixed parameters.
+type RequiredPrefix = TupleOf<99, 1>;
+type RequiredBeforeRest = (...arguments_: [...prefix: RequiredPrefix, key: 2, ...values: number[]]) => 'done';
+type RequiredBeforeRestAndTail = (...arguments_: [...prefix: RequiredPrefix, key: 2, ...values: number[], final: 'end']) => 'done';
+expectTypeOf<PartialApply<RequiredBeforeRest, [...RequiredPrefix, 2]>>().toBe<(...values: number[]) => 'done'>();
+expectTypeOf<PartialApply<RequiredBeforeRest, [...RequiredPrefix, 3]>>().toBe<never>();
+expectTypeOf<PartialApply<RequiredBeforeRest, readonly [...RequiredPrefix, undefined]>>().toBe<never>();
+expectTypeOf<PartialApply<RequiredBeforeRestAndTail, [...RequiredPrefix, 2]>>().toBe<(...arguments_: [...values: number[], final: 'end']) => 'done'>();
+expectTypeOf<PartialApply<RequiredBeforeRestAndTail, [...RequiredPrefix, undefined]>>().toBe<never>();
+expectTypeOf<PartialApply<RequiredBeforeRest, Tagged<readonly [...RequiredPrefix, 2], 'Validated'>>>().toBe<(...values: number[]) => 'done'>();
+
+// A wide trailing rest still accepts arguments after an optional parameter.
+type RequestWithOptionalPrefix = (prefix?: string, ...values: number[]) => boolean;
+expectTypeOf<PartialApply<RequestWithOptionalPrefix, readonly [undefined, ...VariadicColumns]>>().toBe<(...values: number[]) => boolean>();
+expectTypeOf<PartialApply<RequestWithOptionalPrefix, readonly [number, ...VariadicColumns]>>().toBe<never>();
+expectTypeOf<PartialApply<RequestWithOptionalPrefix, readonly [undefined, ...VariadicColumns, 'invalid']>>().toBe<never>();
+
+// A supplied optional argument may be `undefined`, and untouched optional parameters stay optional.
+type RequestWithOptionalTail = (...arguments_: [...columns: VariadicColumns, optional?: string, untouched?: number]) => boolean;
+expectTypeOf<PartialApply<RequestWithOptionalTail, readonly [...VariadicColumns, undefined]>>().toBe<(untouched?: number) => boolean>();
+expectTypeOf<PartialApply<RequestWithOptionalTail, readonly [...VariadicColumns, 1]>>().toBe<never>();

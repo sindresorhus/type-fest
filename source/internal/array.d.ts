@@ -90,7 +90,7 @@ type ReadPrefixChunks<Array_ extends UnknownArray, Head extends UnknownArray = [
 /**
 Reads positions from the input while keeping the result a tuple.
 */
-type ReadPositions<Positions extends UnknownArray, Array_ extends UnknownArray> = {
+export type ReadPositions<Positions extends UnknownArray, Array_ extends UnknownArray> = {
 	[Key in keyof Positions]: Key extends keyof Array_ ? Array_[Key] : never;
 };
 
