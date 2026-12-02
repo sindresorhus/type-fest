@@ -1,9 +1,5 @@
+import type {SetKeyModifier} from './internal/set-key-modifier.d.ts';
 import type {KeysOfUnion} from './keys-of-union.d.ts';
-import type {CallSignatureOf, SelectedKeys, SimplifyObject, UnwrapPathBrand} from './internal/index.d.ts';
-import type {IsReadonlyArray} from './is-readonly-array.d.ts';
-import type {UnknownArray} from './unknown-array.d.ts';
-import type {IsAny} from './is-any.d.ts';
-import type {IsNever} from './is-never.d.ts';
 
 /**
 Create a type that makes the given keys optional, while keeping the remaining keys as is.
@@ -35,55 +31,6 @@ Known limitations:
 
 @category Object
 */
-export type SetOptional<BaseType, Keys extends KeysOfUnion<BaseType>> =
-	// The call signature is rebuilt per member, so a union of callables does not mix their signatures.
-	BaseType extends unknown
-		? CallSignatureOf<BaseType> & _SetOptional<BaseType, UnwrapPathBrand<Keys>>
-		: never;
-
-type _SetOptional<BaseType, Keys> =
-	BaseType extends UnknownArray // To distribute `BaseType` when it's a union type.
-		// `any` takes both branches of the array check, so its array branch is dropped to leave just the object branch.
-		? IsAny<BaseType> extends true
-			? never
-			// Returned as is, since rebuilding the array would drop non-index members, such as the tag of a `Tagged` array.
-			: IsNever<Keys> extends true
-				? BaseType
-				// Only index keys are handled as tuple elements. Other keys, such as an extra property of an augmented array, take the object branch.
-				: [Keys] extends [number | `${number}`]
-					? IsReadonlyArray<BaseType> extends true
-						? Readonly<SetArrayOptional<BaseType, Keys>>
-						: SetArrayOptional<BaseType, Keys>
-					: _SetObjectOptional<BaseType, SelectedKeys<BaseType, Keys>>
-		: _SetObjectOptional<BaseType, SelectedKeys<BaseType, Keys>>;
-
-type _SetObjectOptional<BaseType, Keys extends keyof BaseType> = SimplifyObject<
-	// Pick just the keys that are not made optional from the base type.
-	{[Key in keyof BaseType as Key extends Keys ? never : Key]: BaseType[Key]}
-	// Pick the keys that should be optional from the base type and make them optional.
-	& {[Key in keyof BaseType as Key extends Keys ? Key : never]?: BaseType[Key]}
->;
-
-/**
-Makes the tuple elements at the given indices optional, keeping the other elements as they are.
-*/
-type SetArrayOptional<
-	TArray extends UnknownArray,
-	Keys,
-	Counter extends any[] = [],
-	Accumulator extends UnknownArray = [],
-> = TArray extends unknown // To distribute `TArray` when it's a union
-	? '0' extends keyof TArray
-		? TArray extends readonly [(infer First)?, ...infer Rest]
-			// Unlike the other array loops, this one has no `any` guard above it, so the check is wrapped in tuples to stop `any` from matching both branches.
-			? [TArray] extends [readonly [unknown, ...unknown[]]]
-				? `${Counter['length']}` extends `${Keys & (string | number)}` // If the current index needs to be optional
-					? SetArrayOptional<Rest, Keys, [...Counter, any], [...Accumulator, First?]>
-					: SetArrayOptional<Rest, Keys, [...Counter, any], [...Accumulator, First]>
-				: SetArrayOptional<Rest, Keys, [...Counter, any], [...Accumulator, First?]>
-			: never // Should never happen, since `[(infer F)?, ...infer R]` is a top-type for arrays.
-		// Exit if `TArray` is empty (e.g., []), or `TArray` contains no non-rest elements preceding the rest element (e.g., `[...string[]]` or `[...string[], string]`).
-		: [...Accumulator, ...TArray]
-	: never; // Should never happen
+export type SetOptional<BaseType, Keys extends KeysOfUnion<BaseType>> = SetKeyModifier<BaseType, Keys, 'optional'>;
 
 export {};

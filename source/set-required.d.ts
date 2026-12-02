@@ -1,9 +1,5 @@
-import type {IsAny} from './is-any.d.ts';
-import type {IsNever} from './is-never.d.ts';
-import type {CallSignatureOf, SelectedKeys, SimplifyObject, UnwrapPathBrand} from './internal/index.d.ts';
-import type {IsReadonlyArray} from './is-readonly-array.d.ts';
+import type {SetKeyModifier} from './internal/set-key-modifier.d.ts';
 import type {KeysOfUnion} from './keys-of-union.d.ts';
-import type {UnknownArray} from './unknown-array.d.ts';
 
 /**
 Create a type that makes the given keys required, while keeping the remaining keys as is.
@@ -59,59 +55,6 @@ Known limitations:
 
 @category Object
 */
-export type SetRequired<BaseType, Keys extends KeysOfUnion<BaseType>> =
-	// The call signature is rebuilt per member, so a union of callables does not mix their signatures.
-	BaseType extends unknown
-		? CallSignatureOf<BaseType> & _SetRequired<BaseType, UnwrapPathBrand<Keys>>
-		: never;
-
-type _SetRequired<BaseType, Keys> =
-	BaseType extends UnknownArray
-		// `any` takes both branches of the array check, so its array branch is dropped to leave just the object branch.
-		? IsAny<BaseType> extends true
-			? never
-			// Returned as is, since rebuilding the array would drop non-index members, such as the tag of a `Tagged` array.
-			: IsNever<Keys> extends true
-				? BaseType
-				// Only index keys are handled as tuple elements. Other keys, such as an extra property of an augmented array, take the object branch.
-				: [Keys] extends [number | `${number}`]
-					? IsReadonlyArray<BaseType> extends true
-						? Readonly<SetArrayRequired<BaseType, Keys>>
-						: SetArrayRequired<BaseType, Keys>
-					: _SetObjectRequired<BaseType, SelectedKeys<BaseType, Keys>>
-		: _SetObjectRequired<BaseType, SelectedKeys<BaseType, Keys>>;
-
-type _SetObjectRequired<BaseType, Keys extends keyof BaseType> = SimplifyObject<
-	// Pick just the keys that are not made required from the base type.
-	{[Key in keyof BaseType as Key extends Keys ? never : Key]: BaseType[Key]}
-	// Pick the keys that should be required from the base type and make them required.
-	& {[Key in keyof BaseType as Key extends Keys ? Key : never]-?: BaseType[Key]}
->;
-
-/**
-Remove the optional modifier from the specified keys in an array.
-*/
-type SetArrayRequired<
-	TArray extends UnknownArray,
-	Keys,
-	// Only required elements are added, so the accumulated length is the current index.
-	Accumulator extends UnknownArray = [],
-> = TArray extends unknown // For distributing `TArray` when it's a union
-	? '0' extends keyof TArray
-		? TArray extends readonly [(infer First)?, ...infer Rest]
-			// A tuple allows fewer than one element only when its first element is optional. Written in exactly this shape because equivalent ones, such as `[] extends TArray`, are several times slower.
-			// Unlike the other array loops, this one has no `any` guard above it, so the check is wrapped in tuples to stop `any` from matching both branches.
-			? [TArray] extends [readonly [unknown, ...unknown[]]]
-				? SetArrayRequired<Rest, Keys, [...Accumulator, First]>
-				: `${Accumulator['length']}` extends `${Keys & (string | number)}` // If the current index needs to be required
-					? SetArrayRequired<Rest, Keys, [...Accumulator, First]>
-					// If the current element is optional, but it doesn't need to be required,
-					// then we can exit early, since no further elements can now be made required.
-					: [...Accumulator, ...TArray]
-			: never // Should never happen, since `[(infer F)?, ...infer R]` is a top-type for arrays.
-		// Exit if `TArray` is empty (e.g., []), or
-		// `TArray` contains no non-rest elements preceding the rest element (e.g., `[...string[]]` or `[...string[], string]`).
-		: [...Accumulator, ...TArray]
-	: never; // Should never happen
+export type SetRequired<BaseType, Keys extends KeysOfUnion<BaseType>> = SetKeyModifier<BaseType, Keys, 'required'>;
 
 export {};
