@@ -1,9 +1,8 @@
 import type {AsciiPunctuationCharacter} from './ascii-punctuation-character.d.ts';
-import type {Or} from './or.d.ts';
 import type {UnwrapBrandedPrimitive} from './unwrap-branded-primitive.d.ts';
 import type {ApplyDefaultOptions} from './apply-default-options.d.ts';
-import type {StartsWith} from './starts-with.d.ts';
 import type {IsStringLiteral} from './is-string-literal.d.ts';
+import type {Join} from './join.d.ts';
 import type {Merge} from './merge.d.ts';
 import type {_DefaultWordsOptions, _Words, WordsOptions} from './words.d.ts';
 import type {KebabCase} from './kebab-case.d.ts'; // For `@link`
@@ -14,26 +13,22 @@ export type _DefaultDelimiterCaseOptions = Merge<_DefaultWordsOptions, {splitOnN
 /**
 Convert an array of words to delimiter case, lowercasing words while preserving the delimiter.
 */
-type DelimiterCaseFromArray<
-	WordList extends string[],
-	Delimiter extends string,
-	OutputString extends string = '',
-> = WordList extends [
-	infer FirstWord extends string,
-	...infer RemainingWords extends string[],
-]
-	? DelimiterCaseFromArray<RemainingWords, Delimiter, OutputString extends '' ? Lowercase<FirstWord> : `${OutputString}${
-		// With `splitOnPunctuation: false`, a delimiter is not emitted next to punctuation, or the two double up. `OutputString` ends with the last character of the previous word, so testing it covers the word that ends in punctuation, and `FirstWord` covers the one that begins with it.
-		Or<StartsWith<FirstWord, AsciiPunctuationCharacter>, EndsWithPunctuation<OutputString>> extends true
-			? ''
-			: Delimiter
-	}${Lowercase<FirstWord>}`>
-	: OutputString;
+type DelimiterCaseFromArray<WordList extends string[], Delimiter extends string> =
+	WordList extends [infer FirstWord extends string, ...infer FollowingWords extends string[]]
+		// A position in `FollowingWords` is one ahead in `WordList`, so that index in `WordList` reads its previous word.
+		? `${Lowercase<FirstWord>}${Join<{
+			[Position in keyof FollowingWords]: `${DelimiterBetween<WordList[Position & keyof WordList], FollowingWords[Position], Delimiter>}${Lowercase<FollowingWords[Position]>}`;
+		}, ''>}`
+		: '';
 
 /**
-Whether the given string ends in punctuation.
+Skip the delimiter when a word ends in punctuation or the next word begins with it, so they do not double up.
+When punctuation is split out, it cannot suppress a delimiter between two words.
 */
-type EndsWithPunctuation<String_ extends string> = String_ extends `${string}${AsciiPunctuationCharacter}` ? true : false;
+type DelimiterBetween<PreviousWord, NextWord extends string, Delimiter extends string> =
+	[PreviousWord, NextWord] extends [`${string}${AsciiPunctuationCharacter}`, string] | [string, `${AsciiPunctuationCharacter}${string}`]
+		? ''
+		: Delimiter;
 
 /**
 Convert a string literal to a custom string delimiter casing.

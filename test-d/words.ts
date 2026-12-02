@@ -355,3 +355,19 @@ expectTypeOf<Words<'HTTPǅ'>>().toBe<['HTTPǅ']>();
 expectTypeOf<Words<'A😀ǅuro2ID'>>().toBe<['A😀', 'ǅuro', '2', 'ID']>();
 expectTypeOf<Words<'fooǅuro', {splitOnPunctuation: false}>>().toBe<['foo', 'ǅuro']>();
 expectTypeOf<Words<'ǅabc1ǅa', {splitOnNumbers: false}>>().toBe<['ǅabc1', 'ǅa']>();
+
+// Long strings keep their words across each unconditional word separator.
+expectTypeOf<Words<`${StringRepeat<'entry ', 1050>}final`>>().toBe<[...TupleOf<1050, 'entry'>, 'final']>();
+expectTypeOf<Words<`${StringRepeat<'entry_', 1050>}final`>>().toBe<[...TupleOf<1050, 'entry'>, 'final']>();
+expectTypeOf<Words<`${StringRepeat<'entry-', 1050>}final`>>().toBe<[...TupleOf<1050, 'entry'>, 'final']>();
+expectTypeOf<Words<` _${StringRepeat<'row__-  ', 550>}final_ `>>().toBe<[...TupleOf<550, 'row'>, 'final']>();
+
+// Long compound identifiers keep digit and case boundaries in each separator-delimited word.
+type LongNumberedIdentifier = Words<StringRepeat<'env2Dev_', 275>>;
+expectTypeOf<LongNumberedIdentifier['length']>().toBe<825>();
+expectTypeOf<[LongNumberedIdentifier[0], LongNumberedIdentifier[1], LongNumberedIdentifier[2], LongNumberedIdentifier[824]]>().toBe<['env', '2', 'Dev', 'Dev']>();
+
+type LongMixedSeparators = Words<StringRepeat<'Api-v2Beta_', 220>>;
+expectTypeOf<LongMixedSeparators['length']>().toBe<880>();
+expectTypeOf<[LongMixedSeparators[0], LongMixedSeparators[1], LongMixedSeparators[2], LongMixedSeparators[3], LongMixedSeparators[879]]>()
+	.toBe<['Api', 'v', '2', 'Beta', 'Beta']>();

@@ -113,23 +113,33 @@ Splits a known unbranded string literal using resolved options. Casing types reu
 The tuple projection gives the character traversal its full recursion budget.
 */
 export type _Words<Sentence extends string, Options extends Required<WordsOptions>> = [
-	Sentence extends `${string} ${string}` ? SplitAtSpaces<Sentence, Options> : ReadWordGroup<Sentence, Options>,
+	Sentence extends `${string} ${string}` ? SplitAtWordSeparator<Sentence, Options, ' '> : ReadWordGroup<Sentence, Options>,
 ][0];
 
-// A space always separates words. Read each group independently instead of walking every character of a long sentence.
-type SplitAtSpaces<Sentence extends string, Options extends Required<WordsOptions>, Result extends string[] = []> =
-	Sentence extends `${infer Group} ${infer Rest}`
-		? ReadWordGroup<Group, Options> extends infer Found extends string[]
-			? SplitAtSpaces<Rest, Options, [...Result, ...Found]>
-			: never
-		: [...Result, ...ReadWordGroup<Sentence, Options>];
+// Spaces always separate words. Read each group independently instead of walking every character of a long sentence.
+type SplitAtWordSeparator<Sentence extends string, Options extends Required<WordsOptions>, Separator extends ' ' | '-' | '_', Result extends string[] = []> =
+	Sentence extends `${infer First}${Separator}${infer Second}${Separator}${infer Rest}`
+		? SplitAtWordSeparator<Rest, Options, Separator, [...Result, ...WordsInGroup<First, Options, Separator>, ...WordsInGroup<Second, Options, Separator>]>
+		: Sentence extends `${infer First}${Separator}${infer Last}`
+			? [...Result, ...WordsInGroup<First, Options, Separator>, ...WordsInGroup<Last, Options, Separator>]
+			: [...Result, ...WordsInGroup<Sentence, Options, Separator>];
+
+/**
+Read a group between two known separators. Hyphens and underscores always separate words, even when punctuation splitting is disabled. Skip empty words between adjacent separators.
+*/
+type WordsInGroup<Sentence extends string, Options extends Required<WordsOptions>, Separator extends ' ' | '-' | '_'> =
+	Separator extends ' '
+		? ReadWordGroup<Sentence, Options>
+		: Separator extends '-'
+			? SplitAtWordSeparator<Sentence, Options, '_'>
+			: SkipEmptyWord<Sentence>;
 
 type ReadWordGroup<Sentence extends string, Options extends Required<WordsOptions>> = [
 	Sentence extends Lowercase<string>
 		// Check every possible boundary so the separator split is also valid with generic options.
 		? HasOtherWordBoundary<Sentence> extends true
 			? SplitWords<Sentence, Options>
-			: Sentence extends `${string}-${string}` ? SplitHyphens<Sentence> : SplitUnderscores<Sentence>
+			: SplitAtWordSeparator<Sentence, Options, Sentence extends `${string}-${string}` ? '-' : '_'>
 		: SplitWords<Sentence, Options>,
 ][0];
 
@@ -140,18 +150,6 @@ type HasOtherWordBoundary<Sentence extends string> = Sentence extends `${string}
 	? true
 	: Sentence extends `${string}${Exclude<WordSeparators | AsciiPunctuationCharacter, '-' | '_'>}${string}` ? true : false;
 
-// Hyphens and underscores always separate words, even when punctuation splitting is disabled.
-type SplitHyphens<Sentence extends string, Result extends string[] = []> = Sentence extends `${infer Group}-${infer Rest}`
-	? SplitHyphens<Rest, [...Result, ...SplitUnderscores<Group>]>
-	: [...Result, ...SplitUnderscores<Sentence>];
-
-/**
-Collects each nonempty word between underscores.
-*/
-type SplitUnderscores<Sentence extends string, Result extends string[] = []> = Sentence extends `${infer Word}_${infer Rest}`
-	? SplitUnderscores<Rest, [...Result, ...SkipEmptyWord<Word>]>
-	: [...Result, ...SkipEmptyWord<Sentence>];
-
 type SplitWords<
 	Sentence extends string,
 	Options extends Required<WordsOptions>,
@@ -160,32 +158,36 @@ type SplitWords<
 	WordPrefix extends string = '',
 	// The words found so far are kept in `Result`, so the recursion is in tail position and a long sentence does not hit the recursion limit.
 	Result extends string[] = [],
-> = Sentence extends `${infer FirstCharacter}${infer RemainingCharacters}`
-	? FirstCharacter extends WordSeparators | (Options['splitOnPunctuation'] extends false ? never : AsciiPunctuationCharacter)
-		// Skip word separator
-		? SplitWords<RemainingCharacters, Options, '', '', [...Result, ...SkipEmptyWord<`${WordPrefix}${LastCharacter}`>]>
-		: LastCharacter extends ''
-			// First character of word
-			? SplitWords<RemainingCharacters, Options, FirstCharacter, '', Result>
-			// Case change between numeric and non-numeric characters.
-			: [IsDigit<LastCharacter>, IsDigit<FirstCharacter>] extends [false, true] | [true, false]
-				? Options['splitOnNumbers'] extends true
-					// Split on number: push word
-					? SplitWords<RemainingCharacters, Options, FirstCharacter, '', [...Result, ...SkipEmptyWord<`${WordPrefix}${LastCharacter}`>]>
-					// No split on number: concat word
-					: SplitWords<RemainingCharacters, Options, FirstCharacter, `${WordPrefix}${LastCharacter}`, Result>
-				// No case change: concat word
-				: [true, true] extends [IsDigit<LastCharacter>, IsDigit<FirstCharacter>]
-					? SplitWords<RemainingCharacters, Options, FirstCharacter, `${WordPrefix}${LastCharacter}`, Result>
-					// A capital begins a new word after a lowercase or caseless character.
-					: [IsCapitalLetter<LastCharacter>, IsCapitalLetter<FirstCharacter>] extends [false, true]
-						? SplitWords<RemainingCharacters, Options, FirstCharacter, '', [...Result, ...SkipEmptyWord<`${WordPrefix}${LastCharacter}`>]>
-						// A lowercase letter after a capital brings the previous capital into the new word. Punctuation and caseless characters after an acronym, as in `userID?`, do not split off its last capital.
-						: [IsCapitalLetter<LastCharacter>, IsLowercaseLetter<FirstCharacter>] extends [true, true]
-							? SplitWords<RemainingCharacters, Options, FirstCharacter, LastCharacter, [...Result, ...SkipEmptyWord<WordPrefix>]>
-							// No case change: concat word
-							: SplitWords<RemainingCharacters, Options, FirstCharacter, `${WordPrefix}${LastCharacter}`, Result>
-	: [...Result, ...SkipEmptyWord<`${WordPrefix}${LastCharacter}`>];
+	Scanned extends unknown[] = [],
+> = Scanned['length'] extends 250
+	// Give the rest of the same word scan a fresh compiler recursion budget.
+	? SplitWords<Sentence, Options, LastCharacter, WordPrefix, Result> & {}
+	: Sentence extends `${infer FirstCharacter}${infer RemainingCharacters}`
+		? FirstCharacter extends WordSeparators | (Options['splitOnPunctuation'] extends false ? never : AsciiPunctuationCharacter)
+			// Skip word separator
+			? SplitWords<RemainingCharacters, Options, '', '', [...Result, ...SkipEmptyWord<`${WordPrefix}${LastCharacter}`>], [...Scanned, unknown]>
+			: LastCharacter extends ''
+				// First character of word
+				? SplitWords<RemainingCharacters, Options, FirstCharacter, '', Result, [...Scanned, unknown]>
+				// Case change between numeric and non-numeric characters.
+				: [IsDigit<LastCharacter>, IsDigit<FirstCharacter>] extends [false, true] | [true, false]
+					? Options['splitOnNumbers'] extends true
+						// Split on number: push word
+						? SplitWords<RemainingCharacters, Options, FirstCharacter, '', [...Result, ...SkipEmptyWord<`${WordPrefix}${LastCharacter}`>], [...Scanned, unknown]>
+						// No split on number: concat word
+						: SplitWords<RemainingCharacters, Options, FirstCharacter, `${WordPrefix}${LastCharacter}`, Result, [...Scanned, unknown]>
+					// No case change: concat word
+					: [true, true] extends [IsDigit<LastCharacter>, IsDigit<FirstCharacter>]
+						? SplitWords<RemainingCharacters, Options, FirstCharacter, `${WordPrefix}${LastCharacter}`, Result, [...Scanned, unknown]>
+						// A capital begins a new word after a lowercase or caseless character.
+						: [IsCapitalLetter<LastCharacter>, IsCapitalLetter<FirstCharacter>] extends [false, true]
+							? SplitWords<RemainingCharacters, Options, FirstCharacter, '', [...Result, ...SkipEmptyWord<`${WordPrefix}${LastCharacter}`>], [...Scanned, unknown]>
+							// A lowercase letter after a capital brings the previous capital into the new word. Punctuation and caseless characters after an acronym, as in `userID?`, do not split off its last capital.
+							: [IsCapitalLetter<LastCharacter>, IsLowercaseLetter<FirstCharacter>] extends [true, true]
+								? SplitWords<RemainingCharacters, Options, FirstCharacter, LastCharacter, [...Result, ...SkipEmptyWord<WordPrefix>], [...Scanned, unknown]>
+								// No case change: concat word
+								: SplitWords<RemainingCharacters, Options, FirstCharacter, `${WordPrefix}${LastCharacter}`, Result, [...Scanned, unknown]>
+		: [...Result, ...SkipEmptyWord<`${WordPrefix}${LastCharacter}`>];
 
 /**
 Whether the given character is an ASCII decimal digit.

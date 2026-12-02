@@ -25,7 +25,9 @@ export type ScreamingSnakeCase<
 	Value,
 	Options extends WordsOptions = {},
 > = Value extends string
-	? Uppercase<UnwrapBrandedPrimitive<SnakeCase<Value, Options>>>
+	? SnakeCase<Value, Options> extends infer Result extends string
+		? Uppercase<UnwrapBrandedPrimitive<Result>>
+		: never
 	: Value;
 
 export {};

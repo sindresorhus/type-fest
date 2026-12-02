@@ -1,5 +1,5 @@
 import {expectTypeOf} from 'nz';
-import type {AsciiPunctuationCharacter, KebabCase, Opaque, SnakeCase, Tagged, WordsOptions} from '../index.d.ts';
+import type {AsciiPunctuationCharacter, KebabCase, Opaque, SnakeCase, StringRepeat, Tagged, WordsOptions} from '../index.d.ts';
 import type {DelimiterCase} from '../source/delimiter-case.d.ts';
 import type {DelimiterCasedProperties} from '../source/delimiter-cased-properties.d.ts';
 import type {DelimiterCasedPropertiesDeep} from '../source/delimiter-cased-properties-deep.d.ts';
@@ -351,3 +351,23 @@ expectTypeOf<DelimiterCasedPropertiesDeep<{items: Array<{'API:keyValue': number}
 
 expectTypeOf<DelimiterCase<'fooǅuro', ':'>>().toBe<'foo:ǆuro'>();
 expectTypeOf<DelimiterCase<'HTTPǅuro', ':'>>().toBe<'http:ǆuro'>();
+
+// The joining stage can handle more words than a single recursive pass.
+type LongDelimitedName = `${StringRepeat<'tag_', 1050>}final`;
+expectTypeOf<DelimiterCase<LongDelimitedName, '-'>>().toBe<`${StringRepeat<'tag-', 1050>}final`>();
+expectTypeOf<DelimiterCase<LongDelimitedName, ''>>().toBe<`${StringRepeat<'tag', 1050>}final`>();
+expectTypeOf<DelimiterCase<'one:Two/THREE', '-' | '_', {splitOnPunctuation: false}>>().toBe<'one:two/three'>();
+
+// Keeping punctuation still permits joining a wide list of words.
+type LongPunctuationPreservingKey = `${StringRepeat<'field_', 1050>}final`;
+expectTypeOf<DelimiterCase<LongPunctuationPreservingKey, '-', {splitOnPunctuation: false}>>()
+	.toBe<`${StringRepeat<'field-', 1050>}final`>();
+expectTypeOf<DelimiterCase<LongPunctuationPreservingKey, '', {splitOnPunctuation: false}>>()
+	.toBe<`${StringRepeat<'field', 1050>}final`>();
+expectTypeOf<DelimiterCase<'left. Right item :label', '-' | '_', {splitOnPunctuation: false}>>()
+	.toBe<'left.right-item:label' | 'left.right_item:label'>();
+
+// Neither splitter option changes a number already separated from its neighboring words.
+function _readDelimitedNumber<Options extends WordsOptions>(value: DelimiterCase<'field-12-name', '#', Options>): 'field#12#name' {
+	return value;
+}
