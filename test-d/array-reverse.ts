@@ -25,6 +25,10 @@ expectTypeOf<ArrayReverse<readonly [...bigint[], string]>>().toBe<readonly [stri
 // Required and optional elements
 expectTypeOf<ArrayReverse<[1, 2, 3?]>>().toBe<[3, 2, 1] | [2, 1]>();
 expectTypeOf<ArrayReverse<readonly [1, 2?, 3?]>>().toBe<readonly [3, 2, 1] | readonly [2, 1] | readonly [1]>();
+// A dense tuple cannot have a present `never` position or any positions after it.
+expectTypeOf<ArrayReverse<readonly [1, never?, 2?]>>().toBe<readonly [1]>();
+expectTypeOf<ArrayReverse<[1, 2?, never?, ...string[]]>>().toBe<[1] | [2, 1]>();
+expectTypeOf<ArrayReverse<readonly [1, undefined?]>>().toBe<readonly [1] | readonly [undefined, 1]>();
 expectTypeOf<ArrayReverse<[string, number, bigint?, boolean?, number?]>>().toBe<[number, boolean, bigint, number, string] | [boolean, bigint, number, string] | [bigint, number, string] | [number, string]>();
 
 // Only optional elements

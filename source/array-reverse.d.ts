@@ -1,5 +1,6 @@
 import type {ArrayChunk} from './array-chunk.d.ts';
 import type {If} from './if.d.ts';
+import type {IsNever} from './is-never.d.ts';
 import type {ArrayWithoutMetadata, SplitLeadingRequiredChunks} from './internal/array.d.ts';
 import type {IsReadonlyArray} from './is-readonly-array.d.ts';
 import type {IfNotAnyOrNever} from './internal/type.d.ts';
@@ -113,12 +114,15 @@ type _ArrayReverse<
 				// A tuple allows fewer than one element only when its first element is optional. Written in exactly this shape because equivalent ones, such as `[] extends TArray`, are several times slower.
 				? TArray extends readonly [unknown, ...unknown[]]
 					? _ArrayReverse<Rest, [First, ...BeforeRestAcc], AfterRestAcc, Result>
-					: _ArrayReverse<
-						Rest,
-						[First, ...BeforeRestAcc], // Optional inference preserves explicitly declared `undefined`.
-						AfterRestAcc,
-						Result | BeforeRestAcc
-					>
+					// An optional `never` cannot be present, so the dense prefix must stop here.
+					: IsNever<Required<Pick<TArray, '0'>>['0']> extends true
+						? Result | BeforeRestAcc
+						: _ArrayReverse<
+							Rest,
+							[First, ...BeforeRestAcc], // Optional inference preserves explicitly declared `undefined`.
+							AfterRestAcc,
+							Result | BeforeRestAcc
+						>
 				: never // Should never happen, since `readonly [(infer First)?, ...infer Rest]` is a top-type for arrays.
 		// Enters this branch, if `TArray` is empty (e.g., `[]`),
 		// or `TArray` contains no non-rest elements preceding the rest element (e.g., `[...string[]]` or `[...string[], string]`).
