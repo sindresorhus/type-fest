@@ -459,10 +459,19 @@ function _readFlag<Value>(flag: IsUnionMember<Value, undefined>): boolean {
 }
 
 function _readMemberFlag<Member>(flag: IsUnionMember<string, Member>): boolean {
-	expectTypeOf<IsUnionMember<string, Member>>().not.toBe<true>();
+	// @ts-expect-error The argument can be false when the member does not match `string`.
+	const unresolved: true = flag;
 	return flag;
 }
 
 function _readGenericFlag<Union, Member>(flag: IsUnionMember<Union, Member>): boolean {
 	return flag;
 }
+
+// Inferring a boxed predicate keeps both a matching member and an `any` member.
+type InferMember<Union, Member> = [IsUnionMember<Union, Member>] extends infer Result extends [boolean] ? ([true] extends Result ? 'match' : 'other') : never;
+expectTypeOf<InferMember<'active' | 'pending', 'active'>>().toBe<'match'>();
+expectTypeOf<InferMember<'active', any>>().toBe<'match'>();
+expectTypeOf<InferMember<never, any>>().toBe<'other'>();
+expectTypeOf<InferMember<'active', never>>().toBe<'other'>();
+expectTypeOf<InferMember<'active', unknown>>().toBe<'other'>();

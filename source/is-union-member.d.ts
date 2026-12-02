@@ -1,3 +1,4 @@
+import type {IsAny} from './is-any.d.ts';
 import type {IsNever} from './is-never.d.ts';
 import type {IsMutuallyAssignable} from './is-mutually-assignable.d.ts'; // For `@link`
 import type {ExtendsStrict} from './extends-strict.d.ts'; // For `@link`
@@ -64,11 +65,13 @@ Note: {@link IsOptional} asks this question for `undefined`, and {@link IsNullab
 */
 // Each member of `Member` is compared with one member of `Union` at a time. Comparing whole types would let several members of `Union` together match a type that is none of them, like `{a: 1} | {a: 2}` and `{a: 1 | 2}`. `never` has no members, so without the first check, `IsUnionMember<Union, never>` would be `true` for every `Union`.
 export type IsUnionMember<Union, Member> =
-	IsNever<Member> extends true
-		? false
-		: [Member extends unknown ? HasMember<Union, Member> : never] extends [true]
-			? true
-			: false;
+	IsAny<Member> extends true
+		? HasMember<Union, Member>
+		: IsNever<Member> extends true
+			? false
+			: [Member extends unknown ? HasMember<Union, Member> : never] extends [true]
+				? true
+				: false;
 
 /**
 Returns a boolean for whether some member of `Union` is mutually assignable with the given non-union `Member`.
