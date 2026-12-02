@@ -9,6 +9,7 @@ import type {UnionMin} from './union-min.d.ts';
 import type {IsNever} from './is-never.d.ts';
 import type {If} from './if.d.ts';
 import type {UnknownArray} from './unknown-array.d.ts';
+import type {UnknownCollection} from './unknown-collection.d.ts';
 import type {SharedUnionFields} from './shared-union-fields.d.ts'; // For `@link`
 
 /**
@@ -107,7 +108,7 @@ type _SharedUnionFieldsDeep<Union, OptionsWithDefaults extends Required<SharedUn
 	// `Union extends` will convert `Union`
 	// to a [distributive conditional type](https://www.typescriptlang.org/docs/handbook/release-notes/typescript-2-8.html#distributive-conditional-types).
 	// But this is not what we want, so we need to wrap `Union` with `[]` to prevent it.
-	[Union] extends [NonRecursiveType | ReadonlyMap<unknown, unknown> | ReadonlySet<unknown>]
+	[Union] extends [NonRecursiveType | Exclude<UnknownCollection, UnknownArray>]
 		? Union
 		: [Union] extends [UnknownArray]
 			? OptionsWithDefaults['recurseIntoArrays'] extends true

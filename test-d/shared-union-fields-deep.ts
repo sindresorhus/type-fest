@@ -372,3 +372,11 @@ type SharedRoute = `${DigitCharacter}${DigitCharacter}`;
 type RouteRecords<Variant extends string> = {readonly [Name in SharedRoute]: {id: Name} & Record<Variant, true>};
 expectTypeOf<SharedUnionFieldsDeep<RouteRecords<'private'> | RouteRecords<'public'>>>()
 	.toBe<{readonly [Name in SharedRoute]: {id: Name}}>();
+
+// Weak collections remain whole, so their methods cannot mix between alternatives.
+type LeftCache = WeakMap<{kind: 'left'}, number>;
+type RightCache = WeakMap<{kind: 'right'}, string>;
+expectTypeOf<SharedUnionFieldsDeep<LeftCache | RightCache>>().toBe<LeftCache | RightCache>();
+expectTypeOf<SharedUnionFieldsDeep<{cache: LeftCache} | {cache: RightCache}>>().toBe<{cache: LeftCache | RightCache}>();
+type WeakItems = WeakSet<{id: number}> | WeakSet<{id: string}>;
+expectTypeOf<SharedUnionFieldsDeep<{readonly cache?: WeakItems}>>().toBe<{readonly cache?: WeakItems}>();
