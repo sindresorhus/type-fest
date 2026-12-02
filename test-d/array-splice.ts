@@ -1,5 +1,5 @@
 import {expectTypeOf} from 'nz';
-import type {ArraySlice, ArraySplice, LiteralUnion, Opaque, PositiveInfinity, Tagged} from '../index.d.ts';
+import type {ArraySlice, ArraySplice, LiteralUnion, Opaque, PositiveInfinity, Tagged, TupleOf} from '../index.d.ts';
 
 // Test fixed array
 type TestTuple = ['a', 'b', 'c', 'd'];
@@ -366,3 +366,9 @@ expectTypeOf<ArraySplice<readonly [1, 2, 3], -2, any>>().toBe<ReadonlyArray<1 | 
 expectTypeOf<ArraySplice<[1, 2], 1, 0, readonly ['x']>>().toBe<[1, 'x', 2]>();
 expectTypeOf<ArraySplice<readonly [1, 2] | [3, 4], number, 0, readonly ['x']>>().toBe<ReadonlyArray<1 | 2 | 'x'> | Array<3 | 4 | 'x'>>();
 expectTypeOf<ArraySplice<readonly [] | [1, 2?], 0, 1, readonly [3]>>().toBe<readonly [3] | [3, 2?]>();
+
+// Splitting deep in optional padding keeps the declared values and the untouched tail.
+type OptionalSlots = Partial<TupleOf<1100, 'option'>>;
+type OptionalArguments = readonly [key: 'row', first?: 2 | undefined, ...options: OptionalSlots, final?: 'final'];
+expectTypeOf<ArraySplice<OptionalArguments, 1100, 2, [9]>>()
+	.toBe<readonly [key: 'row', first: 2 | undefined, ...options: TupleOf<1098, 'option' | undefined>, inserted: 9, final?: 'final']>();

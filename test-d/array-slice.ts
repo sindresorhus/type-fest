@@ -403,3 +403,10 @@ expectTypeOf(readAnnotatedPrefixLength<string, number, boolean>(annotatedPrefix)
 expectTypeOf<ArraySlice<readonly [1, 2?] | [3, 4, 5], 1, 2>>().toBe<readonly [2?] | [4]>();
 expectTypeOf<ArraySlice<readonly string[] | [1, 2], 1, 1>>().toBe<readonly [] | []>();
 expectTypeOf<ArraySlice<readonly [1, 2] | [3, 4], number>>().toBe<ReadonlyArray<1 | 2> | Array<3 | 4>>();
+
+// Wide optional tuples can be sliced on either side of the same boundary.
+type OptionalSlots = Partial<TupleOf<1100, 'option'>>;
+type OptionalArguments = readonly [key: 'row', first?: 2 | undefined, ...options: OptionalSlots, final?: 'final'];
+expectTypeOf<ArraySlice<OptionalArguments, 1100, 1103>>().toBe<readonly ['option'?, 'option'?, 'final'?]>();
+expectTypeOf<ArraySlice<OptionalArguments, 0, 1100>>()
+	.toBe<readonly ['row', (2 | undefined)?, ...Partial<TupleOf<1098, 'option'>>]>();

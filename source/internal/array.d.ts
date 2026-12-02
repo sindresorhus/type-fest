@@ -286,7 +286,21 @@ export type DropLeadingElementsFromFixedArray<ArrayType extends UnknownArray, Co
 	// Check the exact length so building a tuple cannot truncate a fractional index.
 	[TupleOf<Count>['length'], ArrayType] extends [Count, readonly [...TupleOf<Count>, ...infer Remaining]]
 		? Remaining
-		: DropLeadingElements<ArrayType, Count, Exhausted>;
+		: SplitOptionalTuple<ArrayType, Count> extends infer Parts
+			? [Parts] extends [never]
+				? DropLeadingElements<ArrayType, Count, Exhausted>
+				: Parts extends [UnknownArray, infer Remaining extends UnknownArray] ? Remaining : never
+			: never;
+
+/**
+Splits a fixed tuple at an optional position without losing declared element values or optional modifiers.
+*/
+export type SplitOptionalTuple<ArrayType extends UnknownArray, Count extends number> =
+	[TupleOf<Count>['length'], [...ArrayType], ArrayType] extends [Count, ArrayType, readonly [...Partial<TupleOf<Count>>, ...infer Rest]]
+		? ArrayType extends readonly [...infer Prefix, ...Rest]
+			? MaxLength<Prefix> extends Count ? [Prefix, Rest] : never
+			: never
+		: never;
 
 /**
 The elements of an array once the given number of leading ones is removed. An optional element counts as a position too.

@@ -3,7 +3,7 @@ import type {LessThanOrEqual} from './less-than-or-equal.d.ts';
 import type {GreaterThanOrEqual} from './greater-than-or-equal.d.ts';
 import type {GreaterThan} from './greater-than.d.ts';
 import type {IsNegative, PositiveInfinity} from './numeric.d.ts';
-import type {DropLeadingElementsFromFixedArray, HasNoStaticElements, MaxLength} from './internal/index.d.ts';
+import type {DropLeadingElementsFromFixedArray, HasNoStaticElements, MaxLength, SplitOptionalTuple} from './internal/index.d.ts';
 import type {TupleMin} from './tuple-min.d.ts';
 import type {UnwrapBrandedPrimitive} from './unwrap-branded-primitive.d.ts';
 import type {IsReadonlyArray} from './is-readonly-array.d.ts';
@@ -198,7 +198,11 @@ type TakeLeadingElements<Array_ extends readonly unknown[], Count extends number
 			// Intersections can widen the inferred prefix, so only keep an exact-length match.
 			? Prefix['length'] extends Count ? Prefix : TakeLeadingElementsRecursive<Array_, Count>
 			: never
-		: TakeLeadingElementsRecursive<Array_, Count>;
+		: SplitOptionalTuple<Array_, Count> extends infer Parts
+			? [Parts] extends [never]
+				? TakeLeadingElementsRecursive<Array_, Count>
+				: Parts extends [infer Prefix, unknown] ? Prefix : never
+			: never;
 
 type TakeLeadingElementsRecursive<Array_ extends readonly unknown[], Count extends number, Result extends unknown[] = [], Counter extends unknown[] = []> =
 	Counter['length'] extends Count

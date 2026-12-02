@@ -1,4 +1,4 @@
-import type {MaxLength} from './internal/index.d.ts';
+import type {MaxLength, SplitOptionalTuple} from './internal/index.d.ts';
 import type {UnwrapBrandedPrimitive} from './unwrap-branded-primitive.d.ts';
 import type {IsReadonlyArray} from './is-readonly-array.d.ts';
 import type {GreaterThanOrEqual} from './greater-than-or-equal.d.ts';
@@ -23,8 +23,10 @@ type SplitFixedArrayByIndex<T extends UnknownArray, SplitIndex extends number> =
 				? T extends readonly [...infer U, ...V]
 					? [U, V]
 					: [never, never]
-				// A tuple with optional elements has no single length, so the pattern above never matches; peel one element at a time instead.
-				: PeelFixedArrayByIndex<T, SplitIndex>;
+				// Read both parts at once when the split crosses optional positions of a normal tuple.
+				: SplitOptionalTuple<T, SplitIndex> extends infer Parts
+					? [Parts] extends [never] ? PeelFixedArrayByIndex<T, SplitIndex> : Parts
+					: never;
 
 /**
 Moves `SplitIndex` elements off the front of a tuple, keeping the `?` modifier on each one.
