@@ -25,6 +25,9 @@ declare global {
 	var findGlobalUnknownValue: unknown;
 	var findGlobalAnyValue: any;
 	var findGlobalNeverValue: never;
+	var findGlobalOptionalConstructor: (new () => Date) | undefined;
+	var findGlobalMixedConstructors: typeof Date | typeof RegExp | (() => Date);
+	var findGlobalAbstractConstructor: abstract new () => {kind: 'abstract'};
 }
 
 // === FindGlobalType ===
@@ -124,3 +127,15 @@ expectTypeOf(findGlobal(foundOrMissingName)).toBe<DateConstructor>();
 function _globalConstructor<Name extends 'Date' | 'Error'>(value: FindGlobalType<Name>): DateConstructor | ErrorConstructor {
 	return value;
 }
+
+// A constructor remains discoverable when the global can instead be missing or callable without `new`.
+expectTypeOf<FindGlobalInstanceType<'findGlobalOptionalConstructor'>>().toBe<Date>();
+expectTypeOf<FindGlobalInstanceType<'findGlobalMixedConstructors'>>().toBe<Date | RegExp>();
+expectTypeOf<FindGlobalInstanceType<'findGlobalAbstractConstructor' | 'findGlobalOptionalConstructor' | 'DefinitelyMissingTypeFestGlobal'>>().toBe<Date | {kind: 'abstract'}>();
+expectTypeOf<FindGlobalInstanceType<'findGlobalUnknownValue'>>().toBe<never>();
+expectTypeOf<FindGlobalInstanceType<'Date' | 'findGlobalUnknownValue'>>().toBe<Date>();
+expectTypeOf<FindGlobalInstanceType<'findGlobalNeverValue'>>().toBe<never>();
+expectTypeOf<FindGlobalInstanceType<'findGlobalAnyValue'>>().toBe<unknown>();
+expectTypeOf<FindGlobalInstanceType<any>>().toBe<never>();
+expectTypeOf<FindGlobalInstanceType<string>>().toBe<never>();
+expectTypeOf<FindGlobalInstanceType<never>>().toBe<never>();

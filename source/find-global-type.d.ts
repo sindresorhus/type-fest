@@ -27,6 +27,8 @@ export type FindGlobalType<Name extends string> =
 /**
 Tries to find one or more types from their globally-defined constructors.
 
+If a global value is a union, only its constructor members are used.
+
 Use-case: Conditionally referencing DOM types only when the DOM library present.
 
 Limitations: Due to peculiarities with the behavior of `globalThis`, "globally defined" has a narrow definition in this case. Declaring a class in a `declare global` block won't work, instead you must declare its type using an interface and declare its constructor as a `var` (*not* `let`/`const`) inside the `declare global` block.
@@ -64,8 +66,13 @@ type FindBar = FindGlobalInstanceType<'Bar'>; // Works
 @category Utilities
 */
 export type FindGlobalInstanceType<Name extends string> =
-	Name extends string
-		? typeof globalThis extends Record<Name, abstract new (...arguments_: any[]) => infer T> ? T : never
-		: never;
+	string extends Name
+		? never
+		// Filter each name before an unknown global can absorb the other values.
+		: Name extends unknown
+			? FindGlobalType<Name> extends infer GlobalValue
+				? GlobalValue extends abstract new (...arguments_: any[]) => infer Instance ? Instance : never
+				: never
+			: never;
 
 export {};
