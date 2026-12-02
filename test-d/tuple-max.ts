@@ -332,3 +332,6 @@ expectTypeOf<{
 	10: {[-100]: 10; [-10]: 10; [-1.5]: 10; [-1]: 10; 0: 10; 0.25: 10; 2: 10; 10: 10; 100: 100};
 	100: {[-100]: 100; [-10]: 100; [-1.5]: 100; [-1]: 100; 0: 100; 0.25: 100; 2: 100; 10: 100; 100: 100};
 }>();
+
+// The result still reflects the final readings after a wide tuple of uncertain values.
+expectTypeOf<TupleMax<readonly [15, ...TupleOf<1100, 3 | 11>, -4, 22]>>().toBe<22>();

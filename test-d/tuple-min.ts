@@ -324,3 +324,6 @@ expectTypeOf<{
 	10: {[-100]: -100; [-10]: -10; [-1.5]: -1.5; [-1]: -1; 0: 0; 0.25: 0.25; 2: 2; 10: 10; 100: 10};
 	100: {[-100]: -100; [-10]: -10; [-1.5]: -1.5; [-1]: -1; 0: 0; 0.25: 0.25; 2: 2; 10: 10; 100: 100};
 }>();
+
+// The result still reflects the final readings after a wide tuple of uncertain values.
+expectTypeOf<TupleMin<readonly [15, ...TupleOf<1100, 3 | 11>, -4, 22]>>().toBe<-4>();
