@@ -1,4 +1,5 @@
 import type {UnknownCollection} from './unknown-collection.d.ts';
+import type {PickIndexSignature} from './pick-index-signature.d.ts';
 import type {NonRecursiveType, SimplifyObject} from './internal/index.d.ts';
 import type {ReadonlyKeysOf} from './readonly-keys-of.d.ts';
 import type {KeysOfUnion} from './keys-of-union.d.ts';
@@ -95,20 +96,22 @@ export type AllUnionFields<Union> =
 		? NormalizeNumericKeys<Exclude<Union, SkippedMembers>> extends infer RelevantMembers
 			? // eslint-disable-line @stylistic/operator-linebreak
 			| SkippedMembers
-			| SimplifyObject<
-				// Include fields that are common in all union members
-				SharedUnionFields<RelevantMembers>
-				// Include readonly fields present in any union member
-				& {
-					readonly [P in ReadonlyKeysOf<Extract<RelevantMembers, object>>]?: FieldValue<RelevantMembers, P>
-				}
-				// Include remaining fields that are neither common nor readonly
-				& {
-					[P in Exclude<KeysOfUnion<RelevantMembers>, ReadonlyKeysOf<Extract<RelevantMembers, object>> | keyof RelevantMembers>]?: FieldValue<RelevantMembers, P>
-				}
-			>
+			| IncludeObjectFields<RelevantMembers>
 			: never
 		: never;
+
+// Shared fields already carry the combined modifiers. Only fields that some members lack need another pass.
+type IncludeObjectFields<Union, Keys = KeysOfUnion<Union>> =
+	[Keys, KeysOfUnion<PickIndexSignature<Union>>] extends [keyof Union, never]
+		? SharedUnionFields<Union>
+		: SimplifyObject<
+			// Include fields that are common in all union members.
+			SharedUnionFields<Union>
+			// Include readonly fields present in any union member.
+			& {readonly [Key in ReadonlyKeysOf<Extract<Union, object>>]?: FieldValue<Union, Key>}
+			// Include remaining fields that are neither common nor readonly.
+			& {[Key in Exclude<Keys, ReadonlyKeysOf<Extract<Union, object>> | keyof Union> & PropertyKey]?: FieldValue<Union, Key>}
+		>;
 
 /**
 Get the values of the members that have the given key. Unlike `ValueOf`, a broad key, like `string`, reads only the members whose index signatures cover it and not the named properties it covers, so each index signature of the result keeps the values of its own index domain.

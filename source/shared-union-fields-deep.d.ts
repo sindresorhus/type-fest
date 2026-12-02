@@ -3,7 +3,7 @@ import type {TupleLength} from './tuple-length.d.ts';
 import type {TupleOf} from './tuple-of.d.ts';
 import type {ApplyDefaultOptions} from './apply-default-options.d.ts';
 import type {IsReadonlyArray} from './is-readonly-array.d.ts';
-import type {OmitIndexSignature} from './omit-index-signature.d.ts';
+import type {SharedFieldShape} from './internal/object.d.ts';
 import type {UnionMax} from './union-max.d.ts';
 import type {UnionMin} from './union-min.d.ts';
 import type {IsNever} from './is-never.d.ts';
@@ -125,7 +125,7 @@ Same as `SharedUnionFieldsDeep`, but accepts only `object`s as inputs. Internal 
 */
 type SharedObjectUnionFieldsDeep<Union, Options extends Required<SharedUnionFieldsDeepOptions>> =
 	// Merge shared index domains and declared fields before mapping them, retaining known properties without distributing the union.
-	(Pick<Union, keyof Union> & Pick<Union, keyof OmitIndexSignature<Union> & keyof Union>) extends infer Shared
+	SharedFieldShape<Union> extends infer Shared
 		? {
 			[Key in keyof Shared]:
 			Shared[Key] extends NonRecursiveType

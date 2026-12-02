@@ -179,4 +179,11 @@ export type DeepSubPaths<KeyPaths, Key, BaseType> = KeyPaths extends `${infer Pr
 			: RestPath
 	: never;
 
+/**
+Builds the non-distributive view of fields shared by all union members, preserving declared properties beside shared index signatures.
+*/
+export type SharedFieldShape<Union> = [keyof PickIndexSignature<Union>] extends [never]
+	? Pick<Union, keyof Union>
+	: Pick<Union, keyof Union> & Pick<Union, keyof OmitIndexSignature<Union> & keyof Union>;
+
 export {};

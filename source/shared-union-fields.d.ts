@@ -1,5 +1,5 @@
 import type {UnknownCollection} from './unknown-collection.d.ts';
-import type {OmitIndexSignature} from './omit-index-signature.d.ts';
+import type {SharedFieldShape} from './internal/object.d.ts';
 import type {NonRecursiveType, SimplifyObject} from './internal/index.d.ts';
 import type {IsNever} from './is-never.d.ts';
 import type {SharedUnionFieldsDeep} from './shared-union-fields-deep.d.ts'; // For `@link`
@@ -77,7 +77,7 @@ export type SharedUnionFields<Union> =
 			| (IsNever<RelevantMembers> extends true
 				? never
 				// Keep shared index domains and declared fields separately so index signatures cannot hide known properties.
-				: SimplifyObject<Pick<RelevantMembers, keyof RelevantMembers> & Pick<RelevantMembers, keyof OmitIndexSignature<RelevantMembers> & keyof RelevantMembers>>)
+				: SimplifyObject<SharedFieldShape<RelevantMembers>>)
 			: never
 		: never;
 

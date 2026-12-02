@@ -1,4 +1,5 @@
 import {expectTypeOf} from 'nz';
+import type {DigitCharacter} from '../source/characters.d.ts';
 import type {AllUnionFields, Simplify, ValueOf} from '../index.d.ts';
 import type {NonRecursiveType} from '../source/internal/index.d.ts';
 
@@ -446,3 +447,10 @@ readonlyNamedIndexFields[0] = 'changed';
 type CollectionBranch = ReadonlyMap<string, number> & {collectionLabel: string | undefined; readonly metadata?: boolean};
 expectTypeOf<AllUnionFields<CollectionBranch | {collectionLabel: 1; left: true} | {collectionLabel: 2; right: true}>>()
 	.toBe<CollectionBranch | {collectionLabel: 1 | 2; left?: true; right?: true}>();
+
+// When every key is shared, the merged shape still keeps each variant's value and the readonly modifier.
+type RouteName = `route-${DigitCharacter}${DigitCharacter}`;
+type PrivateRoutes = {readonly [Name in RouteName]: {id: Name; private: true}};
+type PublicRoutes = {[Name in RouteName]: {id: Name; private: false}};
+expectTypeOf<AllUnionFields<PrivateRoutes | PublicRoutes>>()
+	.toBe<{readonly [Name in RouteName]: {id: Name; private: true} | {id: Name; private: false}}>();

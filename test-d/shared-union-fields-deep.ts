@@ -1,4 +1,5 @@
 import {expectTypeOf} from 'nz';
+import type {DigitCharacter} from '../source/characters.d.ts';
 import type {SharedUnionFieldsDeep, TupleOf} from '../index.d.ts';
 
 type TestingType = {
@@ -365,3 +366,9 @@ type WideVariadicExport =
 	| readonly [...TupleOf<1100, {value: number; locale: string}>, {version: 'legacy'}, ...Array<{checksum: number; reader: string}>];
 expectTypeOf<SharedUnionFieldsDeepRecurseIntoArrays<WideVariadicExport>>()
 	.toBe<readonly [...TupleOf<1100, {value: string | number}>, {version: 'current' | 'legacy'}, ...Array<{checksum: string | number}>]>();
+
+// Selecting shared fields in one nested shape keeps readonly and drops variant-specific properties.
+type SharedRoute = `${DigitCharacter}${DigitCharacter}`;
+type RouteRecords<Variant extends string> = {readonly [Name in SharedRoute]: {id: Name} & Record<Variant, true>};
+expectTypeOf<SharedUnionFieldsDeep<RouteRecords<'private'> | RouteRecords<'public'>>>()
+	.toBe<{readonly [Name in SharedRoute]: {id: Name}}>();
