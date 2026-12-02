@@ -7,7 +7,7 @@ import type {_SplitOnRestElement} from './split-on-rest-element.d.ts';
 import type {UnknownArray} from './unknown-array.d.ts';
 import type {TupleOf} from './tuple-of.d.ts';
 import type {Absolute} from './absolute.d.ts';
-import type {IsNegative, PositiveInfinity} from './numeric.d.ts';
+import type {IsNegative, NegativeInfinity, PositiveInfinity} from './numeric.d.ts';
 
 /**
 The implementation of `SplitArrayByIndex` for fixed length arrays.
@@ -196,7 +196,9 @@ type _ArraySplice<
 				// A negative start index counts backwards from the end of the array, which is only known when the length is static.
 				: IsNegative<Start> extends true
 					? number extends T['length']
-						? Array<T[number] | Items[number]>
+						? Start extends NegativeInfinity
+							? ArraySpliceImplementation<T, 0, DeleteCount, Items>
+							: Array<T[number] | Items[number]>
 						// A start that points before the beginning is clamped to `0` before `Subtract` is asked, because `Subtract` has no answer for a number in exponential notation, like `-1e21`.
 						: GreaterThanOrEqual<Absolute<Start>, MaxLength<T>> extends true
 							? ArraySpliceImplementation<T, 0, DeleteCount, Items>

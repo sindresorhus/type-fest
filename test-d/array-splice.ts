@@ -1,5 +1,5 @@
 import {expectTypeOf} from 'nz';
-import type {ArraySlice, ArraySplice, LiteralUnion, Opaque, PositiveInfinity, Tagged, TupleOf} from '../index.d.ts';
+import type {ArraySlice, ArraySplice, LiteralUnion, NegativeInfinity, Opaque, PositiveInfinity, Tagged, TupleOf} from '../index.d.ts';
 
 // Test fixed array
 type TestTuple = ['a', 'b', 'c', 'd'];
@@ -372,3 +372,9 @@ type OptionalSlots = Partial<TupleOf<1100, 'option'>>;
 type OptionalArguments = readonly [key: 'row', first?: 2 | undefined, ...options: OptionalSlots, final?: 'final'];
 expectTypeOf<ArraySplice<OptionalArguments, 1100, 2, [9]>>()
 	.toBe<readonly [key: 'row', first: 2 | undefined, ...options: TupleOf<1098, 'option' | undefined>, inserted: 9, final?: 'final']>();
+
+// Negative infinity clamps to index zero even when the input length is unknown.
+expectTypeOf<ArraySplice<readonly [1, ...string[]], NegativeInfinity, 1, [2]>>().toBe<readonly [2, ...string[]]>();
+expectTypeOf<ArraySplice<string[], Tagged<NegativeInfinity, 'Start'>, 0, ['insert']>>().toBe<['insert', ...string[]]>();
+expectTypeOf<ArraySplice<readonly [1, ...string[]], NegativeInfinity | PositiveInfinity, 1, [2]>>().toBe<readonly [2, ...string[]] | readonly [1, ...string[], 2]>();
+expectTypeOf<ArraySplice<readonly [1, ...string[]], 1, NegativeInfinity, [2]>>().toBe<readonly [1, 2, ...string[]]>();

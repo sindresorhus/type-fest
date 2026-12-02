@@ -3,7 +3,7 @@ import type {IndexTuple} from './index-tuple.d.ts';
 import type {LessThanOrEqual} from './less-than-or-equal.d.ts';
 import type {GreaterThanOrEqual} from './greater-than-or-equal.d.ts';
 import type {GreaterThan} from './greater-than.d.ts';
-import type {IsNegative, PositiveInfinity} from './numeric.d.ts';
+import type {IsNegative, NegativeInfinity, PositiveInfinity} from './numeric.d.ts';
 import type {DropLeadingElementsFromFixedArray, HasNoStaticElements, MaxLength, SplitOptionalTuple} from './internal/index.d.ts';
 import type {TupleMin} from './tuple-min.d.ts';
 import type {UnwrapBrandedPrimitive} from './unwrap-branded-primitive.d.ts';
@@ -105,8 +105,10 @@ type _ArraySlice<
 > = And<IsEqual<Start, never>, IsEqual<End, never>> extends true
 	? Array_
 	: number extends Array_['length']
-		// An infinite end is past every element, the same as an omitted end, and cannot be counted out element by element.
-		? VariableLengthArraySliceHelper<Array_, IsNever<Start> extends true ? 0 : Start, End extends PositiveInfinity ? never : End>
+		// Infinite bounds clamp to the start or end even when the length is unknown.
+		? IsEqual<End, NegativeInfinity> extends true
+			? ArraySliceResult<Array_, []>
+			: VariableLengthArraySliceHelper<Array_, IsNever<Start> extends true ? 0 : Start extends NegativeInfinity ? 0 : Start, End extends PositiveInfinity ? never : End>
 		// A non-literal index can be any value, so the slice can start or end anywhere and its length is unknown.
 		: `${number}` extends `${Start | End}`
 			? UnknownLengthArraySlice<Array_>

@@ -1,5 +1,5 @@
 import {expectTypeOf} from 'nz';
-import type {ArraySlice, Opaque, PositiveInfinity, StringRepeat, StringSlice, Tagged, TupleOf} from '../index.d.ts';
+import type {ArraySlice, NegativeInfinity, Opaque, PositiveInfinity, StringRepeat, StringSlice, Tagged, TupleOf} from '../index.d.ts';
 
 expectTypeOf<ArraySlice<[0, 1, 2, 3]>>().toBe<[0, 1, 2, 3]>();
 expectTypeOf<[0, 1, 2] | [0, 1, 2, 3]>().toBe<ArraySlice<[0, 1, 2] | [0, 1, 2, 3], 0>>();
@@ -414,3 +414,10 @@ expectTypeOf<ArraySlice<OptionalArguments, 0, 1100>>()
 // A wide bounded slice of a rest tuple includes its remaining fixed positions and the indexed rest values.
 expectTypeOf<ArraySlice<readonly ['header', ...string[]], 0, 1002>>().toBe<readonly ['header', ...TupleOf<1001, string>]>();
 expectTypeOf<ArraySlice<['discard', 'begin', ...number[], 'suffix'], 1, 1003>>().toBe<['begin', ...TupleOf<1001, number | 'suffix'>]>();
+
+// Negative infinity clamps to index zero even when the input length is unknown.
+expectTypeOf<ArraySlice<readonly [1, ...string[]], NegativeInfinity>>().toBe<readonly [1, ...string[]]>();
+expectTypeOf<ArraySlice<readonly [1, ...string[]], NegativeInfinity, 2>>().toBe<readonly [1, string]>();
+expectTypeOf<ArraySlice<readonly [1, ...string[]], 1, NegativeInfinity>>().toBe<readonly []>();
+expectTypeOf<ArraySlice<string[], number, NegativeInfinity>>().toBe<[]>();
+expectTypeOf<ArraySlice<readonly [1, ...string[]], Tagged<NegativeInfinity, 'Start'>, PositiveInfinity>>().toBe<readonly [1, ...string[]]>();
