@@ -54,6 +54,15 @@ expectTypeOf<Pipe<[TupleUnionStage, (value: string) => boolean]>>().toBe<never>(
 expectTypeOf<Pipe<[ReadonlyTupleUnionStage, (value: string) => boolean]>>().toBe<never>();
 expectTypeOf<Pipe<[() => number, UnaryTupleUnionStage]>>().toBe<() => boolean>();
 expectTypeOf<Pipe<[() => number, UnaryTupleUnionStage, (value: Date) => string]>>().toBe<never>();
+// A union argument must be accepted by one complete parameter tuple, including with readonly alternatives.
+type SeparateParameters = (...parameters: [text: string] | readonly [count: number]) => boolean;
+expectTypeOf<Pipe<[() => string | number, SeparateParameters]>>().toBe<never>();
+expectTypeOf<Pipe<[() => string, SeparateParameters]>>().toBe<() => boolean>();
+expectTypeOf<Pipe<[() => string | number, (value: string | number) => boolean]>>().toBe<() => boolean>();
+declare const value: string | number;
+declare const separateParameters: SeparateParameters;
+// @ts-expect-error The value is not accepted by either parameter tuple.
+separateParameters(value);
 
 // A union of functions as a stage is handled through its members' overloads.
 expectTypeOf<Pipe<[() => number, ((value: number) => boolean) | ((value: string) => Date)]>>().toBe<() => boolean>();
@@ -152,3 +161,18 @@ expectTypeOf(pipeline('a', 1)).toBe<Date>();
 pipeline('a');
 // @ts-expect-error Constructors are not functions.
 type ConstructorStage = Pipe<[new () => string]>;
+
+// Long pipelines preserve the first input and validate the final link.
+type NumericStage = (value: 1) => 1;
+type RepeatedStages = TupleOf<1050, NumericStage>;
+expectTypeOf<Pipe<readonly [(name: 'open') => 1, ...RepeatedStages, (value: 1) => 'done']>>().toBe<(name: 'open') => 'done'>();
+expectTypeOf<Pipe<readonly [(name: 'open') => 1, ...RepeatedStages, (value: 2) => 'invalid']>>().toBe<never>();
+expectTypeOf<Pipe<readonly [(name: 'open') => 1, ...RepeatedStages, (value: 1) => never]>>().toBe<(name: 'open') => never>();
+expectTypeOf<Pipe<readonly [(name: 'open') => 1, (value: 2) => 'invalid', ...RepeatedStages]>>().toBe<never>();
+expectTypeOf<Pipe<readonly [
+	() => 1,
+	...TupleOf<49, NumericStage>,
+	(value: 1) => never,
+	(value: never) => 1,
+	...RepeatedStages,
+]>>().toBe<() => 1>();

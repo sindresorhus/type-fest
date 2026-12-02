@@ -1,4 +1,5 @@
 import type {IsEqual} from '../is-equal.d.ts';
+import type {FunctionParameters} from '../function-parameters.d.ts';
 import type {IsUnknown} from '../is-unknown.d.ts';
 import type {UnknownArray} from '../unknown-array.d.ts';
 
@@ -65,5 +66,11 @@ type A = JoinOverloads<[(value: string) => 1, never, (value: number) => 2]>;
 export type JoinOverloads<Functions extends UnknownArray, Result = unknown> = Functions extends readonly [infer First, ...infer Rest]
 	? JoinOverloads<Rest, [First] extends [never] ? Result : Result & First>
 	: unknown extends Result ? never : Result;
+
+/**
+Extracts returns from the function's own parameters, preserving readonly rest parameters, `never[]` rest parameters, and unions of parameter tuples.
+*/
+export type ReturnFromParameters<FunctionType extends (...arguments_: any) => any> =
+	FunctionType extends (...arguments_: FunctionParameters<FunctionType>) => infer Return ? Return : never;
 
 export {};

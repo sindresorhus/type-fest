@@ -24,3 +24,10 @@ type RequestResults = {
 };
 expectTypeOf<OverloadReturnType<RequestResults>>().toBe<Promise<{readonly id: string}> | void>();
 expectTypeOf<OverloadReturnType<(() => undefined) | ((value: string) => Promise<string>)>>().toBe<undefined | Promise<string>>();
+
+// A `never[]` rest parameter does not widen that signature's return to `any`.
+type EmptyRest = (...arguments_: never[]) => 1;
+type ReadonlyRest = (...arguments_: readonly number[]) => 2;
+expectTypeOf<OverloadReturnType<EmptyRest>>().toBe<1>();
+expectTypeOf<OverloadReturnType<ReadonlyRest>>().toBe<2>();
+expectTypeOf<OverloadReturnType<EmptyRest & ReadonlyRest>>().toBe<1 | 2>();

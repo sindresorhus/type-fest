@@ -1,4 +1,6 @@
 import type {Overloads} from './overloads.d.ts';
+import type {IsAny} from './is-any.d.ts';
+import type {ReturnFromParameters} from './internal/function.d.ts';
 
 /**
 Extract the return types of all overloads as a union.
@@ -20,6 +22,6 @@ Known limitations are the same as {@link Overloads}.
 
 @category Function
 */
-export type OverloadReturnType<FunctionType extends (...arguments_: any) => any> = ReturnType<Overloads<FunctionType>[number]>;
+export type OverloadReturnType<FunctionType extends (...arguments_: any) => any> = IsAny<FunctionType> extends true ? any : ReturnFromParameters<Overloads<FunctionType>[number]>;
 
 export {};

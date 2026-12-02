@@ -1,6 +1,7 @@
 import type {AnyFunction} from './basic.d.ts';
+import type {TupleOf} from './tuple-of.d.ts';
 import type {FunctionParameters} from './function-parameters.d.ts';
-import type {JoinOverloads} from './internal/function.d.ts';
+import type {JoinOverloads, ReturnFromParameters} from './internal/function.d.ts';
 import type {IfNotAnyOrNever} from './internal/type.d.ts';
 import type {Overloads} from './overloads.d.ts';
 import type {UnknownArray} from './unknown-array.d.ts';
@@ -49,19 +50,40 @@ Runs the pipeline from each overload of the first stage, giving `never` for the 
 */
 type PipeOverloads<FirstOverloads extends UnknownArray, Functions extends readonly AnyFunction[]> = {
 	[Index in keyof FirstOverloads]: FirstOverloads[Index] extends infer First extends AnyFunction
-		? PipeStages<Functions, FunctionParameters<First>, PipeReturnType<First>>
+		? PipeStages<Functions, FunctionParameters<First>, ReturnFromParameters<First>>
 		: never;
 };
 
 /**
 Checks each link, then builds the resulting function.
 */
-type PipeStages<Functions extends readonly AnyFunction[], Arguments extends UnknownArray, Value> = Functions extends readonly [infer Next extends AnyFunction, ...infer Rest extends AnyFunction[]]
+type PipeStages<Functions extends readonly AnyFunction[], Arguments extends UnknownArray, Value> =
+	('499' extends keyof Functions ? RunPipeBlocks<Functions, Value> : RunPipeBlock<Functions, Value>) extends infer Result
+		? Result extends [infer Return] ? (...arguments_: Arguments) => Return : never
+		: never;
+
+// Split one block at a time so an incompatible early stage can stop before the rest is split.
+type SplitPipeBlock<Functions extends readonly AnyFunction[]> = Functions extends readonly [...TupleOf<50>, ...infer Rest extends AnyFunction[]]
+	? Functions extends readonly [...infer First extends AnyFunction[], ...Rest]
+		? [First, Rest]
+		: [Functions, []]
+	: [Functions, []];
+
+// Start the next block with the last result from this one, keeping a `never` return distinct from an invalid pipeline.
+type RunPipeBlocks<Functions extends readonly AnyFunction[], Value> = SplitPipeBlock<Functions> extends [infer First extends AnyFunction[], infer Rest extends AnyFunction[]]
+	? RunPipeBlock<First, Value> extends infer Result
+		? Result extends [infer Return]
+			? Rest extends [] ? Result : RunPipeBlocks<Rest, Return>
+			: never
+		: never
+	: never;
+
+type RunPipeBlock<Functions extends readonly AnyFunction[], Value> = Functions extends readonly [infer Next extends AnyFunction, ...infer Rest extends AnyFunction[]]
 	? StageReturnType<Overloads<Next>, Value> extends infer Result
 		// `Result` distributes, so a `never` stage gives `never` instead of matching `[infer Return]`.
-		? Result extends [infer Return] ? PipeStages<Rest, Arguments, Return> : never
+		? Result extends [infer Return] ? RunPipeBlock<Rest, Return> : never
 		: never
-	: (...arguments_: Arguments) => Value;
+	: [Value];
 
 /**
 Gets the return type of the first overload that has exactly one required parameter accepting the whole value, without distributing the value.
@@ -71,14 +93,10 @@ The return type is wrapped in a tuple, because it can be `never`. Gives an empty
 type StageReturnType<StageOverloads extends UnknownArray, Value> = StageOverloads extends readonly [infer Stage extends AnyFunction, ...infer Rest]
 	? [FunctionParameters<Stage>] extends [never]
 		? StageReturnType<Rest, Value>
-		: FunctionParameters<Stage> extends readonly [infer Parameter]
-			? [Value] extends [Parameter] ? [PipeReturnType<Stage>] : StageReturnType<Rest, Value>
+		: FunctionParameters<Stage> extends readonly [unknown]
+			// Compare the tuple itself so a union of parameter tuples keeps its distinct accepted calls.
+			? [Value] extends FunctionParameters<Stage> ? [ReturnFromParameters<Stage>] : StageReturnType<Rest, Value>
 			: StageReturnType<Rest, Value>
 	: [];
-
-/**
-Extracts returns from the function's own parameters, preserving `never[]` rest parameters and unions of parameter tuples.
-*/
-type PipeReturnType<FunctionType extends AnyFunction> = FunctionType extends (...arguments_: FunctionParameters<FunctionType>) => infer Return ? Return : never;
 
 export {};
