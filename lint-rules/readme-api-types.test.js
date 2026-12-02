@@ -151,6 +151,10 @@ ruleTester.run('readme-api-types', readmeApiTypesRule, {
 		}),
 	],
 	invalid: [
+		...['## **API**', '## `API`', '## API <!-- Maintainer note. -->'].map(heading => testCase({
+			code: apiList(without('Missing')).replace('## API', () => heading),
+			errors: [{messageId: 'missingType', data: {typeName: 'Missing'}}],
+		})),
 		// Local imports that are exported again are public types.
 		testCase({
 			code: apiList(without('Imported')),

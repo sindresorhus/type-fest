@@ -11,6 +11,19 @@ The markdown heading node type from the rule visitor.
 */
 
 /**
+Reads the visible text of a heading, including its inline formatting.
+@param {MarkdownHeading['children']} children The heading content.
+@returns {string} The visible text.
+*/
+const getHeadingText = children => children.map(child => {
+	if ('children' in child) {
+		return getHeadingText(child.children);
+	}
+
+	return child.type === 'text' || child.type === 'inlineCode' ? child.value : '';
+}).join('');
+
+/**
 Checks whether a declaration has a `@deprecated` tag.
 @param {ts.Node} node The declaration to check.
 @returns {boolean} Whether the declaration is deprecated.
@@ -53,7 +66,7 @@ export const readmeApiTypesRule = {
 		@param {MarkdownHeading | undefined} heading The heading to check.
 		@returns {boolean} Whether the heading starts an API section.
 		*/
-		const isApiHeading = heading => heading?.depth === 2 && heading.children.find(child => child.type === 'text')?.value === 'API';
+		const isApiHeading = heading => heading?.depth === 2 && getHeadingText(heading.children).trim() === 'API';
 		const sectionHeadings = context.sourceCode.ast.children.filter(node => node.type === 'heading').filter(heading => heading.depth <= 2);
 		const apiHeading = sectionHeadings.findLast(heading => isApiHeading(heading));
 		if (!apiHeading) {
