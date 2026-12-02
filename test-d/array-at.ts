@@ -361,6 +361,11 @@ expectTypeOf<ArrayAt<LongPrefixWithRest, -1201>>().toBe<'column' | 'boundary' | 
 expectTypeOf<ArrayAt<LongPrefixWithRest, -1202>>().toBe<'first' | 'column' | 'boundary' | number>();
 expectTypeOf<ArrayAt<LongPrefixWithRest, -1203>>().toBe<'first' | 'column' | 'boundary' | number | undefined>();
 
+// An offset before the last element can reach many optional positions, but it cannot reach the last declared position.
+type OptionalColumns = readonly [header: 'header', data: 'data', first?: 1 | undefined, ...columns: Partial<TupleOf<1100, 'column'>>, final?: 'final'];
+expectTypeOf<ArrayAt<OptionalColumns, -2>>().toBe<'header' | 'data' | 'column' | 1 | undefined>();
+expectTypeOf<ArrayAt<OptionalColumns, -1105>>().toBe<undefined>();
+
 // A short suffix leaves the full recursion budget available for a long prefix.
 expectTypeOf<ArrayAt<readonly ['first', ...TupleOf<996, 'column'>, ...number[], 'end'], -998>>().toBe<'first' | 'column' | number>();
 
@@ -378,3 +383,9 @@ function _readWideGenericSuffix<Prefix extends readonly unknown[], Value>(value:
 
 // A tuple with metadata keeps the existing inference behavior.
 expectTypeOf<ArrayAt<Tagged<readonly [1, 2, 3], 'Row'>, -2>>().toBe<unknown>();
+
+// A wide positive index sees only the reachable prefix of the suffix until the index can be out of bounds.
+type ExtendedSuffix = readonly [0, ...number[], 'begin', ...TupleOf<1200, 'column'>, 'end'];
+expectTypeOf<ArrayAt<ExtendedSuffix, 1>>().toBe<number | 'begin'>();
+expectTypeOf<ArrayAt<ExtendedSuffix, 1001>>().toBe<number | 'begin' | 'column'>();
+expectTypeOf<ArrayAt<ExtendedSuffix, 1203>>().toBe<number | 'begin' | 'column' | 'end' | undefined>();

@@ -165,3 +165,14 @@ function _constructOptionalRestLast<Value>(value: Value): LastArrayElement<reado
 
 expectTypeOf<LastArrayElement<readonly [undefined?, ...never[]]>>().toBe<undefined>();
 expectTypeOf<LastArrayElement<readonly [1, (2 | undefined)?, ...Array<3 | 4>]>>().toBe<1 | 2 | 3 | 4 | undefined>();
+
+// Optional positions can be last, but they do not make an earlier required position reachable.
+type OptionalSlots = Partial<TupleOf<1200, 'optional'>>;
+expectTypeOf<LastArrayElement<readonly [prefix: 'unreachable', last: 'tail', value?: 1, ...slots: OptionalSlots]>>().toBe<'tail' | 1 | 'optional'>();
+expectTypeOf<LastArrayElement<readonly [prefix: 'unreachable', last: 'tail', value?: 1 | undefined, ...slots: OptionalSlots]>>()
+	.toBe<'tail' | 1 | 'optional' | undefined>();
+expectTypeOf<LastArrayElement<Readonly<OptionalSlots>>>().toBe<'optional' | undefined>();
+
+function _constructOptionalLast<Value>(value: Value): LastArrayElement<readonly [0, Value?]> {
+	return value;
+}

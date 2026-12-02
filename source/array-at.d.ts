@@ -1,8 +1,8 @@
 import type {UnwrapBrandedPrimitive} from './unwrap-branded-primitive.d.ts';
 import type {Absolute} from './absolute.d.ts';
-import type {IntRange} from './int-range.d.ts';
 import type {DropLeadingElementsFromFixedArray} from './internal/array.d.ts';
 import type {IsNever} from './is-never.d.ts';
+import type {OptionalTupleElementFromEnd} from './internal/optional-tuple-element.d.ts';
 import type {IfNotAnyOrNever} from './internal/type.d.ts';
 import type {LessThan} from './less-than.d.ts';
 import type {IsNegative} from './numeric.d.ts';
@@ -106,8 +106,8 @@ type ArrayAtAfterPrefix<Suffix extends UnknownArray, Index extends number, RestV
 	? ArrayAtRequiredTuplePosition<Suffix, Index>
 	// The rest element can shift the index to any position in the suffix up to `Index`.
 	: LessThan<Index, Suffix['length']> extends true
-		? Suffix[IntRange<0, Sum<Index, 1>>]
-		// The index can also be past the last element. Checking this first avoids building a large `IntRange` for a large index.
+		? Suffix[keyof Suffix & keyof TupleOf<Sum<Index, 1>> & `${number}`]
+		// The index can also be past the last element. Checking this first avoids building a long tuple of positions.
 		: Suffix[number] | undefined;
 
 /**
@@ -145,7 +145,7 @@ type ArrayAtRequiredTuplePosition<TArray extends UnknownArray, Position extends 
 	`${Position}` extends keyof TArray ? TArray[Position] : undefined;
 
 /**
-Recursion order for `ArrayAtNegativeIndex<['a', 'b', 'c', ...number[], 'd', 'e'], -5>`:
+Fallback recursion order for `ArrayAtNegativeIndex<['a', 'b', 'c', ...number[], 'd', 'e'], -5>`:
 
 1. `ArrayAtNegativeIndex<['a', 'b', 'c', ...number[], 'd', 'e'], -5, 0, never>` // No match, increment `Index`.
 2. `ArrayAtNegativeIndex<['a', 'b', 'c', ...number[], 'd'], -4, 0, never>` // No match, increment `Index`.
@@ -158,7 +158,7 @@ Result: `'a' | 'b' | 'c' | number`
 
 ---
 
-Recursion order for `ArrayAtNegativeIndex<['a', 'b', 'c'?, ...number[]], -1>`:
+Fallback recursion order for `ArrayAtNegativeIndex<['a', 'b', 'c'?, ...number[]], -1>`:
 
 1. `ArrayAtNegativeIndex<['a', 'b', 'c'?, ...number[]], -1, 0, never>` // Found rest element, set `Index` to `-1`, `Left` to `Sum<Index, 1>` (i.e., `0`), add rest element to result.
 2. `ArrayAtNegativeIndex<['a', 'b', 'c'?], -1, 0, number>` // Match found, current element is optional, add it to result without changing anything else.
@@ -168,7 +168,7 @@ Result: `'b' | 'c' | number`
 
 ---
 
-Recursion order for `ArrayAtNegativeIndex<['a', 'b', 'c', 'd'?, 'e'?], -3>`:
+Fallback recursion order for `ArrayAtNegativeIndex<['a', 'b', 'c', 'd'?, 'e'?], -3>`:
 
 1. `ArrayAtNegativeIndex<['a', 'b', 'c', 'd'?, 'e'?], -3, 0, never>` // No match, current element is optional, increment `Index` & decrement `Left`.
 2. `ArrayAtNegativeIndex<['a', 'b', 'c', 'd'?], -2, -1, never>` // No match, current element is optional, increment `Index` & decrement `Left`.
@@ -195,15 +195,18 @@ type ArrayAtNegativeIndex<TArray extends UnknownArray, Index extends number, Lef
 					: never // Should never happen
 			// Enters this branch, if `TArray` contains no rest element.
 			: TArray extends readonly [...infer Rest, (infer Last)?]
-				? Index extends -1
-					? TArray extends readonly [...unknown[], unknown] // If `Last` is not optional
+				? TArray extends readonly [...unknown[], unknown] // If `Last` is not optional
+					? Index extends -1
 						? Left extends 0
 							? Last | Result // If there's a match, and `Left` is `0`, return `Result` with `Last`.
 							: ArrayAtNegativeIndex<Rest, Index, Sum<Left, 1>, Last | Result> // If there's a match, and `Left` is not `0`, increment `Left` and add `Last` to `Result`.
-						: ArrayAtNegativeIndex<Rest, Index, Left, Last | Result> // If `Last` is optional, just add it to `Result` without changing anything else.
-					: TArray extends readonly [...unknown[], unknown]
-						? ArrayAtNegativeIndex<Rest, Sum<Index, 1>, Left, Result> // If `Last` is not optional, just increment `Index`.
-						: ArrayAtNegativeIndex<Rest, Sum<Index, 1>, Subtract<Left, 1>, Result> // If `Last` is optional, increment `Index` and decrement `Left`.
+						: ArrayAtNegativeIndex<Rest, Sum<Index, 1>, Left, Result> // If `Last` is not optional, just increment `Index`.
+					// Collect the reachable range from the possible tuple lengths.
+					: [[...TArray], `${Index}`] extends [TArray, `${bigint}`]
+						? Result | OptionalTupleElementFromEnd<TArray, Index, Sum<Index, Left>>
+						: Index extends -1
+							? ArrayAtNegativeIndex<Rest, Index, Left, Last | Result> // If `Last` is optional, just add it to `Result` without changing anything else.
+							: ArrayAtNegativeIndex<Rest, Sum<Index, 1>, Subtract<Left, 1>, Result> // If `Last` is optional, increment `Index` and decrement `Left`.
 				: never; // Should never happen
 
 /**

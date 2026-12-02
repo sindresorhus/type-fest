@@ -1,3 +1,4 @@
+import type {OptionalTupleElementFromEnd} from './internal/optional-tuple-element.d.ts';
 import type {Subtract} from './subtract.d.ts';
 import type {IfNotAnyOrNever} from './internal/type.d.ts';
 import type {_SplitOnRestElement} from './split-on-rest-element.d.ts';
@@ -92,12 +93,14 @@ type BeforeRestLastElement<BeforeRest extends UnknownArray, Accumulator = never>
 		// Compare lengths so optional metadata does not make required tuple elements look optional.
 		: BeforeRest['length'] extends Required<BeforeRest>['length']
 			? BeforeRest[Subtract<BeforeRest['length'], 1>] | Accumulator
-			: BeforeRest extends readonly [...infer Rest, (infer Last)?]
-				? BeforeRestLastElement<
-					Rest,
-					// Optional inference preserves explicitly declared `undefined`.
-					Last | Accumulator
-				>
-				: never;
+			: [...BeforeRest] extends BeforeRest
+				? OptionalTupleElementFromEnd<BeforeRest, -1> | Accumulator
+				: BeforeRest extends readonly [...infer Rest, (infer Last)?]
+					? BeforeRestLastElement<
+						Rest,
+						// Optional inference preserves explicitly declared `undefined`.
+						Last | Accumulator
+					>
+					: never;
 
 export {};
