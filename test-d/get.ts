@@ -1,7 +1,15 @@
 import {expectTypeOf} from 'nz';
-import type {DigitCharacter, Get, GetOptions, Opaque, Paths, Tagged} from '../index.d.ts';
+import type {DigitCharacter, FixedLengthArray, Get, GetOptions, Opaque, Paths, Tagged} from '../index.d.ts';
 
 type NonStrict = {strict: false};
+
+function _getKnownName<Path extends 'user.name'>(value: Get<{user: {name: string}}, Path>): string {
+	return value;
+}
+
+function _getRowName<Index extends number>(value: Get<{rows: Array<{name: string}>}, `rows.${Index}.name`>): string | undefined {
+	return value;
+}
 
 declare const get: <ObjectType, Path extends string | ReadonlyArray<string | number>>(object: ObjectType, path: Path) => Get<ObjectType, Path, NonStrict>;
 
@@ -818,3 +826,16 @@ expectTypeOf(get(numericDictionary, ['0', 'name'] as const)).toBe<string>();
 const unknownNumericSpelling = get(numericDictionary, ['0x10', 'name'] as const);
 // @ts-expect-error A missing path has an unknown value, not a known string.
 const _invalidNumericSpelling: string = unknownNumericSpelling;
+
+// A union of dotted paths reads every route label without losing the association with its route.
+type LabelsRouteName = `route-${DigitCharacter}${DigitCharacter}`;
+type LabelsByRoute = {[Name in LabelsRouteName]: {data: {metadata: {id: Name}; title: {label: Name}}}};
+expectTypeOf<Get<LabelsByRoute, `${LabelsRouteName}.data.title.label`>>().toBe<LabelsRouteName>();
+
+// A variable index reads the declared positions of a FixedLengthArray.
+type FixedNames = {names: FixedLengthArray<{label: 'ready'}, 2>};
+expectTypeOf<Get<FixedNames, `names.${number}.label`>>().toBe<'ready' | undefined>();
+expectTypeOf<Get<FixedNames, readonly ['names', number, 'label'], NonStrict>>().toBe<'ready'>();
+expectTypeOf<Get<FixedNames, 'names.0.label'>>().toBe<'ready'>();
+expectTypeOf<Get<FixedNames, 'names.2.label'>>().toBe<unknown>();
+expectTypeOf<Get<FixedLengthArray<'ready', 0>, `${number}`>>().toBe<unknown>();

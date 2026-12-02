@@ -1,7 +1,8 @@
+import type {ArrayValues} from './array-values.d.ts';
 import type {IsIndexSignatureKey} from './internal/index-signature.d.ts';
 import type {MatchingKey} from './matching-key.d.ts';
 import type {ConsistsOnlyOf} from './consists-only-of.d.ts';
-import type {ParsePathToStringSegments, KeyToString, UnwrapPathBrand} from './internal/index.d.ts';
+import type {KeyToString, ParsePathToStringSegments, UnwrapPathBrand} from './internal/index.d.ts';
 import type {ApplyDefaultOptions} from './apply-default-options.d.ts';
 import type {KeyAsString} from './key-as-string.d.ts';
 import type {DigitCharacter} from './characters.d.ts';
@@ -28,7 +29,7 @@ type DefaultGetOptions = {
 };
 
 /**
-Like the `Get` type but receives an array of strings and numbers as a path parameter.
+Reads a path one segment at a time from an array of string or number keys.
 */
 type GetWithPath<BaseType, Keys, Options extends Required<GetOptions>> =
 	Keys extends readonly []
@@ -118,7 +119,7 @@ type MemberPropertyOf<BaseType, Key extends string, Options extends Required<Get
 									: `${number}` extends Key
 										? BaseType extends readonly []
 											? MissingKey
-											: Strictify<BaseType[number], Options>
+											: Strictify<ArrayValues<BaseType>, Options>
 										// Out-of-bounds access for tuples
 										: MissingKey
 							: MissingKey
