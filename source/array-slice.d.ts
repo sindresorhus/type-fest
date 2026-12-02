@@ -1,4 +1,5 @@
 import type {Sum} from './sum.d.ts';
+import type {IndexTuple} from './index-tuple.d.ts';
 import type {LessThanOrEqual} from './less-than-or-equal.d.ts';
 import type {GreaterThanOrEqual} from './greater-than-or-equal.d.ts';
 import type {GreaterThan} from './greater-than.d.ts';
@@ -134,7 +135,7 @@ type VariableLengthArraySliceHelper<
 		> extends true
 			? HasNoStaticElements<Array_> extends true
 				? UnknownLengthArraySlice<Array_>
-				: ArraySliceResult<Array_, ArraySliceByPositiveIndex<Array_, Start, End>>
+				: ArraySliceResult<Array_, SliceByPositiveIndex<Array_, Start, End>>
 			: UnknownLengthArraySlice<Array_>;
 
 /**
@@ -162,6 +163,18 @@ type ArraySliceHelper<
 > = true extends [IsNegative<PositiveS>, LessThanOrEqual<PositiveE, PositiveS>, GreaterThanOrEqual<PositiveS, ArrayLength>][number]
 	? []
 	: ArraySliceByPositiveTuple<Array_, TupleMin<[PositiveS, ArrayLength]>, TupleMin<[PositiveE, ArrayLength]>>;
+
+// For a wide bounded range, use a tuple of source indices instead of counting and copying on each step.
+type SliceByPositiveIndex<Array_ extends readonly unknown[], Start extends number, End extends number> =
+	[`${Start | End}`, LessThanOrEqual<End, 2000>, GreaterThanOrEqual<Subtract<End, Start>, 100>] extends [`${bigint}`, true, true]
+		? IndexTuple<TupleOf<End>> extends [...TupleOf<Start>, ...infer Positions extends number[]]
+			? ReadSlicePositions<Array_, Positions>
+			: never
+		: ArraySliceByPositiveIndex<Array_, Start, End>;
+
+type ReadSlicePositions<Array_ extends readonly unknown[], Positions extends number[]> = {
+	[Position in keyof Positions]: Array_[Positions[Position]];
+};
 
 type ArraySliceByPositiveIndex<
 	Array_ extends readonly unknown[],

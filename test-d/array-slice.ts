@@ -410,3 +410,7 @@ type OptionalArguments = readonly [key: 'row', first?: 2 | undefined, ...options
 expectTypeOf<ArraySlice<OptionalArguments, 1100, 1103>>().toBe<readonly ['option'?, 'option'?, 'final'?]>();
 expectTypeOf<ArraySlice<OptionalArguments, 0, 1100>>()
 	.toBe<readonly ['row', (2 | undefined)?, ...Partial<TupleOf<1098, 'option'>>]>();
+
+// A wide bounded slice of a rest tuple includes its remaining fixed positions and the indexed rest values.
+expectTypeOf<ArraySlice<readonly ['header', ...string[]], 0, 1002>>().toBe<readonly ['header', ...TupleOf<1001, string>]>();
+expectTypeOf<ArraySlice<['discard', 'begin', ...number[], 'suffix'], 1, 1003>>().toBe<['begin', ...TupleOf<1001, number | 'suffix'>]>();
