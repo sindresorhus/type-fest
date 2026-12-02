@@ -115,7 +115,10 @@ type MergeDeepRecordProperty<
 		// A source of only `undefined` has nothing to merge with, so the property keeps `undefined`, like object spread does at runtime.
 		? [Source] extends [undefined]
 			? undefined
-			: MergeDeepOrReturn<Source, Exclude<Destination, undefined>, Exclude<Source, undefined>, RemoveNever, Options> | undefined
+			// Removing undefined from this destination would turn it into the impossible never type.
+			: IsEqual<Destination, undefined> extends true
+				? SimplifyCopied<Source, RemoveNever>
+				: MergeDeepOrReturn<Source, Exclude<Destination, undefined>, Exclude<Source, undefined>, RemoveNever, Options> | undefined
 		: MergeDeepOrReturn<Source, Destination, Source, RemoveNever, Options>;
 
 /**

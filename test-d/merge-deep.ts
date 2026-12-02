@@ -955,6 +955,11 @@ expectTypeOf<MergeDeep<{value: never}, {value: any}>>().toBe<{value: any}>();
 expectTypeOf<MergeDeep<{value: never}, {value: unknown}>>().toBe<{value: unknown}>();
 expectTypeOf<MergeDeep<{value: never}, {value: string | undefined}>>().toBe<{value: undefined}>();
 
+// An actual undefined destination has no value to merge, so every source variant is kept.
+expectTypeOf<MergeDeep<{value: undefined}, {value: string | undefined}>>().toBe<{value: string | undefined}>();
+expectTypeOf<MergeDeep<{value?: undefined}, {readonly value?: {enabled: true} | undefined}>>()
+	.toBe<{readonly value?: {enabled: true} | undefined}>();
+
 declare function mergeCopiedValues<const Destination, const Source>(destination: Destination, source: Source): MergeDeep<Destination, Source, {recurseIntoArrays: true}>;
 const inferredCopiedMerge = mergeCopiedValues([{keep: 1}], [{value: 'ready'}]);
 expectTypeOf(inferredCopiedMerge[0]).toBe<{readonly keep: 1; readonly value: 'ready'}>();

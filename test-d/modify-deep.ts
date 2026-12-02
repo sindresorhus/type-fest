@@ -249,6 +249,10 @@ expectTypeOf<ModifyDeep<{value: string}, {value?: never}>>().toBe<{value?: never
 expectTypeOf<ModifyDeep<{value: never}, {value: any}>>().toBe<{value: any}>();
 expectTypeOf<ModifyDeep<{value: never}, {value: string | undefined}>>().toBe<{value: undefined}>();
 
+// A replacement over undefined still removes never fields from copied records.
+expectTypeOf<ModifyDeep<{value: undefined}, {value: {enabled: true; removed: never} | undefined}>>()
+	.toBe<{value: {enabled: true} | undefined}>();
+
 // A generic `then` field cannot make its containing object disappear during thenable detection.
 function readCopiedGenericThen<Value extends string>(value: ModifyDeep<{x: {id: string; then: Value}}, {}>): string {
 	return value.x.id;
