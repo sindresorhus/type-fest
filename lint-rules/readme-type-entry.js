@@ -17,10 +17,16 @@ export const getTypeEntry = (node, sourceCode) => {
 	}
 
 	const [linkNode] = paragraph.children;
-	if (linkNode?.type !== 'link' || linkNode.url.startsWith('http') || !linkNode.url.endsWith('.d.ts')) {
+	if (linkNode?.type !== 'link' || linkNode.url.startsWith('http')) {
+		return undefined;
+	}
+
+	// A GitHub line anchor keeps the same declaration file.
+	const [filePath] = linkNode.url.split('#', 1);
+	if (!filePath.endsWith('.d.ts')) {
 		return undefined;
 	}
 
 	const [inlineCodeNode] = linkNode.children;
-	return inlineCodeNode?.type === 'inlineCode' ? {paragraph, linkNode, typeName: inlineCodeNode.value} : undefined;
+	return inlineCodeNode?.type === 'inlineCode' ? {paragraph, linkNode, filePath, typeName: inlineCodeNode.value} : undefined;
 };

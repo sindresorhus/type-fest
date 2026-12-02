@@ -106,6 +106,9 @@ const without = (...typeNames) => entries.filter(entry => typeNames.every(typeNa
 
 ruleTester.run('readme-api-types', readmeApiTypesRule, {
 	valid: [
+		testCase({
+			code: apiList(entries).replace('source/listed.d.ts', 'source/listed.d.ts#L1-L2'),
+		}),
 		// Every public type is listed once.
 		testCase({
 			code: apiList(entries),

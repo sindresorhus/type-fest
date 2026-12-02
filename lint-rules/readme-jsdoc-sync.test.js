@@ -189,6 +189,11 @@ ruleTester.run('readme-jsdoc-sync', readmeJSDocSyncRule, {
 		}),
 	],
 	invalid: [
+		testCase({
+			code: '- [`MyAlias`](source/some-type-alias.d.ts#L4) - Wrong description.',
+			errors: [{messageId: 'mismatch'}],
+			output: '- [`MyAlias`](source/some-type-alias.d.ts#L4) - Some description for `MyAlias` type.',
+		}),
 		// Autofixing a renamed type keeps its public name and linked declaration path.
 		testCase({
 			code: '- [`Renamed`](source/some-type-alias.d.ts) - Incorrect description.',

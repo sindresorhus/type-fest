@@ -44,7 +44,7 @@ export const readmeJSDocSyncRule = {
 					return;
 				}
 
-				const {paragraph, linkNode, typeName} = entry;
+				const {paragraph, linkNode, filePath, typeName} = entry;
 				// Compare the visible description before any trailing HTML comments.
 				const lastDescriptionNode = paragraph.children.findLast(child =>
 					child.type === 'html' ? !child.value.startsWith('<!--') : child.type !== 'text' || child.value.trim() !== '',
@@ -53,7 +53,7 @@ export const readmeJSDocSyncRule = {
 				const [, descriptionEnd] = context.sourceCode.getRange(lastDescriptionNode);
 				const typeDescription = context.sourceCode.text.slice(linkEnd, descriptionEnd).trimEnd().split(' - ').slice(1).join(' - ');
 
-				const absolutePath = path.resolve(path.dirname(context.filename), linkNode.url);
+				const absolutePath = path.resolve(path.dirname(context.filename), filePath);
 
 				// A public alias can link to its original declaration or to a re-export in the package's export graph.
 				const publicType = publicTypes.get(typeName);
