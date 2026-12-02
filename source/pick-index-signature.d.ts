@@ -1,3 +1,4 @@
+import type {IsIndexSignatureKey} from './internal/index-signature.d.ts';
 import type {OmitIndexSignature} from './omit-index-signature.d.ts'; // For `@link`
 
 /**
@@ -46,9 +47,7 @@ type ExampleIndexSignature = PickIndexSignature<Example>;
 @category Object
 */
 export type PickIndexSignature<ObjectType> = {
-	[KeyType in keyof ObjectType as {} extends Record<KeyType, never>
-		? KeyType
-		: never]: ObjectType[KeyType];
+	[KeyType in keyof ObjectType as IsIndexSignatureKey<KeyType> extends true ? KeyType : never]: ObjectType[KeyType];
 };
 
 export {};

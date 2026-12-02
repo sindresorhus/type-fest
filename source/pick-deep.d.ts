@@ -1,3 +1,4 @@
+import type {IsIndexSignatureKey} from './internal/index-signature.d.ts';
 import type {MatchingKey} from './matching-key.d.ts';
 import type {OmitIndexSignature} from './omit-index-signature.d.ts';
 import type {TupleOf} from './tuple-of.d.ts';
@@ -121,7 +122,7 @@ type SubPaths<PathUnion extends string | number, Key extends string | number> =
 
 type PickedObjectSubPaths<PathUnion extends string | number, Key extends string | number> =
 	// An indexed lookup can resolve overlapping patterns through their broader signatures, so match those heads exactly.
-	{} extends Record<Key, never>
+	IsIndexSignatureKey<Key> extends true
 		? SubPaths<PathUnion, Key>
 		: ObjectSubPaths<PathUnion>[Key & keyof ObjectSubPaths<PathUnion>] & string;
 

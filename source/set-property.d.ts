@@ -1,3 +1,4 @@
+import type {IsIndexSignatureKey} from './internal/index-signature.d.ts';
 import type {MatchingKey} from './matching-key.d.ts';
 import type {ConsistsOnlyOf} from './consists-only-of.d.ts';
 import type {IsAny} from './is-any.d.ts';
@@ -46,7 +47,7 @@ type SetPropertyAtKey<BaseType, Key extends PropertyKey, Rest extends readonly P
 			: BaseType extends UnknownArray
 				? SetPropertyInArray<BaseType, Key, Rest, Value>
 				// A non-literal key, like `string`, `number`, or `` `${number}` ``, can name any property, so the type is returned unchanged.
-				: {} extends Record<KeyToString<Key>, never>
+				: IsIndexSignatureKey<KeyToString<Key>> extends true
 					? BaseType
 					: BaseType extends object
 						? SetPropertyInObject<BaseType, Key, Rest, Value>
@@ -72,7 +73,7 @@ type SetPropertyInObject<BaseType extends object, Key extends PropertyKey, Rest 
 			// A key under an index signature unions the original value, because the signature constrains every key it covers. An undeclared entry may be missing, so it also sets into a new container.
 			? [CoveringSignature<BaseType, Key>] extends [never]
 				? SetPropertyAtPath<BaseType[Member], Rest, Value>
-				: BaseType[Member] | SetPropertyAtPath<BaseType[Member] | ({} extends Record<Member, never> ? undefined : never), Rest, Value>
+				: BaseType[Member] | SetPropertyAtPath<BaseType[Member] | (IsIndexSignatureKey<Member> extends true ? undefined : never), Rest, Value>
 			: BaseType[Member]
 	}
 	& ([DeclaredKey<BaseType, Key>] extends [never]

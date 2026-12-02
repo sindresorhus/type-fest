@@ -1,6 +1,7 @@
 import type {MatchingKey} from '../matching-key.d.ts';
 import type {OmitIndexSignature} from '../omit-index-signature.d.ts';
 import type {UnknownArray} from '../unknown-array.d.ts';
+import type {IsIndexSignatureKey} from './index-signature.d.ts';
 import type {KeyToString} from './string.d.ts';
 
 // Returns `never` if the key or property is not jsonable without testing whether the property is required or optional otherwise return the key.
@@ -127,7 +128,7 @@ Replaces a numeric enum member with its value, and adds the value's name of a st
 export type KeySelector<Key> =
 	Key extends unknown // To distribute `Key`
 		// A wide key, such as `number` or `string & {}`, is kept as is.
-		? {} extends Record<Key & PropertyKey, never>
+		? IsIndexSignatureKey<Key & PropertyKey> extends true
 			? Key
 			: Key extends number
 				? `${Key}` extends `${infer Value extends number}` ? Value : Key

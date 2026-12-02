@@ -1,3 +1,4 @@
+import type {IsIndexSignatureKey} from './internal/index-signature.d.ts';
 import type {MatchingKey} from './matching-key.d.ts';
 import type {ConsistsOnlyOf} from './consists-only-of.d.ts';
 import type {ParsePathToStringSegments, KeyToString, UnwrapPathBrand} from './internal/index.d.ts';
@@ -98,7 +99,7 @@ type MemberPropertyOf<BaseType, Key extends string, Options extends Required<Get
 	BaseType extends null | undefined
 		? NullishMember
 		// Read literal keys directly. Broader index domains still need alias lookup for declared numeric enum keys.
-		: Key extends ({} extends Record<Key, never> ? never : keyof BaseType)
+		: Key extends (IsIndexSignatureKey<Key> extends true ? never : keyof BaseType)
 			? StrictPropertyOf<BaseType, Key & keyof BaseType, Options>
 			// Normalize declared numeric and enum members before the array-like fallback, so its index signature does not hide their more precise types. Read the declared keys, because an enum key and its literal spelling are distinct types.
 			: Key extends keyof BaseType | (BaseType extends object ? KeyAsString<OmitIndexSignature<BaseType>> : never)
