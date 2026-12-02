@@ -119,3 +119,13 @@ expectTypeOf<Extract<PayloadAlternatives, {kind: 'data'}>>()
 ({kind: 'data', error: new Error('failed')}) satisfies PayloadAlternatives;
 expectTypeOf<{kind: 'closed'; value: string}>().not.toBeAssignableTo<PayloadAlternatives>();
 expectTypeOf<{kind: 'data'; code: number}>().not.toBeAssignableTo<PayloadAlternatives>();
+
+// A union of member dictionaries keeps the variants that only one dictionary declares.
+type RequestAndResponse = {readonly query: {readonly url: string}} | {result?: {body: string}};
+expectTypeOf<TaggedUnion<'kind', RequestAndResponse>>().toBe<({kind: 'query'} & {readonly url: string}) | ({kind: 'result'} & {body: string})>();
+
+type EventSources = {data: {key: string}; opened: {url: string}} | {data: {key: number}; closed: {code: number}};
+type EventsFromSources = TaggedUnion<'kind', EventSources>;
+expectTypeOf<EventsFromSources['kind']>().toBe<'data' | 'opened' | 'closed'>();
+expectTypeOf<Extract<EventsFromSources, {kind: 'data'}>['key']>().toBe<string | number>();
+expectTypeOf<{kind: 'opened'; code: 1}>().not.toBeAssignableTo<EventsFromSources>();
