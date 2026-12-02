@@ -108,6 +108,10 @@ expectTypeOf<HasMultipleCallSignatures<{
 	(...values: string[]): void;
 }>>().toBe<true>();
 expectTypeOf<HasMultipleCallSignatures<{
+	(...values: readonly number[]): 1;
+	(...values: readonly string[]): 2;
+}>>().toBe<true>();
+expectTypeOf<HasMultipleCallSignatures<{
 	(): never;
 	(): void;
 }>>().toBe<true>();
@@ -594,3 +598,10 @@ expectTypeOf<HasMultipleCallSignatures<{
 	(): string;
 	(): string;
 }>>().toBe<false>();
+
+// A generic consumer can infer a boxed result and check whether it can be true.
+type InferResult<Value extends (...arguments_: any[]) => unknown> = [HasMultipleCallSignatures<Value>] extends infer Result extends [boolean] ? ([true] extends Result ? 'match' : 'other') : never;
+expectTypeOf<InferResult<((value: number) => 0) & ((value: string) => 1)>>().toBe<'match'>();
+expectTypeOf<InferResult<(value: string) => 1>>().toBe<'other'>();
+expectTypeOf<InferResult<any>>().toBe<'other'>();
+expectTypeOf<InferResult<never>>().toBe<'other'>();
