@@ -345,3 +345,13 @@ expectTypeOf<Words<' API2Ready   last:word ', {splitOnNumbers: false; splitOnPun
 expectTypeOf<Words<StringRepeat<'field-', 240>>>().toBe<TupleOf<240, 'field'>>();
 expectTypeOf<Words<`--${StringRepeat<'line-', 230>}last_word API2Ready next:word`>>().toBe<[...TupleOf<230, 'line'>, 'last', 'word', 'API', '2', 'Ready', 'next', 'word']>();
 expectTypeOf<Words<' -API2Ready--last:word_-- ', {splitOnNumbers: false; splitOnPunctuation: false}>>().toBe<['API2', 'Ready', 'last:word']>();
+
+// A titlecase letter starts a word like an uppercase letter, including after an acronym.
+expectTypeOf<Words<'fooǅuro'>>().toBe<['foo', 'ǅuro']>();
+expectTypeOf<Words<'HTTPǅuro'>>().toBe<['HTTP', 'ǅuro']>();
+expectTypeOf<Words<'titleǈubav' | 'codeǋegos'>>().toBe<['title', 'ǈubav'] | ['code', 'ǋegos']>();
+expectTypeOf<Words<'ǅuroǅuro'>>().toBe<['ǅuro', 'ǅuro']>();
+expectTypeOf<Words<'HTTPǅ'>>().toBe<['HTTPǅ']>();
+expectTypeOf<Words<'A😀ǅuro2ID'>>().toBe<['A😀', 'ǅuro', '2', 'ID']>();
+expectTypeOf<Words<'fooǅuro', {splitOnPunctuation: false}>>().toBe<['foo', 'ǅuro']>();
+expectTypeOf<Words<'ǅabc1ǅa', {splitOnNumbers: false}>>().toBe<['ǅabc1', 'ǅa']>();

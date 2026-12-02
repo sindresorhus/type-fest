@@ -265,3 +265,6 @@ expectTypeOf<CamelCase<'foo.bar', {splitOnPunctuation: boolean}>>().toBe<'fooBar
 function _genericCamelCaseOptions<Options extends CamelCaseOptions>(value: CamelCase<'foo.bar', Options>): 'fooBar' {
 	return value;
 }
+
+expectTypeOf<CamelCase<'fooǅuro'>>().toBe<'fooǄuro'>();
+expectTypeOf<CamelCase<'ǅuroHTTP'>>().toBe<'ǆuroHttp'>();

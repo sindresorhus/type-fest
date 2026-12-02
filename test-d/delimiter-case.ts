@@ -348,3 +348,6 @@ expectTypeOf<KebabCase<'API:keyValue', {splitOnPunctuation: true}>>().toBe<'api-
 expectTypeOf<SnakeCase<'API:keyValue', {splitOnPunctuation: true}>>().toBe<'api_key_value'>();
 expectTypeOf<DelimiterCasedProperties<{readonly 'API:keyValue'?: number}, 'SEP', {splitOnPunctuation: true}>>().toBe<{readonly apiSEPkeySEPvalue?: number}>();
 expectTypeOf<DelimiterCasedPropertiesDeep<{items: Array<{'API:keyValue': number}>}, 'SEP', {splitOnPunctuation: true}>>().toBe<{items: Array<{apiSEPkeySEPvalue: number}>}>();
+
+expectTypeOf<DelimiterCase<'fooǅuro', ':'>>().toBe<'foo:ǆuro'>();
+expectTypeOf<DelimiterCase<'HTTPǅuro', ':'>>().toBe<'http:ǆuro'>();

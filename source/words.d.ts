@@ -2,10 +2,8 @@ import type {AsciiPunctuationCharacter} from './ascii-punctuation-character.d.ts
 import type {WordSeparators} from './internal/index.d.ts';
 import type {DigitCharacter} from './characters.d.ts';
 import type {ApplyDefaultOptions} from './apply-default-options.d.ts';
-import type {IsLowercase} from './is-lowercase.d.ts';
 import type {UnwrapBrandedPrimitive} from './unwrap-branded-primitive.d.ts';
 import type {IsStringLiteral} from './is-string-literal.d.ts';
-import type {IsUppercase} from './is-uppercase.d.ts';
 
 type SkipEmptyWord<Word extends string> = Word extends '' ? [] : [Word];
 
@@ -179,19 +177,13 @@ type SplitWords<
 				// No case change: concat word
 				: [true, true] extends [IsDigit<LastCharacter>, IsDigit<FirstCharacter>]
 					? SplitWords<RemainingCharacters, Options, FirstCharacter, `${WordPrefix}${LastCharacter}`, Result>
-				// Case change: lower to upper, push word
-					: [true, true] extends [IsLowercase<LastCharacter>, IsUppercase<FirstCharacter>]
-						// Only a capital letter starts a new word. A character with no case at all, such as a Han character or an emoji, satisfies both case predicates but is its own lowercase form, so it is not one.
-						? IsCapitalLetter<FirstCharacter> extends true
-							? SplitWords<RemainingCharacters, Options, FirstCharacter, '', [...Result, ...SkipEmptyWord<`${WordPrefix}${LastCharacter}`>]>
-							: SplitWords<RemainingCharacters, Options, FirstCharacter, `${WordPrefix}${LastCharacter}`, Result>
-					// Case change: upper to lower, brings back the last character, push word
-						: [true, true] extends [IsUppercase<LastCharacter>, IsLowercase<FirstCharacter>]
-							// Only a capital followed by a lowercase letter starts a new word. Punctuation or a character with no case after an acronym, as in `userID?`, satisfies both case predicates, so it would otherwise split off the last capital.
-							? [IsCapitalLetter<LastCharacter>, IsLowercaseLetter<FirstCharacter>] extends [true, true]
-								? SplitWords<RemainingCharacters, Options, FirstCharacter, LastCharacter, [...Result, ...SkipEmptyWord<WordPrefix>]>
-								: SplitWords<RemainingCharacters, Options, FirstCharacter, `${WordPrefix}${LastCharacter}`, Result>
-						// No case change: concat word
+					// A capital begins a new word after a lowercase or caseless character.
+					: [IsCapitalLetter<LastCharacter>, IsCapitalLetter<FirstCharacter>] extends [false, true]
+						? SplitWords<RemainingCharacters, Options, FirstCharacter, '', [...Result, ...SkipEmptyWord<`${WordPrefix}${LastCharacter}`>]>
+						// A lowercase letter after a capital brings the previous capital into the new word. Punctuation and caseless characters after an acronym, as in `userID?`, do not split off its last capital.
+						: [IsCapitalLetter<LastCharacter>, IsLowercaseLetter<FirstCharacter>] extends [true, true]
+							? SplitWords<RemainingCharacters, Options, FirstCharacter, LastCharacter, [...Result, ...SkipEmptyWord<WordPrefix>]>
+							// No case change: concat word
 							: SplitWords<RemainingCharacters, Options, FirstCharacter, `${WordPrefix}${LastCharacter}`, Result>
 	: [...Result, ...SkipEmptyWord<`${WordPrefix}${LastCharacter}`>];
 
@@ -203,15 +195,17 @@ type IsDigit<Character extends string> = Character extends DigitCharacter ? true
 /**
 Whether the given character is a capital letter, which is what decides whether it begins a new word.
 
-A character with no case at all, such as a Han character or an emoji, is its own lowercase form and so is not a capital. Every other cased character is, in any script, so this is deliberately not restricted to ASCII: `É` and `Ä` are capitals just as `A` is.
+A character with no case at all, such as a Han character or an emoji, is its own lowercase form and so is not a capital. Uppercase and titlecase letters change under lowercasing in any script: `É`, `Ä`, and `ǅ` are capitals just as `A` is.
 */
 type IsCapitalLetter<Character extends string> = Lowercase<Character> extends Character ? false : true;
 
 /**
 Whether the given character is a lowercase letter, which is what decides whether a preceding capital begins a new word.
 
-Like {@link IsCapitalLetter}, a character with no case at all, such as punctuation, a Han character, or an emoji, is its own uppercase form and so is not a lowercase letter.
+Like {@link IsCapitalLetter}, a character with no case at all, such as punctuation, a Han character, or an emoji, is its own uppercase form and so is not a lowercase letter. Titlecase characters change under both conversions and belong with the capitals.
 */
-type IsLowercaseLetter<Character extends string> = Uppercase<Character> extends Character ? false : true;
+type IsLowercaseLetter<Character extends string> = Lowercase<Character> extends Character
+	? Uppercase<Character> extends Character ? false : true
+	: false;
 
 export {};
