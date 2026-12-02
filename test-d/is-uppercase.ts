@@ -109,3 +109,15 @@ expectTypeOf<IsUppercase<`9${Uppercase<string>}`>>().toBe<true>();
 function _readUppercaseFlag<Value extends string>(value: IsUppercase<Value>): boolean {
 	return value;
 }
+
+// The literal prefix can exceed the compiler's recursion limit for single-character steps.
+type LongCasePrefix = StringRepeat<'GOOD_VALUE', 160>;
+expectTypeOf<IsUppercase<`${LongCasePrefix}${string}`>>().toBe<boolean>();
+expectTypeOf<IsUppercase<`${LongCasePrefix}${Uppercase<string>}`>>().toBe<true>();
+expectTypeOf<IsUppercase<`${LongCasePrefix}bad${string}`>>().toBe<false>();
+expectTypeOf<IsUppercase<`${LongCasePrefix}${Lowercase<string>}`>>().toBe<false>();
+
+// Case-constrained placeholders remain definite across many fragments.
+type UppercaseFields = StringRepeat<`${Uppercase<string>}-COLUMN`, 105>;
+expectTypeOf<IsUppercase<UppercaseFields>>().toBe<true>();
+expectTypeOf<IsUppercase<`${UppercaseFields}-last`>>().toBe<false>();

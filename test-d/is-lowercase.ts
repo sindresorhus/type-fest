@@ -109,3 +109,15 @@ expectTypeOf<IsLowercase<`9${Lowercase<string>}`>>().toBe<true>();
 function _readLowercaseFlag<Value extends string>(value: IsLowercase<Value>): boolean {
 	return value;
 }
+
+// The literal prefix can exceed the compiler's recursion limit for single-character steps.
+type LongCasePrefix = StringRepeat<'good_value', 160>;
+expectTypeOf<IsLowercase<`${LongCasePrefix}${string}`>>().toBe<boolean>();
+expectTypeOf<IsLowercase<`${LongCasePrefix}${Lowercase<string>}`>>().toBe<true>();
+expectTypeOf<IsLowercase<`${LongCasePrefix}BAD${string}`>>().toBe<false>();
+expectTypeOf<IsLowercase<`${LongCasePrefix}${Uppercase<string>}`>>().toBe<false>();
+
+// Each placeholder can make the result uncertain, but a known final mismatch decides it.
+type DynamicFields = StringRepeat<`${string}-column`, 105>;
+expectTypeOf<IsLowercase<DynamicFields>>().toBe<boolean>();
+expectTypeOf<IsLowercase<`${DynamicFields}-LAST`>>().toBe<false>();
