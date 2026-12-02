@@ -510,3 +510,12 @@ expectTypeOf<Paths<{0: string; '1.5': boolean; label: number}, {bracketNotation:
 expectTypeOf<Paths<{0: {1: string}}, {bracketNotation: true}>>().toBe<'[0]' | '[0][1]'>();
 expectTypeOf<Paths<{'-1': string}, {bracketNotation: true}>>().toBe<'[-1]'>();
 expectTypeOf<Paths<{'+1': string}, {bracketNotation: true}>>().toBe<'[+1]'>();
+
+// Consumers can infer a boxed predicate result and test for a possible match.
+type InferNumberLike<Value> = [IsNumberLike<Value>] extends infer Result extends [boolean] ? ([true] extends Result ? 'match' : 'other') : never;
+expectTypeOf<InferNumberLike<1>>().toBe<'match'>();
+expectTypeOf<InferNumberLike<'1'>>().toBe<'match'>();
+expectTypeOf<InferNumberLike<'auto' | 42>>().toBe<'match'>();
+expectTypeOf<InferNumberLike<any>>().toBe<'match'>();
+expectTypeOf<InferNumberLike<never>>().toBe<'other'>();
+expectTypeOf<InferNumberLike<unknown>>().toBe<'other'>();

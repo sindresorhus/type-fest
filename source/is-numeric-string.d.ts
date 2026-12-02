@@ -1,3 +1,4 @@
+import type {IsAny} from './is-any.d.ts';
 import type {IsNever} from './is-never.d.ts';
 import type {WhitespaceCharacter} from './whitespace-character.d.ts';
 import type {IsNumberLike} from './is-number-like.d.ts'; // For `@link`
@@ -51,11 +52,20 @@ type ParsedQuery = {
 @category Numeric
 @category String
 */
-export type IsNumericString<Value> = IsNever<Value> extends true
-	? false
-	: Value extends `${number}`
-		// Check the boundaries directly, so brands do not need to be removed to compare against a trimmed string.
-		? Value extends `${WhitespaceCharacter}${string}` | `${string}${WhitespaceCharacter}` ? false : true
-		: false;
+export type IsNumericString<Value> = _IsNumericValue<Value, false>;
+
+/**
+Classify each value as numeric text, optionally matching numbers too.
+*/
+export type _IsNumericValue<Value, IncludeNumbers extends boolean> = IsAny<Value> extends true
+	? boolean
+	: IsNever<Value> extends true
+		? false
+		: Value extends (IncludeNumbers extends true ? number : never)
+			? true
+			: Value extends `${number}`
+				// Check the boundaries directly, so brands do not need to be removed to compare against a trimmed string.
+				? Value extends `${WhitespaceCharacter}${string}` | `${string}${WhitespaceCharacter}` ? false : true
+				: false;
 
 export {};

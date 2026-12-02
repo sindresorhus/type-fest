@@ -421,3 +421,12 @@ expectTypeOf<NumericStringMembers<'0x10' | '1e3' | '.5'>>().toBe<'0x10' | '1e3' 
 expectTypeOf<NumericStringMembers<unknown>>().toBe<never>();
 expectTypeOf<NumericStringMembers<any>>().toBe<never>();
 expectTypeOf<NumericStringMembers<never>>().toBe<never>();
+
+// Consumers can infer a boxed predicate result and test for a possible match.
+type InferNumericString<Value> = [IsNumericString<Value>] extends infer Result extends [boolean] ? ([true] extends Result ? 'match' : 'other') : never;
+expectTypeOf<InferNumericString<'1'>>().toBe<'match'>();
+expectTypeOf<InferNumericString<'auto' | '42'>>().toBe<'match'>();
+expectTypeOf<InferNumericString<any>>().toBe<'match'>();
+expectTypeOf<InferNumericString<1>>().toBe<'other'>();
+expectTypeOf<InferNumericString<never>>().toBe<'other'>();
+expectTypeOf<InferNumericString<unknown>>().toBe<'other'>();

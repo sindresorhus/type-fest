@@ -1,5 +1,4 @@
-import type {IsNever} from './is-never.d.ts';
-import type {IsNumericString} from './is-numeric-string.d.ts';
+import type {_IsNumericValue, IsNumericString} from './is-numeric-string.d.ts';
 import type {IsNumericLiteral} from './is-numeric-literal.d.ts'; // For `@link`
 
 /**
@@ -37,10 +36,6 @@ type Mixed = IsNumberLike<42 | 'abc'>;
 @category Type Guard
 @category Numeric
 */
-export type IsNumberLike<Value> = IsNever<Value> extends true
-	? false
-	: Value extends number
-		? true
-		: IsNumericString<Value>;
+export type IsNumberLike<Value> = _IsNumericValue<Value, true>;
 
 export {};
