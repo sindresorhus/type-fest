@@ -51,7 +51,10 @@ export type StringLength<S extends string> = IfNotAnyOrNever<S, {
 // Count one entry per group of ten characters, then append the remainder as the last decimal digit.
 type StringLengthImplementation<Value extends string, Tens extends unknown[] = []> =
 	Value extends `${string}${string}${string}${string}${string}${string}${string}${string}${string}${string}${infer Rest}`
-		? StringLengthImplementation<Rest, [...Tens, unknown]>
+		// Consume a second group before allocating the next counter tuple.
+		? Rest extends `${string}${string}${string}${string}${string}${string}${string}${string}${string}${string}${infer Remaining}`
+			? StringLengthImplementation<Remaining, [...Tens, unknown, unknown]>
+			: StringLengthImplementation<Rest, [...Tens, unknown]>
 		: Tens extends []
 			? CountRemainingCharacters<Value>
 			: `${Tens['length']}${CountRemainingCharacters<Value>}` extends `${infer Length extends number}` ? Length : never;

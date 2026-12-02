@@ -190,3 +190,7 @@ function _rejectArbitraryLength<Value extends string>(value: number): StringLeng
 	// @ts-expect-error A particular generic input may have a fixed length.
 	return value;
 }
+
+// Long literals keep the final decimal digit after many complete groups.
+type VeryLongLiteral = `${StringRepeat<'ab', 7000>}x`;
+expectTypeOf<StringLength<VeryLongLiteral | 'id'>>().toBe<14_001 | 2>();
