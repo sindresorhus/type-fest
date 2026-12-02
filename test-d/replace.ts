@@ -121,6 +121,11 @@ expectTypeOf<Replace<string, `${number}`, 'x', {all: true}>>().toBe<string>();
 expectTypeOf<Replace<`${string}.${number}`, `${number}`, 'x', {all: true}>>().toBe<`${string}.x`>();
 expectTypeOf<Replace<never, `${number}`, 'x', {all: true}>>().toBe<never>();
 
+// An empty search inserts once at each boundary, including the end of long input.
+type LongEmptySearchInput = `${StringRepeat<'ab', 600>}z`;
+expectTypeOf<Replace<LongEmptySearchInput, '', '-', {all: true}>>().toBe<`-${StringRepeat<'a-b-', 600>}z-`>();
+expectTypeOf<Replace<LongEmptySearchInput, '', '', {all: true}>>().toBe<LongEmptySearchInput>();
+
 // A literal `Search` resolves in one step without `all`, so a long input does not reach the recursion limit.
 type TwoThousandZeroes = StringRepeat<'0', 2000>;
 expectTypeOf<Replace<`${TwoThousandZeroes}a`, 'a', 'b'>>().toBe<`${TwoThousandZeroes}b`>();

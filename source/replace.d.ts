@@ -169,8 +169,10 @@ type _ReplaceEmptySearch<
 	Input extends string,
 	Replacement extends string,
 	Accumulator extends string,
-> = Input extends `${infer FirstCharacter}${infer Rest}`
-	? _ReplaceEmptySearch<Rest, Replacement, `${Accumulator}${FirstCharacter}${Replacement}`>
-	: Accumulator;
+> = Input extends `${infer First}${infer Second}${infer Third}${infer Fourth}${infer Fifth}${infer Rest}`
+	? _ReplaceEmptySearch<Rest, Replacement, `${Accumulator}${First}${Replacement}${Second}${Replacement}${Third}${Replacement}${Fourth}${Replacement}${Fifth}${Replacement}`>
+	: Input extends `${infer First}${infer Rest}`
+		? _ReplaceEmptySearch<Rest, Replacement, `${Accumulator}${First}${Replacement}`>
+		: Accumulator;
 
 export {};
