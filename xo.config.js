@@ -11,6 +11,8 @@ import {readmeApiTypesRule} from './lint-rules/readme-api-types.js';
 import {jsdocLinkImportsRule} from './lint-rules/jsdoc-link-imports.js';
 import {jsdocCodeblocksProcessor} from './lint-processors/jsdoc-codeblocks.js';
 
+const globalsIndexFile = 'source/globals/index.d.ts';
+
 /**
 @type {Array<import('eslint').Linter.Config>}
 */
@@ -129,6 +131,14 @@ const xoConfig = [
 			'type-fest/require-exported-types': 'error',
 			'type-fest/require-export': 'error',
 			'type-fest/validate-jsdoc-codeblocks': 'error',
+		},
+	},
+	{
+		// The globals subpath has its own public entry point.
+		files: ['source/globals/**/*.d.ts'],
+		rules: {
+			'type-fest/require-exported-types': ['error', {indexFile: globalsIndexFile}],
+			'type-fest/jsdoc-link-imports': ['error', {additionalIndexFile: globalsIndexFile}],
 		},
 	},
 	// Register processor for all source `.d.ts` files

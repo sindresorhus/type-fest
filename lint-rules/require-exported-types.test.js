@@ -2,6 +2,7 @@ import {after, test as runTest} from 'node:test';
 import {Linter} from 'eslint';
 import tsParser from '@typescript-eslint/parser';
 import ts from 'typescript';
+import xoConfig from '../xo.config.js';
 import {createFixtures, createTypeAwareRuleTester} from './testing-utilities.js';
 import {requireExportedTypesRule} from './require-exported-types.js';
 
@@ -243,6 +244,34 @@ ruleTester.run('require-exported-types', requireExportedTypesRule, {
 			],
 		},
 	],
+});
+
+runTest('the lint configuration checks globals against their public entry point', t => {
+	const fixture = createFixtures(after, {
+		'package.json': '{}',
+		'index.d.ts': 'export type {RootExport} from \'./source/root.d.ts\';\n',
+		'source/root.d.ts': 'export type RootExport = string;\n',
+		'source/globals/index.d.ts': 'export type {GlobalExport} from \'./globals.d.ts\';\n',
+		'source/globals/globals.d.ts': 'export type GlobalExport = number;\nexport type MissingExport = boolean;\n',
+	});
+	const root = fixture.fixturePath('source/root.d.ts');
+	const globals = fixture.fixturePath('source/globals/globals.d.ts');
+	const compilerOptions = {module: ts.ModuleKind.NodeNext, noLib: true, types: []};
+	const program = ts.createProgram([fixture.fixturePath('index.d.ts'), fixture.fixturePath('source/globals/index.d.ts')], compilerOptions);
+	const ruleName = 'type-fest/require-exported-types';
+	const configuration = xoConfig.filter(({rules}) => rules?.[ruleName]).map(config => ({...config, rules: {[ruleName]: config.rules[ruleName]}}));
+	const linter = new Linter({cwd: fixture.fixtureRoot});
+	const verify = filename => linter.verify(program.getSourceFile(filename).text, [
+		{
+			files: ['**/*.ts'],
+			languageOptions: {parser: tsParser, parserOptions: {programs: [program]}},
+			plugins: {'type-fest': {rules: {'require-exported-types': requireExportedTypesRule}}},
+		},
+		...configuration,
+	], {filename});
+
+	t.assert.deepStrictEqual(verify(root), []);
+	t.assert.deepStrictEqual(verify(globals).map(({messageId, line}) => [messageId, line]), [['missingExport', 2]]);
 });
 
 runTest('reuses index exports within a TypeScript Program', t => {

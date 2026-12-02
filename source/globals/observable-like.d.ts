@@ -16,7 +16,6 @@ As well, some guidance on making an `Observable` to not include `closed` propert
 
 @category Observable
 */
-// eslint-disable-next-line type-fest/require-exported-types
 export type Unsubscribable = {
 	unsubscribe(): void;
 };
@@ -39,7 +38,6 @@ type OnComplete = () => void;
 /**
 @category Observable
 */
-// eslint-disable-next-line type-fest/require-exported-types
 export type Observer<ValueType> = {
 	next: OnNext<ValueType>;
 	error: OnError;
@@ -76,7 +74,6 @@ By default, the type allows `subscribe()` without an observer and accepts implem
 
 @category Observable
 */
-// eslint-disable-next-line type-fest/require-exported-types
 export type ObservableLike<out ValueType = unknown, RequiresObserver extends boolean = false> = {
 	subscribe: RequiresObserver extends true
 		? (observer: Partial<Observer<ValueType>>) => Unsubscribable

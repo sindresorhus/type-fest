@@ -86,7 +86,11 @@ export const jsdocLinkImportsRule = /** @type {const} */ ({
 			unneededComment: 'The code uses this import, so remove this comment: {{comment}}',
 			noTypeInfo: 'Rule requires TypeScript type information. Configure `parserServices` in your ESLint config.',
 		},
-		schema: [],
+		schema: [{
+			type: 'object',
+			properties: {additionalIndexFile: {type: 'string'}},
+			additionalProperties: false,
+		}],
 	},
 	defaultOptions: [],
 	create(context) {
@@ -110,6 +114,13 @@ export const jsdocLinkImportsRule = /** @type {const} */ ({
 
 		const {program} = parserServices;
 		const checker = program.getTypeChecker();
+		const additionalIndexFile = context.options[0]?.additionalIndexFile;
+		const getExportFiles = () => {
+			const rootExports = getIndexExportFiles(program, checker, getProjectIndexPath(filename));
+			return additionalIndexFile
+				? new Map([...rootExports, ...getIndexExportFiles(program, checker, getProjectIndexPath(filename, additionalIndexFile))])
+				: rootExports;
+		};
 
 		// Index of the start of the line after the given line, or the end of the file.
 		const getNextLineStart = line => line < sourceCode.lines.length ? sourceCode.getIndexFromLoc({line: line + 1, column: 0}) : sourceCode.text.length;
@@ -260,7 +271,7 @@ export const jsdocLinkImportsRule = /** @type {const} */ ({
 					}
 
 					reportedNames.add(name);
-					exportFiles ??= getIndexExportFiles(program, checker, getProjectIndexPath(filename));
+					exportFiles ??= getExportFiles();
 
 					const exportFile = exportFiles.get(name);
 					// Highlight only the name that the message shows.

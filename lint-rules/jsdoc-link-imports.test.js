@@ -3,10 +3,39 @@ import {after, test} from 'node:test';
 import {Linter} from 'eslint';
 import tsParser from '@typescript-eslint/parser';
 import ts from 'typescript';
+import xoConfig from '../xo.config.js';
 import {createFixtures, createTypeAwareRuleTester, dedenter} from './testing-utilities.js';
 import {jsdocLinkImportsRule} from './jsdoc-link-imports.js';
 
 const linkComment = '// For `@link`';
+
+test('offers imports for documented types from the globals subpath and the root', t => {
+	const {fixtureRoot: globalsRoot, fixturePath: globalsPath} = createFixtures(cleanup => t.after(cleanup), {
+		'package.json': '{}',
+		'index.d.ts': 'export type {RootType} from \'./source/root.d.ts\';\n',
+		'source/root.d.ts': 'export type RootType = string;\n',
+		'source/globals/index.d.ts': 'export type {Observer} from \'./observer.d.ts\';\n',
+		'source/globals/observer.d.ts': 'export type Observer = {next(value: string): void};\n',
+		'source/globals/consumer.d.ts': '/** See {@link Observer} and {@link RootType}. */\nexport type Consumer = string;\n',
+	});
+	const filename = globalsPath('source/globals/consumer.d.ts');
+	const program = ts.createProgram([globalsPath('index.d.ts'), globalsPath('source/globals/index.d.ts'), filename], {module: ts.ModuleKind.NodeNext, noLib: true, types: []});
+	const ruleName = 'type-fest/jsdoc-link-imports';
+	const configuration = [
+		{
+			files: ['**/*.ts'],
+			languageOptions: {parser: tsParser, parserOptions: {programs: [program]}},
+			plugins: {'type-fest': {rules: {'jsdoc-link-imports': jsdocLinkImportsRule}}},
+		},
+		...xoConfig.filter(({rules}) => rules?.[ruleName]).map(config => ({...config, rules: {[ruleName]: config.rules[ruleName]}})),
+	];
+	const linter = new Linter({cwd: globalsRoot});
+	const messages = linter.verify(program.getSourceFile(filename).text, configuration, {filename});
+	t.assert.deepStrictEqual(messages.map(({messageId, fix}) => [messageId, fix?.text.trimEnd()]), [
+		['missingImport', `import type {Observer} from './observer.d.ts'; ${linkComment}`],
+		['missingImport', `import type {RootType} from '../root.d.ts'; ${linkComment}`],
+	]);
+});
 
 const {ruleTester, fixtureRoot, fixturePath} = createTypeAwareRuleTester(after, {
 	'package.json': '{\n\t"name": "jsdoc-link-imports-fixture"\n}\n',
