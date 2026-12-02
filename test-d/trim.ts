@@ -112,3 +112,15 @@ expectTypeOf<Trim<` ${Uppercase<string>} `>>().toBe<Uppercase<string>>();
 expectTypeOf<Trim<` ${Capitalize<string>} `>>().toBe<Capitalize<string>>();
 expectTypeOf<Trim<` ${Uncapitalize<string>} `>>().toBe<Uncapitalize<string>>();
 expectTypeOf<Trim<`\n${number}\t${number}\n`>>().toBe<`${number}\t${number}`>();
+
+// Long whitespace runs can use different characters on each side.
+expectTypeOf<Trim<`${StringRepeat<' ', 1500>} \tready\n${StringRepeat<'\t', 1600>}`>>().toBe<'ready'>();
+expectTypeOf<Trim<StringRepeat<' ', 1800>>>().toBe<''>();
+
+// Mixed indentation and line endings keep the same trimming rules at both ends.
+type Indentation = StringRepeat<' \t', 575>;
+type LineBreaks = StringRepeat<'\r\n', 575>;
+expectTypeOf<Trim<`${Indentation}status`>>().toBe<'status'>();
+expectTypeOf<Trim<`status${LineBreaks}`>>().toBe<'status'>();
+expectTypeOf<Trim<Tagged<`${LineBreaks}status \t code${Indentation}`, 'Text'>>>().toBe<'status \t code'>();
+expectTypeOf<Trim<`${Indentation}\u{200B}${LineBreaks}`>>().toBe<'\u{200B}'>();
