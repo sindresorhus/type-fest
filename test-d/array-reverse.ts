@@ -407,3 +407,10 @@ shallowReadonlyReverse[0].id = 'updated';
 shallowReadonlyReverse[1].push('updated');
 // @ts-expect-error A readonly reversed tuple cannot replace an outer position.
 shallowReadonlyReverse[0] = {id: 'replacement'};
+
+// Reverse a wide prefix before a rest element without moving the fixed suffix or losing readonly.
+type Positions = TupleOf<1200, 'column'>;
+expectTypeOf<ArrayReverse<readonly ['first', ...Positions, 'last', ...number[], 'end']>>()
+	.toBe<readonly ['end', ...number[], 'last', ...Positions, 'first']>();
+expectTypeOf<ArrayReverse<readonly ['first', ...Positions, 'last', 'option'?, ...number[]]>>()
+	.toBe<readonly ['last', ...Positions, 'first'] | readonly [...number[], 'option', 'last', ...Positions, 'first']>();

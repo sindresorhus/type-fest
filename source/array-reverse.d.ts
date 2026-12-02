@@ -1,5 +1,6 @@
 import type {ArrayChunk} from './array-chunk.d.ts';
 import type {If} from './if.d.ts';
+import type {SplitLeadingRequiredChunks} from './internal/array.d.ts';
 import type {IsReadonlyArray} from './is-readonly-array.d.ts';
 import type {IfNotAnyOrNever} from './internal/type.d.ts';
 import type {TupleOf} from './tuple-of.d.ts';
@@ -67,12 +68,21 @@ export type ArrayReverse<TArray extends UnknownArray> = IfNotAnyOrNever<TArray, 
 Use chunks for wide required tuples when the inferred elements can reconstruct the input.
 */
 type ReverseWideArray<Items extends UnknownArray> = number extends Items['length']
-	? _ArrayReverse<Items>
+	? ReverseWidePrefix<Items>
 	: Items extends readonly [...infer Elements]
 		? Elements extends readonly [...unknown[], unknown] & Items
 			? ReverseChunks<ArrayChunk<Elements, 50>>
-			: _ArrayReverse<Items>
-		: _ArrayReverse<Items>;
+			: ReverseWidePrefix<Items>
+		: ReverseWidePrefix<Items>;
+
+// A wide prefix can be reversed separately even when optional positions or a rest element follow it.
+type ReverseWidePrefix<Items extends UnknownArray> = SplitLeadingRequiredChunks<Items> extends [infer Head extends UnknownArray, infer Remaining extends UnknownArray]
+	? Head extends readonly []
+		? _ArrayReverse<Items>
+		: ReverseChunks<ArrayChunk<Head, 50>> extends infer ReversedHead extends UnknownArray
+			? _ArrayReverse<Remaining, ReversedHead>
+			: never
+	: never;
 
 /**
 Reverse each chunk with the usual traversal, then prepend it to reverse the chunk order too.
