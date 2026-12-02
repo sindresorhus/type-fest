@@ -1,6 +1,7 @@
 import type {MaxLength, SplitOptionalTuple} from './internal/index.d.ts';
 import type {UnwrapBrandedPrimitive} from './unwrap-branded-primitive.d.ts';
 import type {IsReadonlyArray} from './is-readonly-array.d.ts';
+import type {IsEqual} from './is-equal.d.ts';
 import type {GreaterThanOrEqual} from './greater-than-or-equal.d.ts';
 import type {Subtract} from './subtract.d.ts';
 import type {_SplitOnRestElement} from './split-on-rest-element.d.ts';
@@ -112,11 +113,14 @@ type ArraySpliceImplementation<
 	DeleteCount extends number,
 	Items extends UnknownArray,
 > =
-	SplitArrayByIndex<T, Start> extends [infer U extends UnknownArray, infer V extends UnknownArray]
-		? SplitArrayByIndex<V, DeleteCount> extends [infer _Deleted extends UnknownArray, infer X extends UnknownArray]
-			? [...U, ...Items, ...X]
-			: never // Should never happen
-		: never; // Should never happen
+	// Copy an unchanged array before resolving its rest positions.
+	[`${DeleteCount}`, IsEqual<Items['length'], 0>] extends [NonPositiveDeleteCount, true]
+		? SpliceWithoutKnownPosition<T, DeleteCount, Items>
+		: SplitArrayByIndex<T, Start> extends [infer U extends UnknownArray, infer V extends UnknownArray]
+			? SplitArrayByIndex<V, DeleteCount> extends [infer _Deleted extends UnknownArray, infer X extends UnknownArray]
+				? [...U, ...Items, ...X]
+				: never // Should never happen
+			: never; // Should never happen
 
 /**
 Create a new array type by adding or removing elements at a specified index range in the original array.
@@ -124,6 +128,8 @@ Create a new array type by adding or removing elements at a specified index rang
 Use-case: Replace or insert items in an array type.
 
 Like [`Array#splice()`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/splice) but for types.
+
+A splice with no deletions or insertions keeps the array's positions, even when the start is inside a rest element.
 
 Known limitations:
 - A tuple with optional elements has no single length, so a start index at or past the optional element is resolved against the longest one, and the optional element is then promoted to a required one that carries `| undefined`, which is what TypeScript's own tuple spread does with it. `ArraySplice<[1, 2?], 2, 0, [9]>` is `[1, (2 | undefined), 9]`, where `splice()` gives `[1, 9]` or `[1, 2, 9]`. A start index before the optional element is unaffected, because the optional element stays last. A negative start index is resolved against the longest length too.
@@ -187,23 +193,31 @@ type _ArraySplice<
 > =
 	// The start is distributed before the sign is asked, because the sign of a union of a negative and a positive member is `boolean`, which would send the negative member down the plain-index path. `ArraySlice` distributes for the same reason.
 	Start extends unknown
-		// An impossible count must disappear before a non-literal start or inferred split can widen it to an array. It is checked without distributing the count, because that makes a generic `ArraySlice` exceed the instantiation depth limit.
-		? [DeleteCount] extends [never]
+		// An impossible count or insertion tuple must disappear before a non-literal start or inferred split can widen it to an array. It is checked without distributing the count, because that makes a generic `ArraySlice` exceed the instantiation depth limit.
+		? [DeleteCount, Items] extends [never, unknown] | [unknown, never]
 			? never
 			// A non-literal index or delete count can be any value, so only the element types are known, the same as `ArraySlice` answers. Printed values distinguish constant enum members from unknown numbers.
 			: `${number}` extends `${Start | DeleteCount}`
-				? Array<T[number] | Items[number]>
+				? SpliceWithoutKnownPosition<T, DeleteCount, Items>
 				// A negative start index counts backwards from the end of the array, which is only known when the length is static.
 				: IsNegative<Start> extends true
 					? number extends T['length']
 						? Start extends NegativeInfinity
 							? ArraySpliceImplementation<T, 0, DeleteCount, Items>
-							: Array<T[number] | Items[number]>
+							: SpliceWithoutKnownPosition<T, DeleteCount, Items>
 						// A start that points before the beginning is clamped to `0` before `Subtract` is asked, because `Subtract` has no answer for a number in exponential notation, like `-1e21`.
 						: GreaterThanOrEqual<Absolute<Start>, MaxLength<T>> extends true
 							? ArraySpliceImplementation<T, 0, DeleteCount, Items>
 							: ArraySpliceImplementation<T, Subtract<MaxLength<T>, Absolute<Start>>, DeleteCount, Items>
 					: ArraySpliceImplementation<T, Start, DeleteCount, Items>
 		: never; // Should never happen, since the start is distributed just above
+
+type NonPositiveDeleteCount = '0' | `-${number}` | `${NegativeInfinity}`;
+
+// An unknown position cannot change the contents if nothing is deleted or inserted.
+type SpliceWithoutKnownPosition<Values extends UnknownArray, DeleteCount extends number, Items extends UnknownArray> =
+	`${DeleteCount}` extends NonPositiveDeleteCount
+		? Items extends readonly [] ? [...Values] : Array<Values[number] | Items[number]>
+		: Array<Values[number] | Items[number]>;
 
 export {};

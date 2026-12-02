@@ -378,3 +378,35 @@ expectTypeOf<ArraySplice<readonly [1, ...string[]], NegativeInfinity, 1, [2]>>()
 expectTypeOf<ArraySplice<string[], Tagged<NegativeInfinity, 'Start'>, 0, ['insert']>>().toBe<['insert', ...string[]]>();
 expectTypeOf<ArraySplice<readonly [1, ...string[]], NegativeInfinity | PositiveInfinity, 1, [2]>>().toBe<readonly [2, ...string[]] | readonly [1, ...string[], 2]>();
 expectTypeOf<ArraySplice<readonly [1, ...string[]], 1, NegativeInfinity, [2]>>().toBe<readonly [1, 2, ...string[]]>();
+
+// With neither deletions nor insertions, an unknown position leaves fixed and variadic tuples intact.
+expectTypeOf<ArraySplice<readonly [1, 2], number, 0>>().toBe<readonly [1, 2]>();
+expectTypeOf<ArraySplice<readonly [1, ...string[], 2], number, 0>>().toBe<readonly [1, ...string[], 2]>();
+expectTypeOf<ArraySplice<readonly [1, ...string[], 2], -1, 0, readonly []>>().toBe<readonly [1, ...string[], 2]>();
+expectTypeOf<ArraySplice<[1, ...string[], 2], number, 0, [3]>>().toBe<Array<1 | 2 | 3 | string>>();
+
+// A numeric enum zero is the same no-op delete count as the plain zero.
+enum SpliceDeleteCount {
+	None = 0,
+}
+expectTypeOf<ArraySplice<readonly [1, 2], number, SpliceDeleteCount.None>>().toBe<readonly [1, 2]>();
+
+// Nonpositive counts leave every element in place, even when the start is unknown.
+expectTypeOf<ArraySplice<readonly [1, 2?], number, -1>>().toBe<readonly [1, 2?]>();
+expectTypeOf<ArraySplice<[1, ...string[], 2], -1, NegativeInfinity | -2 | 0>>().toBe<[1, ...string[], 2]>();
+expectTypeOf<ArraySplice<readonly [1, 2], number, -1 | 1>>().toBe<ReadonlyArray<1 | 2>>();
+expectTypeOf<ArraySplice<[1, 2], number, -1, ['new']>>().toBe<Array<1 | 2 | 'new'>>();
+expectTypeOf<ArraySplice<readonly [1, 2], number, any>>().toBe<ReadonlyArray<1 | 2>>();
+
+// A missing insertion tuple cannot perform a splice at any position.
+expectTypeOf<ArraySplice<readonly [1, 2], number, 1, never>>().toBe<never>();
+expectTypeOf<ArraySplice<[1, ...string[]], -1, 1, never>>().toBe<never>();
+expectTypeOf<ArraySplice<[1, 2], 1, number, never>>().toBe<never>();
+expectTypeOf<ArraySplice<[1, 2], 1, 1, never>>().toBe<never>();
+expectTypeOf<ArraySplice<any, any, any, never>>().toBe<never>();
+
+// A known start inside a rest element leaves every position intact when there is no edit.
+expectTypeOf<ArraySplice<readonly [1, ...string[]], 3, 0>>().toBe<readonly [1, ...string[]]>();
+expectTypeOf<ArraySplice<readonly [...string[], 'end'], 3, -2>>().toBe<readonly [...string[], 'end']>();
+expectTypeOf<ArraySplice<[1, ...number[]], 2, -2 | 0>>().toBe<[1, ...number[]]>();
+expectTypeOf<ArraySplice<[1, ...number[]], 2, 0, ['new']>>().toBe<[1, number, 'new', ...number[]]>();
