@@ -1,5 +1,6 @@
 import {expectTypeOf} from 'nz';
 import type {ArrayReverse} from '../source/array-reverse.d.ts';
+import type {Tagged} from '../source/tagged.d.ts';
 import type {TupleOf} from '../source/tuple-of.d.ts';
 import type {IntRange} from '../source/int-range.d.ts';
 
@@ -414,3 +415,10 @@ expectTypeOf<ArrayReverse<readonly ['first', ...Positions, 'last', ...number[], 
 	.toBe<readonly ['end', ...number[], 'last', ...Positions, 'first']>();
 expectTypeOf<ArrayReverse<readonly ['first', ...Positions, 'last', 'option'?, ...number[]]>>()
 	.toBe<readonly ['last', ...Positions, 'first'] | readonly [...number[], 'option', 'last', ...Positions, 'first']>();
+
+// Metadata does not change the declared positions or access of the reversed tuple.
+type TaggedRow = Tagged<readonly [name: 'ready', retries: 2], 'Route'>;
+expectTypeOf<ArrayReverse<TaggedRow>>().toBe<readonly [2, 'ready']>();
+expectTypeOf<ArrayReverse<Tagged<readonly [name: 'ready', retries?: 2 | undefined], 'Route'>>>().toBe<readonly ['ready'] | readonly [2 | undefined, 'ready']>();
+expectTypeOf<ArrayReverse<Tagged<readonly ['prefix', ...boolean[], 'suffix'], 'Route'>>>().toBe<readonly ['suffix', ...boolean[], 'prefix']>();
+expectTypeOf<ArrayReverse<['prefix', ...boolean[]] & {label: string}>>().toBe<[...boolean[], 'prefix']>();

@@ -1,6 +1,6 @@
 import type {ArrayChunk} from './array-chunk.d.ts';
 import type {If} from './if.d.ts';
-import type {SplitLeadingRequiredChunks} from './internal/array.d.ts';
+import type {ArrayWithoutMetadata, SplitLeadingRequiredChunks} from './internal/array.d.ts';
 import type {IsReadonlyArray} from './is-readonly-array.d.ts';
 import type {IfNotAnyOrNever} from './internal/type.d.ts';
 import type {TupleOf} from './tuple-of.d.ts';
@@ -57,12 +57,14 @@ type E = ArrayReverse<[string?, number?, ...boolean[]]>;
 */
 export type ArrayReverse<TArray extends UnknownArray> = IfNotAnyOrNever<TArray, {
 	ifNot: TArray extends unknown // For distributing `TArray`
-		// Chunking a fixed tuple pays off once there are at least 1000 declared positions.
-		? ('999' extends keyof TArray ? ReverseWideArray<TArray> : _ArrayReverse<TArray>) extends infer Result
+		? ReverseArray<ArrayWithoutMetadata<TArray>> extends infer Result
 			? If<IsReadonlyArray<TArray>, Readonly<Result>, Result>
 			: never // Should never happen
 		: never; // Should never happen
 }>;
+
+// Chunking a fixed tuple pays off once there are at least 1000 declared positions.
+type ReverseArray<Items extends UnknownArray> = '999' extends keyof Items ? ReverseWideArray<Items> : _ArrayReverse<Items>;
 
 /**
 Use chunks for wide required tuples when the inferred elements can reconstruct the input.
