@@ -2,7 +2,12 @@ import {expectTypeOf} from 'nz';
 import type {StringRepeat, StringSlice, Tagged} from '../index.d.ts';
 
 expectTypeOf<StringSlice<'abcde'>>().toBe<'abcde'>();
-expectTypeOf<StringSlice<'abcde'>>().toBe<'abcde'>();
+
+enum FieldName {
+	Name = 'name',
+}
+
+expectTypeOf<StringSlice<FieldName.Name, 0>>().toBe<'name'>();
 expectTypeOf<StringSlice<'abcde', 0, -1>>().toBe<'abcd'>();
 expectTypeOf<StringSlice<'abcde', 1, -1>>().toBe<'bcd'>();
 expectTypeOf<StringSlice<'abcde', 1, 2>>().toBe<'b'>();
@@ -89,6 +94,21 @@ expectTypeOf<StringSlice<VeryLongText, never, 3>>().toBe<'aaa'>();
 expectTypeOf<StringSlice<VeryLongText, 599, 612>>().toBe<`aX${StringRepeat<'b', 11>}`>();
 expectTypeOf<StringSlice<VeryLongText | 'short', 599 | 600, 602>>().toBe<'aXb' | 'Xb' | ''>();
 
+// Negative offsets into a long literal still resolve to the exact tail, with or without an end.
+type LongEventLine = `${StringRepeat<'prefix:', 420>}event:ready.json`;
+expectTypeOf<StringSlice<LongEventLine, -16, -5>>().toBe<'event:ready'>();
+expectTypeOf<StringSlice<LongEventLine, -5>>().toBe<'.json'>();
+expectTypeOf<StringSlice<LongEventLine, -5, -12>>().toBe<''>();
+expectTypeOf<StringSlice<'abc' | 'z', -4 | -2, -1>>().toBe<'ab' | 'b' | ''>();
+
+type PaddedLog = `__${LongEventLine}__`;
+expectTypeOf<StringSlice<PaddedLog, 2, -2>>().toBe<LongEventLine>();
+expectTypeOf<StringSlice<PaddedLog, 2>>().toBe<`${LongEventLine}__`>();
+expectTypeOf<StringSlice<'header' | 'id', 1 | -2, -1>>().toBe<'eade' | 'e' | 'i' | ''>();
+expectTypeOf<StringSlice<'abc', -20, 2>>().toBe<'ab'>();
+expectTypeOf<StringSlice<'abc', -2, 20>>().toBe<'bc'>();
+expectTypeOf<StringSlice<'abc', 20, -1>>().toBe<''>();
+
 declare function sliceText<Text extends string, Start extends number, End extends number>(text: Text, start: Start, end: End): StringSlice<Text, Start, End>;
 declare const longSliceInput: LongCharacterText;
 const inferredLongSlice = sliceText(longSliceInput, 599, 602);
@@ -108,3 +128,18 @@ enum TextOffset {
 }
 expectTypeOf(sliceText('xxpayload!', TextOffset.ContentStart, TextOffset.ContentEnd)).toBe<'payload'>();
 expectTypeOf<StringSlice<'xxpayload!', TextOffset.ContentStart, TextOffset.ContentStart>>().toBe<''>();
+
+// Brands describe complete values. The sliced text uses the same offsets as its underlying string.
+expectTypeOf<StringSlice<Tagged<PaddedLog, 'Frame'>, Tagged<2, 'Offset'>, Tagged<-2, 'Offset'>>>().toBe<LongEventLine>();
+expectTypeOf<StringSlice<Tagged<Tagged<PaddedLog, 'Frame'>, 'Verified'>, 2, 8>>().toBe<'prefix'>();
+expectTypeOf<StringSlice<Tagged<PaddedLog, 'Frame'> | '<<ready>>', 2, -2>>().toBe<LongEventLine | 'ready'>();
+expectTypeOf<StringSlice<Tagged<string, 'Message'>, 3, 0>>().toBe<''>();
+
+// Long literal slices stay precise on either side of the small-offset counter.
+type MessagePayload = `${StringRepeat<'x', 1900>}header${StringRepeat<'y', 800>}tail`;
+expectTypeOf<StringSlice<MessagePayload, 1900, 1906>>().toBe<'header'>();
+expectTypeOf<StringSlice<MessagePayload, 2706, 2850>>().toBe<'tail'>();
+expectTypeOf<StringSlice<MessagePayload, 2708>>().toBe<'il'>();
+expectTypeOf<StringSlice<Tagged<MessagePayload, 'Payload'>, -2710, -2708>>().toBe<'xx'>();
+expectTypeOf<StringSlice<'short', 0 | 2500, 2000>>().toBe<'' | 'short'>();
+expectTypeOf<StringSlice<'short', -2500, 3>>().toBe<'sho'>();
