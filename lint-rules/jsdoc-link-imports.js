@@ -1,6 +1,7 @@
 import path from 'node:path';
 import ts from 'typescript';
 import {getProjectIndexPath} from './project-index-path.js';
+import {quoteModulePath} from './quote-module-path.js';
 
 const LINK_COMMENT = '// For `@link`';
 
@@ -24,9 +25,14 @@ const collectJSDocReferences = (sourceFile, checker) => {
 			const identifier = getLeftmostIdentifier(node.name);
 			const symbol = checker.getSymbolAtLocation(identifier);
 			linkTargets.push({target: node.name, identifier, symbol});
-			symbols.add(symbol);
+			if (symbol) {
+				symbols.add(symbol);
+			}
 		} else if (ts.isJSDocSeeTag(node) && node.name) {
-			symbols.add(checker.getSymbolAtLocation(getLeftmostIdentifier(node.name.name)));
+			const symbol = checker.getSymbolAtLocation(getLeftmostIdentifier(node.name.name));
+			if (symbol) {
+				symbols.add(symbol);
+			}
 		}
 
 		for (const jsDoc of node.jsDoc ?? []) {
@@ -50,12 +56,15 @@ const getIndexExportFiles = (program, checker, indexPath) => {
 		return exportFiles;
 	}
 
+	const resolveAlias = symbol => symbol?.flags === ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol;
 	for (const exportSymbol of checker.getExportsOfModule(indexSymbol)) {
-		const symbol = exportSymbol.declarations?.some(declaration => ts.isExportSpecifier(declaration)) ? checker.getAliasedSymbol(exportSymbol) : exportSymbol;
-		const declaration = symbol.declarations?.[0];
-		// A renamed export (`export type {Foo as Bar}`) cannot be imported from its file by the exported name.
-		if (declaration && symbol.name === exportSymbol.name) {
-			exportFiles.set(exportSymbol.name, declaration.getSourceFile().fileName);
+		const symbol = resolveAlias(exportSymbol);
+		const sourceFile = symbol.declarations?.[0]?.getSourceFile();
+		const sourceModule = sourceFile && checker.getSymbolAtLocation(sourceFile);
+		const sourceExport = sourceModule && checker.tryGetMemberInModuleExports(exportSymbol.name, sourceModule);
+		// The declaration's name can match the public alias without being exported under that name.
+		if (resolveAlias(sourceExport) === symbol) {
+			exportFiles.set(exportSymbol.name, sourceFile.fileName);
 		}
 	}
 
@@ -197,7 +206,7 @@ export const jsdocLinkImportsRule = /** @type {const} */ ({
 
 		const addImport = (fixer, name, exportFile, imports) => {
 			let importPath = path.relative(path.dirname(filename), exportFile).replaceAll('\\', '/');
-			if (!importPath.startsWith('.')) {
+			if (!importPath.startsWith('../')) {
 				importPath = `./${importPath}`;
 			}
 
@@ -211,12 +220,21 @@ export const jsdocLinkImportsRule = /** @type {const} */ ({
 				return fixer.insertTextAfter(existingDeclaration.specifiers.at(-1), `, ${name}`);
 			}
 
-			const importText = `import type {${name}} from '${importPath}'; ${LINK_COMMENT}`;
+			const importText = `import type {${name}} from ${quoteModulePath(importPath)}; ${LINK_COMMENT}`;
 			const newline = sourceCode.text.includes('\r\n') ? '\r\n' : '\n';
+			const [firstImport] = imports;
+			if (!firstImport) {
+				return fixer.insertTextBeforeRange([0, 0], `${importText}${newline}${newline}`);
+			}
+
+			if (sourceCode.getCommentsBefore(firstImport).length > 0) {
+				// Use the following line so the new import does not take over a comment or compiler directive.
+				const next = sourceCode.getTokenAfter(firstImport, {includeComments: true});
+				return next?.loc.start.line === firstImport.loc.end.line ? undefined : fixer.insertTextAfter(firstImport, `${newline}${importText}`);
+			}
+
 			// Insert before the first import so the new line comment cannot swallow existing same-line code or comments.
-			return imports.length === 0
-				? fixer.insertTextBeforeRange([0, 0], `${importText}${newline}${newline}`)
-				: fixer.insertTextBefore(imports[0], `${importText}${newline}`);
+			return fixer.insertTextBefore(firstImport, `${importText}${newline}`);
 		};
 
 		return {

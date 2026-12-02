@@ -1,6 +1,7 @@
 import path from 'node:path';
 import ts from 'typescript';
 import {withDeclarationExtension} from './declaration-extension.js';
+import {quoteModulePath} from './quote-module-path.js';
 
 // An extensionless import may already resolve to a directory's declaration entry point.
 function getDeclarationImportPath(importPath, filename) {
@@ -22,7 +23,7 @@ export const importPathRule = /** @type {const} */ ({
 		fixable: 'code',
 		messages: {
 			incorrectImportPath:
-                'Import path \'{{importPath}}\' must end with a \'.d.ts\' extension. Use \'{{fixedImportPath}}\' instead.',
+				'Import path \'{{importPath}}\' must end with a \'.d.ts\' extension. Use \'{{fixedImportPath}}\' instead.',
 		},
 		schema: [],
 	},
@@ -48,9 +49,7 @@ export const importPathRule = /** @type {const} */ ({
 					node: node.source,
 					messageId: 'incorrectImportPath',
 					fix(fixer) {
-						// Serialize the decoded path before wrapping it in the rule's single quotes.
-						const escapedImportPath = JSON.stringify(fixedImportPath).slice(1, -1).replaceAll('\'', String.raw`\'`);
-						return fixer.replaceText(node.source, `'${escapedImportPath}'`);
+						return fixer.replaceText(node.source, quoteModulePath(fixedImportPath));
 					},
 					data: {importPath, fixedImportPath},
 				});

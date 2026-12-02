@@ -13,7 +13,9 @@ const {ruleTester, fixtureRoot, fixturePath} = createTypeAwareRuleTester(after, 
 	'index.d.ts': dedenter`
 		export type {Target} from './source/target.d.ts';
 		export type {Other, Another} from './source/other.d.ts';
+		export type {UserSchema} from "./source/user's-schema.d.ts";
 		export type {TargetHelper as RenamedHelper} from './source/target.d.ts';
+		export type {Intermediate as HiddenTarget} from './source/local-target.d.ts';
 	`,
 	'node_modules/@types/reference-target/index.d.ts': 'interface ReferenceTarget {readonly tag: string;}\n',
 	'node_modules/mixed-import-target/index.d.ts': dedenter`
@@ -26,6 +28,8 @@ const {ruleTester, fixtureRoot, fixturePath} = createTypeAwareRuleTester(after, 
 	`,
 	'source/target.d.ts': 'export type Target = string;\nexport type TargetHelper = number;\nexport type TargetOption = boolean;\n\nexport {};\n',
 	'source/other.d.ts': 'export type Other = number;\nexport type Another = boolean;\n\nexport {};\n',
+	'source/user\'s-schema.d.ts': 'export type UserSchema = string;\n',
+	'source/local-target.d.ts': 'type HiddenTarget = number;\nexport type {HiddenTarget as Intermediate};\n',
 	'source/test.d.ts': undefined,
 	'source/plain.ts': undefined,
 	'source/internal/test.d.ts': undefined,
@@ -271,6 +275,63 @@ ruleTester.run('jsdoc-link-imports', jsdocLinkImportsRule, {
 		},
 	],
 	invalid: [
+		// A standalone link import must not take over a directive for the original import.
+		{
+			code: [
+				'// @ts-expect-error The fixture does not have this optional dependency.',
+				'import type {OldDependency} from \'optional-dependency\';',
+				'/** See {@link Target}. */',
+				'export type Foo = OldDependency;',
+				'',
+			].join('\n'),
+			filename,
+			errors: [error('missingImport', 'Target')],
+			output: [
+				'// @ts-expect-error The fixture does not have this optional dependency.',
+				'import type {OldDependency} from \'optional-dependency\';',
+				`import type {Target} from './target.d.ts'; ${linkComment}`,
+				'/** See {@link Target}. */',
+				'export type Foo = OldDependency;',
+				'',
+			].join('\n'),
+		},
+		// TypeScript still associates the directive with the import across blank and line-comment lines.
+		{
+			code: dedenter`
+				// @ts-expect-error The fixture does not have this optional dependency.
+
+				// This dependency is supplied by the consumer.
+
+				import type {OldDependency} from 'optional-dependency';
+				/** See {@link Target}. */
+				export type Foo = OldDependency;
+			`,
+			filename,
+			errors: [error('missingImport', 'Target')],
+			output: dedenter`
+				// @ts-expect-error The fixture does not have this optional dependency.
+
+				// This dependency is supplied by the consumer.
+
+				import type {OldDependency} from 'optional-dependency';
+				import type {Target} from './target.d.ts'; ${linkComment}
+				/** See {@link Target}. */
+				export type Foo = OldDependency;
+			`,
+		},
+		// The private declaration name may match the index alias without being importable from its file.
+		{
+			code: '/** See {@link HiddenTarget}. */\nexport type Foo = string;\n',
+			filename,
+			errors: [error('missingImport', 'HiddenTarget')],
+			output: null,
+		},
+		{
+			code: '/** See {@link UserSchema}. */\nexport type Foo = string;\n',
+			filename,
+			errors: [error('missingImport', 'UserSchema')],
+			output: `import type {UserSchema} from './user\\'s-schema.d.ts'; ${linkComment}\n\n/** See {@link UserSchema}. */\nexport type Foo = string;\n`,
+		},
 		// Inserting imports preserves the declaration file's line endings.
 		{
 			code: '/** See {@link Target}. */\r\nexport type Foo = string;\r\n',
@@ -402,8 +463,8 @@ ruleTester.run('jsdoc-link-imports', jsdocLinkImportsRule, {
 			errors: [error('missingImport', 'Target')],
 			output: dedenter`
 				/// <reference lib="esnext.disposable" />
-				import type {Target} from './target.d.ts'; ${linkComment}
 				import type {Other} from './other.d.ts';
+				import type {Target} from './target.d.ts'; ${linkComment}
 				/** See {@link Target}. */
 				export type Foo = Other;
 			`,
