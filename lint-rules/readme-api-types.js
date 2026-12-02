@@ -226,17 +226,13 @@ export const readmeApiTypesRule = {
 
 		return {
 			listItem(node) {
-				if (context.sourceCode.getAncestors(node).some(ancestor => ancestor.type === 'blockquote')) {
-					return;
-				}
-
 				const [itemStart] = context.sourceCode.getRange(node);
 				const section = sectionHeadings.findLast(heading => context.sourceCode.getRange(heading)[0] < itemStart);
 				if (!isApiHeading(section)) {
 					return;
 				}
 
-				const entry = getTypeEntry(node);
+				const entry = getTypeEntry(node, context.sourceCode);
 				if (!entry) {
 					return;
 				}

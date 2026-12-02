@@ -36,7 +36,7 @@ export const readmeJSDocSyncRule = {
 
 		return {
 			listItem(node) {
-				const entry = getTypeEntry(node);
+				const entry = getTypeEntry(node, context.sourceCode);
 				if (!entry) {
 					return;
 				}

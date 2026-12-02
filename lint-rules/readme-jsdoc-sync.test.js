@@ -75,6 +75,17 @@ const testCase = test => ({
 
 ruleTester.run('readme-jsdoc-sync', readmeJSDocSyncRule, {
 	valid: [
+		// Quoted examples can show an intentionally different description or a draft link.
+		testCase({
+			code: [
+				'## API',
+				'',
+				'> - [`MyAlias`](source/some-type-alias.d.ts) - This demonstrates a change in wording.',
+				'> - [`Draft`](source/not-yet-written.d.ts) - A hypothetical entry.',
+				'',
+				'- [`MyAlias`](source/some-type-alias.d.ts) - Some description for `MyAlias` type.',
+			].join('\n'),
+		}),
 		// Source line endings do not become part of the description.
 		testCase({
 			code: '- [`CrlfAlias`](source/crlf-alias.d.ts) - A description with Windows line endings.',
