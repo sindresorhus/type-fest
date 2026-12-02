@@ -1,4 +1,5 @@
 import type {And} from './and.d.ts';
+import type {IsAny} from './is-any.d.ts';
 import type {UnwrapBrandedPrimitive} from './unwrap-branded-primitive.d.ts';
 import type {ApplyDefaultOptions} from './apply-default-options.d.ts';
 import type {Not} from './not.d.ts';
@@ -82,9 +83,9 @@ type _Split<
 			And<IsStringLiteral<S>, IsStringLiteral<Delimiter>>,
 			Not<ApplyDefaultOptions<SplitOptions, DefaultSplitOptions, Options>['strict']>
 		> extends true
-			? (Delimiter extends '' ? IsStringLiteral<S> : false) extends true
+			? (Delimiter extends '' ? Not<IsAny<S>> : false) extends true
 				// Reuse the chunked character conversion instead of rebuilding the tuple one character at a time.
-				? StringToArray<S>
+				? StringToArray<S, {strict: false}>
 				// The `extends infer` step keeps `_SplitOnDelimiter` out of this conditional's tail-recursion chain, so the loop gets the full recursion budget to itself.
 				: _SplitOnDelimiter<S, Delimiter> extends infer Result ? Result : never
 			// Otherwise, return `string[]`
@@ -103,15 +104,21 @@ export type _SplitOnDelimiter<
 	S extends string,
 	Delimiter extends string,
 	Accumulator extends string[] = [],
+	Chunk extends string[] = [],
 > = S extends `${infer Head}${Delimiter}${infer Tail}`
 	// Match one separator first so an `any` input retains the single-match inference.
 	? Tail extends `${infer Second}${Delimiter}${infer Rest}`
-		? _SplitOnDelimiter<Rest, Delimiter, [...Accumulator, Head, Second]>
-		: _SplitOnDelimiter<Tail, Delimiter, [...Accumulator, Head]>
+		? [...Chunk, Head, Second] extends infer UpdatedChunk extends string[]
+			// Append complete chunks instead of copying the entire result for every pair. Restart the compiler's recursion budget at the same boundary.
+			? UpdatedChunk['length'] extends 100
+				? _SplitOnDelimiter<Rest, Delimiter, [...Accumulator, ...UpdatedChunk]> & {}
+				: _SplitOnDelimiter<Rest, Delimiter, Accumulator, UpdatedChunk>
+			: never
+		: _SplitOnDelimiter<Tail, Delimiter, Accumulator, [...Chunk, Head]>
 	: Delimiter extends ''
 		? S extends ''
-			? Accumulator
-			: [...Accumulator, S]
-		: [...Accumulator, S];
+			? [...Accumulator, ...Chunk]
+			: [...Accumulator, ...Chunk, S]
+		: [...Accumulator, ...Chunk, S];
 
 export {};

@@ -84,32 +84,39 @@ export type StringToArray<S extends string, Options extends StringToArrayOptions
 			ifNot: (S extends object ? UnwrapBrandedPrimitive<S> : S) extends infer Input extends string
 				? Input extends unknown // Classify each normalized union member before choosing its traversal.
 					? IsStringLiteral<Input> extends true
-						? StringToArrayLiteral<Input>
-						: _StringToArray<Input, ApplyDefaultOptions<StringToArrayOptions, DefaultStringToArrayOptions, Options>>
+						? CollectCharacters<Input, true>
+						: CollectCharacters<Input, ApplyDefaultOptions<StringToArrayOptions, DefaultStringToArrayOptions, Options>['strict'] extends false ? true : false>
 					: never
 				: never;
 			ifAny: unknown[];
 		}
 	>;
 
-type _StringToArray<S extends string, Options extends Required<StringToArrayOptions>, Accumulator extends string[] = []> =
-	S extends `${infer First}${infer Rest}`
-		? (Options['strict'] extends false ? true : IsStringLiteral<First>) extends true
-			? _StringToArray<Rest, Options, [...Accumulator, First]>
-			// A placeholder like `${number}` can include characters such as `-` and `.`, which are not themselves numeric strings.
-			: _StringToArray<Rest, Options, [...Accumulator, ...string[]]>
-		: S extends ''
-			? Accumulator
-			: Options['strict'] extends false
-				? [...Accumulator, S]
-				: [...Accumulator, ...string[]];
-
-// Literal inputs contain no placeholders, so consume ten characters at a time without reclassifying each character.
-type StringToArrayLiteral<Value extends string, Accumulator extends string[] = []> =
+// Collect up to ten characters or placeholders per step and copy the full result only after each complete chunk.
+type CollectCharacters<Value extends string, PreservePlaceholders extends boolean, Result extends string[] = [], Chunk extends string[] = []> =
 	Value extends `${infer First}${infer Second}${infer Third}${infer Fourth}${infer Fifth}${infer Sixth}${infer Seventh}${infer Eighth}${infer Ninth}${infer Tenth}${infer Rest}`
-		? StringToArrayLiteral<Rest, [...Accumulator, First, Second, Third, Fourth, Fifth, Sixth, Seventh, Eighth, Ninth, Tenth]>
+		? [...Chunk, ...CharacterBlock<[First, Second, Third, Fourth, Fifth, Sixth, Seventh, Eighth, Ninth, Tenth], PreservePlaceholders>] extends infer UpdatedChunk extends string[]
+			? UpdatedChunk['length'] extends 100
+				? CollectCharacters<Rest, PreservePlaceholders, [...Result, ...UpdatedChunk]>
+				: CollectCharacters<Rest, PreservePlaceholders, Result, UpdatedChunk>
+			: never
 		: Value extends `${infer First}${infer Rest}`
-			? StringToArrayLiteral<Rest, [...Accumulator, First]>
-			: Accumulator;
+			? CollectCharacters<Rest, PreservePlaceholders, Result, [...Chunk, ...CharacterPart<First, PreservePlaceholders>]>
+			: Value extends ''
+				? [...Result, ...Chunk]
+				: [...Result, ...Chunk, ...CharacterPart<Value, PreservePlaceholders>];
+
+// Literal blocks contain no placeholders to widen. Only a strict block containing a placeholder needs to inspect its parts.
+type CharacterBlock<Parts extends string[], PreservePlaceholders extends boolean> = PreservePlaceholders extends true
+	? Parts
+	: IsStringLiteral<Parts[number]> extends true ? Parts : ConvertCharacterBlock<Parts>;
+
+type ConvertCharacterBlock<Parts extends string[]> = Parts extends [infer First extends string, ...infer Rest extends string[]]
+	? [...CharacterPart<First, false>, ...ConvertCharacterBlock<Rest>]
+	: [];
+
+// A placeholder like `${number}` can include characters such as `-` and `.`, which are not themselves numeric strings.
+type CharacterPart<Value extends string, PreservePlaceholders extends boolean> =
+	(PreservePlaceholders extends true ? true : IsStringLiteral<Value>) extends true ? [Value] : string[];
 
 export {};

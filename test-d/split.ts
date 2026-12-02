@@ -180,3 +180,18 @@ function _constructKnownCharacters<Options extends SplitOptions>(characters: ['a
 function _readCharactersWithOptions<Input extends string, Options extends SplitOptions>(characters: Split<Input, '', Options>): string[] {
 	return characters;
 }
+
+// Long batches keep entries in order, including the empty field after the final delimiter.
+type BatchedRows = Split<`${StringRepeat<'line,', 99>}checkpoint,${StringRepeat<'line,', 1500>}footer,`, ','>;
+expectTypeOf<BatchedRows['length']>().toBe<1602>();
+expectTypeOf<[BatchedRows[98], BatchedRows[99], BatchedRows[100], BatchedRows[1600], BatchedRows[1601]]>().toBe<['line', 'checkpoint', 'line', 'footer', '']>();
+
+// Empty-delimiter splitting keeps the same template parts as character conversion.
+type WideTemplateText = `${StringRepeat<'x', 2100>}${number}:z`;
+expectTypeOf<Split<WideTemplateText, '', {strict: false}>>().toBe<[...TupleOf<2100, 'x'>, `${number}`, ':', 'z']>();
+
+// A wide literal list retains both empty fields and the final segment.
+type WideSeparatedFields = Split<`${StringRepeat<'id,,', 1150>}tail`, ','>;
+expectTypeOf<WideSeparatedFields['length']>().toBe<2301>();
+expectTypeOf<[WideSeparatedFields[0], WideSeparatedFields[1], WideSeparatedFields[99], WideSeparatedFields[100], WideSeparatedFields[2300]]>()
+	.toBe<['id', '', '', 'id', 'tail']>();

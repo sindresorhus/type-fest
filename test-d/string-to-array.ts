@@ -54,6 +54,11 @@ expectTypeOf<NonStrictStringToArray<'abc' | 'def'>>().toBe<['a', 'b', 'c'] | ['d
 expectTypeOf<NonStrictStringToArray<'abc' | Uppercase<string>>>().toBe<['a', 'b', 'c'] | [Uppercase<string>]>();
 expectTypeOf<NonStrictStringToArray<`ab${string}` | `${number}`>>().toBe<['a', 'b', string] | [`${number}`]>();
 
+// Chunking keeps character order at each boundary and at the end of long text.
+type CharacterPages = StringToArray<`${StringRepeat<'ab', 2400>}Z`>;
+expectTypeOf<CharacterPages['length']>().toBe<4801>();
+expectTypeOf<[CharacterPages[99], CharacterPages[100], CharacterPages[4799], CharacterPages[4800]]>().toBe<['b', 'a', 'b', 'Z']>();
+
 // Long strings
 expectTypeOf<StringToArray<StringRepeat<'a', 200>>>().toBe<TupleOf<200, 'a'>>();
 expectTypeOf<StringToArray<StringRepeat<'a', 900>>>().toBe<TupleOf<900, 'a'>>();
@@ -184,3 +189,14 @@ expectTypeOf<StringToArray<Tagged<CharacterSource, 'Text'>>>().toBe<['r', 'e', '
 declare function fieldCharacters<const Fields extends Record<string, string>>(fields: Fields): {[Key in keyof Fields]: StringToArray<Fields[Key]>};
 const charactersByField = fieldCharacters({status: 'ok', marker: '-'});
 expectTypeOf(charactersByField).toBe<{readonly status: ['o', 'k']; readonly marker: ['-']}>();
+
+// A long known part of a template must survive beside its placeholder in either mode.
+type LongTemplate = `${StringRepeat<'x', 1050>}${number}Z`;
+expectTypeOf<StringToArray<LongTemplate>>().toBe<[...TupleOf<1050, 'x'>, ...string[], 'Z']>();
+expectTypeOf<NonStrictStringToArray<LongTemplate>>().toBe<[...TupleOf<1050, 'x'>, `${number}`, 'Z']>();
+expectTypeOf<StringToArray<`_${number}${StringRepeat<'a', 1050>}`>>().toBe<['_', ...string[], ...TupleOf<1050, 'a'>]>();
+
+// A wide template can keep a long known prefix and the exact positions around a placeholder.
+type WideTemplateText = `${StringRepeat<'x', 2100>}${number}:z`;
+expectTypeOf<StringToArray<WideTemplateText>>().toBe<[...TupleOf<2100, 'x'>, ...string[], ':', 'z']>();
+expectTypeOf<NonStrictStringToArray<WideTemplateText>>().toBe<[...TupleOf<2100, 'x'>, `${number}`, ':', 'z']>();
