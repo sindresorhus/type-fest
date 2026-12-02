@@ -1,5 +1,5 @@
 import {expectTypeOf} from 'nz';
-import type {MergeDeep, MergeDeepOptions, TupleOf} from '../index.d.ts';
+import type {DigitCharacter, MergeDeep, MergeDeepOptions, TupleOf} from '../index.d.ts';
 
 // Test helper.
 declare function mergeDeep<
@@ -1137,3 +1137,10 @@ expectTypeOf<MergeDeep<{}, {value: CollectionWithMetadata}>>().toBe<{value: Coll
 expectTypeOf<MergeDeep<{value: Set<string>}, {value: CollectionWithMetadata}>>().toBe<{value: CollectionWithMetadata}>();
 expectTypeOf<MergeDeep<[{value: CollectionWithMetadata}], [{enabled: true}], {recurseIntoArrays: true}>>()
 	.toBe<[{value: CollectionWithMetadata; enabled: true}]>();
+
+// A wide table of named fields merges nested fields with no index signature to reconcile.
+type CatalogRoute = `${DigitCharacter}${DigitCharacter}${'a' | 'b'}`;
+type InitialCatalog = {readonly [Name in CatalogRoute]: {data: {public: Name; readonly original: Name}}};
+type AdditionalCatalog = {readonly [Name in CatalogRoute]: {data: {additional: Name}}};
+expectTypeOf<MergeDeep<InitialCatalog, AdditionalCatalog>>()
+	.toBe<{readonly [Name in CatalogRoute]: {data: {public: Name; readonly original: Name; additional: Name}}}>();

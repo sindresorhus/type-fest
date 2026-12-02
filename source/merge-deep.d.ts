@@ -166,8 +166,10 @@ type MergeDeepRecord<
 	Source extends UnknownRecord,
 	RemoveNever extends boolean,
 	Options extends MergeDeepInternalOptions,
-> = DoMergeDeepRecord<OmitIndexSignature<Destination>, OmitIndexSignature<Source>, RemoveNever, Options>
-	& MergeDeepIndexSignatures<PickIndexSignature<Destination>, PickIndexSignature<Source>, RemoveNever, Options>;
+> = [keyof PickIndexSignature<Destination> | keyof PickIndexSignature<Source>] extends [never]
+	? DoMergeDeepRecord<Destination, Source, RemoveNever, Options>
+	: DoMergeDeepRecord<OmitIndexSignature<Destination>, OmitIndexSignature<Source>, RemoveNever, Options>
+		& MergeDeepIndexSignatures<PickIndexSignature<Destination>, PickIndexSignature<Source>, RemoveNever, Options>;
 
 /**
 Like {@link DoMergeDeepRecord}, but for index signatures. A signature describes keys that each side may not have, so a key under a signature both sides share holds the destination's value, the source's value, or the two merged.
