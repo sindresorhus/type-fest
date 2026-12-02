@@ -1,7 +1,6 @@
-import type {HasMultipleCallSignatures} from './has-multiple-call-signatures.d.ts';
-import type {CallSignatureOf, IsArrayOfUnknownLength, NonRecursiveLeaf, NonRecursiveType} from './internal/index.d.ts';
+import type {HasMultipleCallSignatures} from './has-multiple-call-signatures.d.ts'; // For `@link`
+import type {CallSignatureOf, KeepDeepCallable, IsArrayOfUnknownLength, NonRecursiveLeaf, NonRecursiveType} from './internal/index.d.ts';
 import type {ApplyDefaultOptions} from './apply-default-options.d.ts';
-import type {IsNever} from './is-never.d.ts';
 import type {ReadonlyDate} from './readonly-date.d.ts';
 import type {Writable} from './writable.d.ts'; // For `@link`
 
@@ -109,11 +108,9 @@ type _WritableDeep<Value, Keep> =
 					? Date
 					: Value
 			: Value extends (...arguments_: any[]) => unknown
-				? IsNever<keyof Value> extends true // For functions with no properties
+				? KeepDeepCallable<Value> extends true
 					? Value
-					: HasMultipleCallSignatures<Value> extends true
-						? Value
-						: CallSignatureOf<Value> & _WritableObjectDeep<Value, Keep>
+					: CallSignatureOf<Value> & _WritableObjectDeep<Value, Keep>
 				: Value extends ReadonlyMap<unknown, unknown>
 					? WritableMapDeep<Value, Keep>
 					: Value extends ReadonlySet<unknown>

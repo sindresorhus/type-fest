@@ -1,7 +1,6 @@
-import type {HasMultipleCallSignatures} from './has-multiple-call-signatures.d.ts';
-import type {CallSignatureOf, NonRecursiveLeaf} from './internal/index.d.ts';
+import type {HasMultipleCallSignatures} from './has-multiple-call-signatures.d.ts'; // For `@link`
+import type {CallSignatureOf, KeepDeepCallable, NonRecursiveLeaf} from './internal/index.d.ts';
 import type {ApplyDefaultOptions} from './apply-default-options.d.ts';
-import type {IsNever} from './is-never.d.ts';
 
 /**
 @see {@link PartialDeep}
@@ -190,13 +189,11 @@ type _PartialDeep<T, Options extends Required<PartialDeepOptions>> =
 					: T extends ReadonlySet<infer ItemType>
 						? PartialReadonlySetDeep<T, ItemType, Options>
 						: T extends (...arguments_: any[]) => unknown
-							? IsNever<keyof T> extends true
-								? T // For functions with no properties
-								: HasMultipleCallSignatures<T> extends true
+							? KeepDeepCallable<T> extends true
+								? T
+								: T extends Options['keep']
 									? T
-									: T extends Options['keep']
-										? T
-										: CallSignatureOf<T> & PartialObjectDeep<T, Options>
+									: CallSignatureOf<T> & PartialObjectDeep<T, Options>
 							// The `Function` interface has no call signature, so the branch above misses it, and mapping it would produce an uncallable record of its own methods.
 							: T extends Function
 								? T

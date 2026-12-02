@@ -1,7 +1,6 @@
-import type {HasMultipleCallSignatures} from './has-multiple-call-signatures.d.ts';
-import type {CallSignatureOf, IsArrayOfUnknownLength, NonRecursiveLeaf, NonRecursiveType} from './internal/index.d.ts';
+import type {HasMultipleCallSignatures} from './has-multiple-call-signatures.d.ts'; // For `@link`
+import type {CallSignatureOf, KeepDeepCallable, IsArrayOfUnknownLength, NonRecursiveLeaf, NonRecursiveType} from './internal/index.d.ts';
 import type {ApplyDefaultOptions} from './apply-default-options.d.ts';
-import type {IsNever} from './is-never.d.ts';
 import type {ReadonlyDate} from './readonly-date.d.ts';
 
 /**
@@ -145,11 +144,9 @@ type _ReadonlyDeep<Value, Keep> =
 				? ReadonlyDate
 				: Value
 			: Value extends (...arguments_: any[]) => unknown
-				? IsNever<keyof Value> extends true // For functions with no properties
+				? KeepDeepCallable<Value> extends true
 					? Value
-					: HasMultipleCallSignatures<Value> extends true
-						? Value
-						: CallSignatureOf<Value> & _ReadonlyObjectDeep<Value, Keep>
+					: CallSignatureOf<Value> & _ReadonlyObjectDeep<Value, Keep>
 				: Value extends ReadonlyMap<infer KeyType, infer ValueType>
 					? ReadonlyMapDeep<KeyType, ValueType, Keep>
 					: Value extends ReadonlySet<infer ItemType>

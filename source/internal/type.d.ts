@@ -1,3 +1,4 @@
+import type {HasMultipleCallSignatures} from '../has-multiple-call-signatures.d.ts';
 import type {IsAny} from '../is-any.d.ts';
 import type {IsNever} from '../is-never.d.ts';
 import type {Primitive} from '../primitive.d.ts';
@@ -124,6 +125,12 @@ type C = IsAnyOrNever<never>;
 ```
 */
 export type IsAnyOrNever<T> = IsAny<T> extends true ? true : IsNever<T>;
+
+/**
+Whether to preserve a callable unchanged during a deep property transform. A function without properties needs no map, and rebuilding an overloaded function would discard its overloads.
+*/
+export type KeepDeepCallable<FunctionType extends (...arguments_: any[]) => unknown> =
+	IsNever<keyof FunctionType> extends true ? true : HasMultipleCallSignatures<FunctionType>;
 
 /**
 The call signature of the given type, rebuilt with its `this` parameter, which `Parameters` leaves out, so the rebuilt signature does not accept any receiver. A function that declares no `this` is rebuilt without one, like `OmitThisParameter` does, because `this: unknown` would reject a function that declares a `this`. `unknown` for a type that is not callable, so it can be intersected with anything.

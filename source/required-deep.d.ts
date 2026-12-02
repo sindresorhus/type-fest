@@ -1,7 +1,6 @@
-import type {HasMultipleCallSignatures} from './has-multiple-call-signatures.d.ts';
-import type {CallSignatureOf, IsArrayOfUnknownLength, NonRecursiveLeaf} from './internal/index.d.ts';
+import type {HasMultipleCallSignatures} from './has-multiple-call-signatures.d.ts'; // For `@link`
+import type {CallSignatureOf, KeepDeepCallable, IsArrayOfUnknownLength, NonRecursiveLeaf} from './internal/index.d.ts';
 import type {ApplyDefaultOptions} from './apply-default-options.d.ts';
-import type {IsNever} from './is-never.d.ts';
 
 /**
 @see {@link RequiredDeep}
@@ -124,11 +123,9 @@ type _RequiredDeep<Value, Keep> =
 									: Value extends Promise<infer ValueType>
 										? Promise<_RequiredDeep<ValueType, Keep>>
 										: Value extends (...arguments_: any[]) => unknown
-											? IsNever<keyof Value> extends true
+											? KeepDeepCallable<Value> extends true
 												? Value
-												: HasMultipleCallSignatures<Value> extends true
-													? Value
-													: CallSignatureOf<Value> & RequiredObjectDeep<Value, Keep>
+												: CallSignatureOf<Value> & RequiredObjectDeep<Value, Keep>
 											// The `Function` interface has no call signature, so the branch above misses it, and mapping it would produce an uncallable record of its own methods.
 											: Value extends Function
 												? Value
