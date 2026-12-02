@@ -162,3 +162,11 @@ expectTypeOf(negate(true)).toBe<false>();
 expectTypeOf(negate(false)).toBe<true>();
 declare const someBoolean: boolean;
 expectTypeOf(negate(someBoolean)).toBe<boolean>();
+
+// A known true operand exposes the false branch through a generic result.
+type InferFalse<Value extends boolean> = [Not<Value>] extends infer Result extends [boolean] ? ([false] extends Result ? 'yes' : 'no') : never;
+expectTypeOf<InferFalse<true>>().toBe<'yes'>();
+expectTypeOf<InferFalse<boolean>>().toBe<'yes'>();
+expectTypeOf<InferFalse<any>>().toBe<'yes'>();
+expectTypeOf<InferFalse<false>>().toBe<'no'>();
+expectTypeOf<InferFalse<never>>().toBe<'no'>();

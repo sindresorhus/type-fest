@@ -1,4 +1,5 @@
-import type {OrAll} from './or-all.d.ts';
+import type {BooleanValue} from './internal/type.d.ts';
+import type {OrAll} from './or-all.d.ts'; // For `@link`
 import type {And} from './and.d.ts'; // For `@link`
 import type {Xor} from './xor.d.ts'; // For `@link`
 
@@ -81,6 +82,8 @@ type G = Or<never, never>;
 @see {@link And}
 @see {@link Xor}
 */
-export type Or<A extends boolean, B extends boolean> = OrAll<[A, B]>;
+export type Or<A extends boolean, B extends boolean> = [BooleanValue<A>, BooleanValue<B>] extends [true, boolean] | [boolean, true]
+	? true
+	: true extends BooleanValue<A> | BooleanValue<B> ? boolean : false;
 
 export {};

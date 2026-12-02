@@ -168,4 +168,11 @@ Unlike `Type extends Condition ? true : false`, it returns `true` instead of `bo
 */
 export type ExtendsLoose<Type, Condition> = IsNotFalse<Type extends Condition ? true : false>;
 
+/**
+Reduce a boolean operand to its possible truth values. An empty operand supplies the false branch.
+*/
+export type BooleanValue<Value extends boolean> = true extends (Value extends true ? true : false)
+	? Value extends true ? true : false
+	: false;
+
 export {};

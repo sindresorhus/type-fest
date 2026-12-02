@@ -1,4 +1,5 @@
 import type {AndAll} from './and-all.d.ts'; // For `@link`
+import type {BooleanValue} from './internal/type.d.ts';
 import type {Or} from './or.d.ts'; // For `@link`
 import type {Xor} from './xor.d.ts'; // For `@link`
 
@@ -81,12 +82,11 @@ type G = And<never, never>;
 @see {@link Or}
 @see {@link Xor}
 */
-export type And<A extends boolean, B extends boolean> =
-	// Keep generic operands conditional; the tuple matcher can prematurely narrow their unresolved result to `false`.
-	[A] extends [never]
-		? false
-		: [B] extends [never]
-			? false
-			: A extends true ? B extends true ? true : false : false;
+// Normalize each operand before checking whether both can be true. An empty operand supplies the false branch.
+export type And<A extends boolean, B extends boolean> = AndResult<BooleanValue<A>, BooleanValue<B>>;
+
+type AndResult<Left extends boolean, Right extends boolean> = Left extends true
+	? Right extends true ? true : false
+	: false;
 
 export {};

@@ -38,3 +38,11 @@ type UnknownRight = Or<true, unknown>;
 
 type BrandedTrue = true & {readonly flag: unique symbol};
 expectTypeOf<Or<false, BrandedTrue>>().toBe<true>();
+
+// A generic consumer can infer a boxed result and check whether it can be true.
+type InferOr<Left extends boolean, Right extends boolean> = [Or<Left, Right>] extends infer Result extends [boolean] ? ([true] extends Result ? 'yes' : 'no') : never;
+expectTypeOf<InferOr<true, false>>().toBe<'yes'>();
+expectTypeOf<InferOr<false, true>>().toBe<'yes'>();
+expectTypeOf<InferOr<false, false>>().toBe<'no'>();
+expectTypeOf<InferOr<any, never>>().toBe<'yes'>();
+expectTypeOf<InferOr<never, never>>().toBe<'no'>();

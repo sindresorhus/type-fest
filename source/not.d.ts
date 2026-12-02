@@ -1,5 +1,6 @@
+import type {BooleanValue} from './internal/type.d.ts';
+import type {If} from './if.d.ts'; // For `@link`
 import type {And} from './and.d.ts'; // For `@link`
-import type {If} from './if.d.ts';
 import type {Or} from './or.d.ts'; // For `@link`
 import type {Xor} from './xor.d.ts'; // For `@link`
 
@@ -61,6 +62,8 @@ type A = Not<never>;
 @see {@link Or}
 @see {@link Xor}
 */
-export type Not<A extends boolean> = If<A, false, true>;
+export type Not<A extends boolean> = InvertBoolean<BooleanValue<A>>;
+
+type InvertBoolean<Value extends boolean> = Value extends true ? false : true;
 
 export {};

@@ -1,4 +1,4 @@
-import type {If} from './if.d.ts';
+import type {BooleanValue} from './internal/type.d.ts';
 import type {And} from './and.d.ts'; // For `@link`
 import type {Or} from './or.d.ts'; // For `@link`
 
@@ -80,7 +80,11 @@ type G = Xor<never, never>;
 @see {@link And}
 @see {@link Or}
 */
-// Branch on each operand directly; `If` treats `never` as false and distributes `any` and `boolean`.
-export type Xor<A extends boolean, B extends boolean> = If<A, If<B, false, true>, If<B, true, false>>;
+// Branch on each normalized operand directly, including both alternatives for `any` and `boolean`.
+export type Xor<A extends boolean, B extends boolean> = XorResult<BooleanValue<A>, BooleanValue<B>>;
+
+type XorResult<Left extends boolean, Right extends boolean> = Left extends true
+	? Right extends true ? false : true
+	: Right extends true ? true : false;
 
 export {};

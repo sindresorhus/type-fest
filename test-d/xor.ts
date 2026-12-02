@@ -66,3 +66,12 @@ expectTypeOf(featureFlags).toBe<{readonly local: true; readonly remote: boolean;
 
 type BrandedTrue = true & {readonly flag: unique symbol};
 expectTypeOf<Xor<false, BrandedTrue>>().toBe<true>();
+
+// The possible true branch remains visible through an inferred generic result.
+type InferXor<Left extends boolean, Right extends boolean> = [Xor<Left, Right>] extends infer Result extends [boolean] ? ([true] extends Result ? 'yes' : 'no') : never;
+expectTypeOf<InferXor<true, false>>().toBe<'yes'>();
+expectTypeOf<InferXor<false, true>>().toBe<'yes'>();
+expectTypeOf<InferXor<false, false>>().toBe<'no'>();
+expectTypeOf<InferXor<boolean, never>>().toBe<'yes'>();
+expectTypeOf<InferXor<never, any>>().toBe<'yes'>();
+expectTypeOf<InferXor<never, never>>().toBe<'no'>();

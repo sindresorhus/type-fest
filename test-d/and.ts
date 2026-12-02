@@ -69,3 +69,18 @@ function _createNeverResult<Value extends boolean>(): And<Value, never> {
 type UnknownLeft = And<unknown, true>;
 // @ts-expect-error Unknown is not a boolean operand.
 type UnknownRight = And<true, unknown>;
+
+// A generic consumer can infer a boxed result and check whether it can be true.
+type InferResult<Value extends boolean> = [And<Value, true>] extends infer Result extends [boolean] ? ([true] extends Result ? 'match' : 'other') : never;
+expectTypeOf<InferResult<true>>().toBe<'match'>();
+expectTypeOf<InferResult<boolean>>().toBe<'match'>();
+expectTypeOf<InferResult<any>>().toBe<'match'>();
+expectTypeOf<InferResult<false>>().toBe<'other'>();
+expectTypeOf<InferResult<never>>().toBe<'other'>();
+
+type BrandedTrue = true & {readonly flag: unique symbol};
+expectTypeOf<And<BrandedTrue, true>>().toBe<true>();
+
+function _readAbsorbingOperand<Flag extends boolean>(result: And<Flag, false> | And<never, Flag>): false {
+	return result;
+}
