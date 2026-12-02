@@ -59,3 +59,15 @@ expectTypeOf<IterableElement<Iterator<string>>>().toBe<never>();
 expectTypeOf<IterableElement<unknown>>().toBe<never>();
 expectTypeOf<IterableElement<never>>().toBe<never>();
 expectTypeOf<IterableElement<any>>().toBe<unknown>();
+
+const dualIterable = {
+	* [Symbol.iterator]() {
+		yield 'cached' as const;
+	},
+	async * [Symbol.asyncIterator]() {
+		yield 'remote' as const;
+	},
+};
+expectTypeOf<IterableElement<typeof dualIterable>>().toBe<'cached' | 'remote'>();
+expectTypeOf<IterableElement<typeof dualIterable | ReadonlySet<'fallback'>>>().toBe<'cached' | 'remote' | 'fallback'>();
+expectTypeOf<IterableElement<Iterable<never> & AsyncIterable<number>>>().toBe<number>();

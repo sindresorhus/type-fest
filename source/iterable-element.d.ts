@@ -7,6 +7,8 @@ This can be useful, for example, if you want to get the type that is yielded in 
 
 This type works with both `Iterable`s and `AsyncIterable`s, so it can be use with synchronous and asynchronous generators.
 
+A value that implements both protocols contributes the elements yielded by either protocol.
+
 Here is an example of `IterableElement` in action with a generator function:
 
 @example
@@ -61,10 +63,8 @@ type Fruit = IterableElement<typeof fruits>;
 @category Iterable
 */
 export type IterableElement<TargetIterable> =
-	TargetIterable extends Iterable<infer ElementType>
+	TargetIterable extends Iterable<infer ElementType> | AsyncIterable<infer ElementType>
 		? ElementType
-		: TargetIterable extends AsyncIterable<infer ElementType>
-			? ElementType
-			: never;
+		: never;
 
 export {};
