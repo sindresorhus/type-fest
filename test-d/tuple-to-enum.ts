@@ -1,5 +1,5 @@
 import {expectTypeOf} from 'nz';
-import type {LiteralUnion, Tagged, TupleToEnum, TupleToEnumOptions} from '../index.d.ts';
+import type {LiteralUnion, Tagged, TupleOf, TupleToEnum, TupleToEnumOptions} from '../index.d.ts';
 
 // Tuple input
 expectTypeOf({One: 'One', Two: 'Two'} as const).toBe<TupleToEnum<['One', 'Two']>>();
@@ -221,3 +221,20 @@ function _readInvariantEnumIndex<Numeric extends boolean>(value: TupleToEnum<[0,
 function _readEitherEnumMode<Numeric extends boolean>(value: TupleToEnum<['play'], {numeric: Numeric}>): string | number {
 	return value.play;
 }
+
+type EventNames<Positions = TupleOf<160>> = {
+	[Index in keyof Positions]: Index extends `${number}` ? `event-${Index}` : never;
+};
+
+// Wide enums keep the original positions of duplicates and skip only the nonliteral key.
+type OffsetEvents = TupleToEnum<readonly ['first', string, 'first', ...EventNames, 'last', typeof sym1], {numeric: true; startIndex: 950}>;
+expectTypeOf<OffsetEvents['first']>().toBe<950 | 952>();
+expectTypeOf<OffsetEvents['event-0']>().toBe<953>();
+expectTypeOf<OffsetEvents['event-159']>().toBe<1112>();
+expectTypeOf<OffsetEvents['last']>().toBe<1113>();
+expectTypeOf<OffsetEvents[typeof sym1]>().toBe<1114>();
+
+// A declared index beyond the tuple's length still receives its offset.
+type ExtendedEvents = EventNames & {'300': 'overflow'};
+expectTypeOf<TupleToEnum<ExtendedEvents, {numeric: true; startIndex: 128}>['overflow']>().toBe<428>();
+expectTypeOf<TupleToEnum<EventNames, {numeric: true; startIndex: -5}>['event-159']>().toBe<154>();

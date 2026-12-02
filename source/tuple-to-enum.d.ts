@@ -1,6 +1,9 @@
 import type {ApplyDefaultOptions} from './apply-default-options.d.ts';
+import type {DigitCharacter} from './characters.d.ts';
+import type {TupleOf} from './tuple-of.d.ts';
 import type {IfNotAnyOrNever} from './internal/type.d.ts';
 import type {UnionToEnum} from './union-to-enum.d.ts'; // For `@link`
+import type {IsUnion} from './is-union.d.ts';
 import type {IsLiteral} from './is-literal.d.ts';
 import type {Sum} from './sum.d.ts';
 
@@ -78,26 +81,45 @@ export type TupleToEnum<Tuple extends readonly PropertyKey[], Options extends Tu
 	ifNot: Tuple extends unknown // For distributing `Tuple`
 		? ApplyDefaultOptions<TupleToEnumOptions, DefaultTupleToEnumOptions, Options> extends infer ResolvedOptions extends Required<TupleToEnumOptions>
 			? ResolvedOptions['numeric'] extends true
-				// Inline, so that the result shows as an object instead of an internal alias.
-				? {
-					readonly [Index in keyof Tuple as Index extends `${number}`
-						? IsLiteral<Tuple[Index]> extends true
-							? Tuple[Index]
-							: never // Not a literal, like `string` or `` `on${string}` ``
-						: never // Not an index
-					]: Index extends `${infer IndexNumber extends number}`
-						// Inferred tuple indexes already have the correct value when the offset is zero.
-						? ResolvedOptions['startIndex'] extends 0
-							? IndexNumber
-							: Sum<IndexNumber, ResolvedOptions['startIndex']>
-						: never; // Not an index
-				}
+				? NumericEnumEntries<Tuple, ResolvedOptions['startIndex']> extends [infer Entries extends readonly PropertyKey[], infer StartIndex extends number]
+					// Inline, so that the result shows as an object instead of an internal alias.
+					? {
+						readonly [Index in keyof Entries as Index extends `${number}`
+							? IsLiteral<Entries[Index]> extends true
+								? Entries[Index]
+								: never // Not a literal, like `string` or `` `on${string}` ``
+							: never // Not an index
+						]: Index extends `${infer IndexNumber extends number}`
+							// Inferred tuple indexes already have the correct value when the offset is zero.
+							? [StartIndex] extends [0]
+								? IndexNumber
+								: Sum<IndexNumber, StartIndex>
+							: never; // Not an index
+					}
+					: never
 				: {readonly [Key in LiteralElements<Tuple>]: Key}
 			: never // Should never happen
 		: never; // Should never happen
 	ifAny: {};
 	ifNever: {};
 }>;
+
+type UpToThreeDigits = `${DigitCharacter}${DigitCharacter | ''}${DigitCharacter | ''}`;
+
+// Prefix filtered entries so the tuple's own indices include the offset.
+type NumericEnumEntries<Tuple extends readonly PropertyKey[], Offset extends number> = [Offset] extends [0]
+	? [Tuple, Offset]
+	: '31' extends keyof Tuple
+		// Bound both lengths so the padded input stays below the compiler's tuple limit.
+		? `${Tuple['length'] | Offset}` extends UpToThreeDigits
+			? IsUnion<Offset> extends false
+				// A tuple spread can lose extra declared keys. Preserve those inputs for the arithmetic mapping.
+				? [keyof Tuple, [...Tuple]] extends [keyof [...Tuple], Tuple]
+					? [[...TupleOf<Offset, never>, ...Tuple], 0]
+					: [Tuple, Offset]
+				: [Tuple, Offset]
+			: [Tuple, Offset]
+		: [Tuple, Offset];
 
 // Filter per element, because a union like `string | 'foo'` collapses to `string`
 type LiteralElements<Tuple extends readonly PropertyKey[]> = {
