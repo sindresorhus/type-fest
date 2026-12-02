@@ -1,3 +1,4 @@
+import type {IsAny} from './is-any.d.ts';
 import type {IsNever} from './is-never.d.ts';
 import type {IsEqual} from './is-equal.d.ts';
 
@@ -17,7 +18,7 @@ type B = IsUnion<string>;
 //=> false
 ```
 */
-export type IsUnion<T> = InternalIsUnion<T>;
+export type IsUnion<T> = IsAny<T> extends true ? false : InternalIsUnion<T>;
 
 /**
 The actual implementation of `IsUnion`.

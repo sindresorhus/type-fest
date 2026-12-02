@@ -57,3 +57,12 @@ expectTypeOf(inspectUnion({status: 'ready'})).toBe<false>();
 expectTypeOf(inspectUnion('ready' as 'ready' | 'failed')).toBe<true>();
 // @ts-expect-error A known union cannot be classified as a singleton.
 const singleton: IsUnion<'ready' | 'failed'> = false;
+
+// A generic consumer can infer a boxed result and check whether it can be true.
+type InferResult<Value> = [IsUnion<Value>] extends infer Result extends [boolean] ? ([true] extends Result ? 'match' : 'other') : never;
+expectTypeOf<InferResult<1 | 2>>().toBe<'match'>();
+expectTypeOf<InferResult<boolean>>().toBe<'match'>();
+expectTypeOf<InferResult<string>>().toBe<'other'>();
+expectTypeOf<InferResult<any>>().toBe<'other'>();
+expectTypeOf<InferResult<never>>().toBe<'other'>();
+expectTypeOf<InferResult<unknown>>().toBe<'other'>();
