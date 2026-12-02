@@ -1,6 +1,6 @@
 import type {UnwrapBrandedPrimitive} from './unwrap-branded-primitive.d.ts';
 import type {Absolute} from './absolute.d.ts';
-import type {DropLeadingElementsFromFixedArray} from './internal/array.d.ts';
+import type {ArrayWithoutMetadata, DropLeadingElementsFromFixedArray} from './internal/array.d.ts';
 import type {IsNever} from './is-never.d.ts';
 import type {OptionalTupleElementFromEnd} from './internal/optional-tuple-element.d.ts';
 import type {IfNotAnyOrNever} from './internal/type.d.ts';
@@ -84,9 +84,9 @@ type ArrayAtImplementation<TArray extends UnknownArray, Index extends number> = 
 					: IsNegative<Index> extends true
 						// A last-position read already takes one step and can infer a generic suffix.
 						? Index extends -1
-							? ArrayAtNegativeIndex<TArray, Index>
-							: ArrayAtFromEnd<TArray, Index>
-						: ArrayAtPositiveIndex<TArray, Index>
+							? ArrayAtNegativeIndex<ArrayWithoutMetadata<TArray>, Index>
+							: ArrayAtFromEnd<ArrayWithoutMetadata<TArray>, Index>
+						: ArrayAtPositiveIndex<ArrayWithoutMetadata<TArray>, Index>
 			: never // Should never happen
 		: never; // Should never happen
 }>;

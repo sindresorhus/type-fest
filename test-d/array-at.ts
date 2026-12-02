@@ -381,8 +381,19 @@ function _readWideGenericSuffix<Prefix extends readonly unknown[], Value>(value:
 	return value;
 }
 
-// A tuple with metadata keeps the existing inference behavior.
-expectTypeOf<ArrayAt<Tagged<readonly [1, 2, 3], 'Row'>, -2>>().toBe<unknown>();
+// Tuple metadata does not change the positions that an index can reach.
+type TaggedRow = Tagged<readonly [name: 'ready', retries: 2], 'Row'>;
+expectTypeOf<ArrayAt<TaggedRow, -1>>().toBe<2>();
+expectTypeOf<ArrayAt<TaggedRow, -2>>().toBe<'ready'>();
+expectTypeOf<ArrayAt<TaggedRow, -3>>().toBe<undefined>();
+expectTypeOf<ArrayAt<readonly [name: 'ready', retries?: 2 | undefined] & {label: string}, -1>>().toBe<'ready' | 2 | undefined>();
+expectTypeOf<ArrayAt<Tagged<readonly [...boolean[], 'suffix'], 'Row'>, 0>>().toBe<boolean | 'suffix'>();
+expectTypeOf<ArrayAt<Tagged<readonly ['prefix', ...boolean[], 'suffix'], 'Row'>, -2>>().toBe<'prefix' | boolean>();
+expectTypeOf<ArrayAt<readonly ['prefix', ...boolean[]] & {label: string}, 2>>().toBe<boolean | undefined>();
+
+function _readLastGenericValue<Value>(value: ArrayAt<Tagged<readonly [name: string, value: Value], 'Row'>, -1>): Value {
+	return value;
+}
 
 // A wide positive index sees only the reachable prefix of the suffix until the index can be out of bounds.
 type ExtendedSuffix = readonly [0, ...number[], 'begin', ...TupleOf<1200, 'column'>, 'end'];

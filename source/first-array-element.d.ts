@@ -10,7 +10,7 @@ Use-case: Defining the return type of functions that extract the first element o
 
 The result includes `undefined` if the array can be empty, matching `array[0]` and `array.at(0)` at runtime. If a rest element can come first, the result is a union of the rest element and the element after it. When an optional element comes before a rest element, the rest element cannot fill the first position, so `[1?, ...string[]]` yields `1 | undefined`.
 
-Note: When a tuple with a leading rest element is also branded, for example with {@link Tagged}, the result is `unknown`, because the rest element split cannot see through the brand.
+A {@link Tagged} brand or a single metadata intersection preserves the possible first elements. Multiple metadata intersections can still yield `unknown` when the tuple begins with a rest element.
 
 @example
 ```

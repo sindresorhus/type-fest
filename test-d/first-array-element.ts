@@ -180,10 +180,11 @@ expectTypeOf<FirstArrayElement<Tagged<readonly [1?, 2?], 'Row'>>>().toBe<1 | und
 expectTypeOf<FirstArrayElement<Tagged<readonly [1, ...string[]], 'Row'>>>().toBe<1>();
 const optionalMetadataTuple: readonly ['first', 'last'] & {label?: string} = ['first', 'last'];
 expectTypeOf<FirstArrayElement<typeof optionalMetadataTuple>>().toBe<'first'>();
-// Known limitation: metadata hides the rest split for a tuple with a leading rest element.
-expectTypeOf<FirstArrayElement<[...string[], 2] & {label: string}>>().toBe<unknown>();
-expectTypeOf<FirstArrayElement<Tagged<readonly [...string[], 2], 'Row'>>>().toBe<unknown>();
-expectTypeOf<FirstArrayElement<Tagged<readonly [...bigint[], 1, 2], 'Row'>>>().toBe<unknown>();
+// Metadata also preserves the possible first elements of a tuple with a leading rest element.
+expectTypeOf<FirstArrayElement<[...string[], 2] & {label: string}>>().toBe<string | 2>();
+expectTypeOf<FirstArrayElement<Tagged<readonly [...string[], 2], 'Row'>>>().toBe<string | 2>();
+expectTypeOf<FirstArrayElement<Tagged<readonly [...bigint[], 1, 2], 'Row'>>>().toBe<bigint | 1>();
+expectTypeOf<true>().not.toBeAssignableTo<FirstArrayElement<Tagged<readonly [...string[], 2], 'Row'>>>();
 
 // Runtime parity
 const values = ['a', 'b'] as const;
