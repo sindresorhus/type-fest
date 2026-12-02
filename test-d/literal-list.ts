@@ -1,5 +1,5 @@
 import {expectTypeOf} from 'nz';
-import type {LiteralList, UnknownArray} from '../index.d.ts';
+import type {LiteralList, TupleOf, UnknownArray} from '../index.d.ts';
 
 type U1 = 'a' | 'b' | 'c' | 'd';
 type U2 = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
@@ -211,3 +211,32 @@ const completeValueList = makeCompleteValueList('kept');
 expectTypeOf(completeValueList[1].id).toBe<'kept'>();
 // @ts-expect-error An otherwise valid value cannot replace a readonly tuple position.
 completeValueList[0] = {id: 'kept'};
+
+type ColumnNames<Count extends number, Positions = TupleOf<Count>> = {
+	[Index in keyof Positions]: Index extends `${number}` ? `column-${Index}` : never;
+};
+type TableColumns = Readonly<ColumnNames<480>>;
+type TableColumnName = `column-${keyof TupleOf<480> & `${number}`}`;
+
+// A wide string list keeps its exact tuple when it covers an independently defined union.
+declare const tableColumns: TableColumns;
+const validateColumns = makeValidatedList<TableColumnName>();
+expectTypeOf(validateColumns(tableColumns)).toBe<TableColumns>();
+
+// Coverage alone does not accept a duplicate or a slot that holds a union.
+type KnownColumns = ColumnNames<40>;
+type RepeatedColumn = [...KnownColumns, 'column-0'];
+expectTypeOf<LiteralList<RepeatedColumn, KnownColumns[number]>>()
+	.toBeAssignableTo<`Type [${string}] is not the required length of: 40`>();
+type AmbiguousColumn = [...ColumnNames<39>, 'column-38' | 'column-39'];
+expectTypeOf<LiteralList<AmbiguousColumn, KnownColumns[number]>>().toBe<'Each element must be a single member of the union'>();
+type OpenColumns = [...KnownColumns, ...Array<'extension'>];
+expectTypeOf<LiteralList<OpenColumns, OpenColumns[number]>>()
+	.toBeAssignableTo<`Type [${string}] is not the required length of: 41`>();
+type OptionalColumns = [...KnownColumns, 'extension'?];
+expectTypeOf<LiteralList<OptionalColumns, Exclude<OptionalColumns[number], undefined>>>()
+	.toBeAssignableTo<`Type [${string}] is not the required length of: 41`>();
+
+// Pattern and enum entries still use their declared types.
+type ExtraColumns = [...KnownColumns, `extra-${string}`, Direction.Up];
+expectTypeOf<LiteralList<ExtraColumns, ExtraColumns[number]>>().toBe<ExtraColumns>();

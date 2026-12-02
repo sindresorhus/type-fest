@@ -6,6 +6,8 @@ import type {JoinableItem} from './internal/string.d.ts';
 import type {JoinUnion} from './join-union.d.ts';
 import type {IsNever} from './is-never.d.ts';
 import type {IsUnion} from './is-union.d.ts';
+import type {IsEqual} from './is-equal.d.ts';
+import type {IsStringLiteral} from './is-string-literal.d.ts';
 
 /**
 Convert a tuple or union type into a string representation. Used for readable error messages.
@@ -91,13 +93,39 @@ actionList(['create', 'update', 'update']);
 export type LiteralList<List extends UnknownArray, Union> =
 	IfNotAnyOrNever<List, {
 		ifNot: List extends unknown // Check each tuple of a union separately
-			? _LiteralList<
-				List,
-				Union,
-				UnionLength<Union>
-			>
+			? IsCompleteStringList<List, Union> extends true
+				? List
+				: _LiteralList<List, Union, UnionLength<Union>>
 			: never;
 	}>;
+
+/**
+Accept a wide tuple of distinct plain string literals that already covers the union.
+*/
+type IsCompleteStringList<List extends UnknownArray, Union> = '31' extends keyof List
+	? List extends readonly [...infer Items extends string[]]
+		// Only use a reconstructed tuple that still describes the input's fixed positions.
+		? number extends Items['length']
+			? false
+			: [List, Readonly<Items>] extends [Readonly<Items>, Readonly<List>]
+				? IsEqual<Items[number], Union> extends true
+					? false extends {[Index in keyof Items]: IsPlainStringMember<Items[Index]>}[number]
+						? false
+						: HasDistinctStrings<StringPositions<Items>>
+					: false
+				: false
+		: false
+	: false;
+
+type IsPlainStringMember<Value extends string> =
+	[IsStringLiteral<Value>, IsUnion<Value>, IsEqual<Value, `${Value}`>] extends [true, false, true] ? true : false;
+
+// Repeating a string puts more than one position in its property.
+type StringPositions<Items extends readonly string[]> = {
+	[Position in keyof Items & `${number}` as Items[Position]]: Position;
+};
+
+type HasDistinctStrings<Positions> = true extends {[Key in keyof Positions]: IsUnion<Positions[Key]>}[keyof Positions] ? false : true;
 
 /**
 Checks length, union elements, extra members, then missing members. Formats the tuple only when reporting a diagnostic.
