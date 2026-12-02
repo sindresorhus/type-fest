@@ -104,11 +104,12 @@ type RemoveFlavor<T, Names extends PropertyKey = keyof NonNullable<T[typeof tag 
 type ContainsItself<T extends UnknownArray, Item = T[number]> = Item extends UnknownArray ? IsEqual<Item, T> : false;
 
 /**
-JSON serialize objects (not including arrays) and classes. The caller has already filtered their keys with `JsonifyObjectProperties`.
+JSON serialize objects (not including arrays) and classes. Filter omitted properties before serializing each value.
 */
-type JsonifyObject<T extends object> = {
-	[Key in keyof T]: Jsonify<T[Key]>;
-};
+type JsonifyObject<
+	Value extends object,
+	Properties extends object = JsonifyObjectProperties<{[Key in keyof Value]: OmittedValueToUndefined<ToJsonResult<Value[Key]>>}>,
+> = {[Key in keyof Properties]: Jsonify<Properties[Key]>};
 
 // A value that accepts every JSON value, like `JsonValue` or `any`, has no leaves to normalize, so it is kept as is instead of expanding the recursive alias. Primitives go through `Jsonify`. Objects and arrays are mapped so that their modifiers stay, and only their leaves are normalized.
 type NormalizeJsonValue<Value> = JsonValue extends Value
@@ -137,6 +138,41 @@ type WithoutToJson<T> = T extends {toJSON(...arguments_: any[]): unknown}
 	? T extends Function ? Function : Omit<T, 'toJSON'>
 	: T;
 
+// Some built-ins expose non-enumerable properties. Additional properties can be inherited or non-enumerable too.
+type JsonifyBuiltInObject<Value extends object, BuiltInKeys extends PropertyKey> = [Exclude<keyof Value, BuiltInKeys>] extends [never]
+	? EmptyObject
+	// Symbol keys and other omitted values may leave no properties after serialization.
+	: JsonifyObject<Omit<Value, BuiltInKeys>> extends infer Serialized
+		? keyof Serialized extends never ? EmptyObject : Partial<Serialized>
+		: never;
+
+type NonEnumerableBuiltIn = ReadonlyMap<any, any> | ReadonlySet<any> | WeakMap<WeakKey, unknown> | WeakSet<WeakKey> | RegExp | ArrayBuffer | SharedArrayBuffer | DataView;
+
+// Map and Set also implement the read-only interfaces. Exclude all their standard members.
+type NonEnumerableBuiltInKeys<Value extends NonEnumerableBuiltIn> = Value extends ReadonlyMap<any, any>
+	? keyof Map<any, any>
+	: Value extends ReadonlySet<any>
+		? keyof Set<any>
+		: Value extends WeakMap<WeakKey, unknown>
+			? keyof WeakMap<WeakKey, unknown>
+			: Value extends WeakSet<WeakKey>
+				? keyof WeakSet<WeakKey>
+				: Value extends RegExp
+					? keyof RegExp
+					: Value extends ArrayBuffer
+						? keyof ArrayBuffer
+						: Value extends SharedArrayBuffer ? keyof SharedArrayBuffer : keyof DataView;
+
+// Number keys cover the indexed elements without constraining named properties of an annotated view.
+type JsonifyTypedArray<
+	Value extends TypedArray,
+	NativeKeys extends PropertyKey = keyof Extract<TypedArray, Pick<Value, typeof Symbol.toStringTag>>,
+	Extras = JsonifyBuiltInObject<Value, NativeKeys>,
+	Element = Jsonify<Value[number]>,
+> = [keyof Extras] extends [keyof EmptyObject]
+	? Record<string, Element>
+	: Record<number, Element> & Extras;
+
 /**
 Transform a type to one that is assignable to the `JsonValue` type.
 
@@ -151,6 +187,8 @@ Note: A tagged primitive, like `Tagged<number, 'UserId'>`, keeps its tag, becaus
 Note: An array type that contains itself, like `Json[]` in `type Json = string | Json[]`, cannot be transformed without infinite recursion. It stays unchanged when it is already JSON, and otherwise becomes `JsonValue[]`. A cycle through a tuple, like `type Pair = string | [Pair, Pair]`, or through more than one array type, like `type A = string | B[]` with `type B = number | A[]`, is too deep to transform.
 
 Note: A tuple intersected with an object type other than a tag, like `[string, number] & {extra: true}`, can lose elements, because TypeScript cannot infer the elements of such a tuple. A tagged or flavored tuple, like `Tagged<[number, number], 'Point'>`, is not affected.
+
+Note: Additional properties on built-ins such as `Map` and typed arrays are optional in the result. TypeScript cannot tell whether an additional property is own and enumerable, so `JSON.stringify` may omit it.
 
 @remarks
 
@@ -221,24 +259,27 @@ export type Jsonify<T> = IsAny<T> extends true
 						? string
 						: T extends Boolean
 							? boolean
-							// `Map`, `Set`, `RegExp`, `ArrayBuffer`, `SharedArrayBuffer`, and `DataView` all stringify to `{}`, because their properties are not enumerable. `ReadonlyMap`/`ReadonlySet` are covered here too, as they are the same as `Map`/`Set` at runtime.
-							: T extends ReadonlyMap<any, any> | ReadonlySet<any> | RegExp | ArrayBuffer | SharedArrayBuffer | DataView
-								? EmptyObject
+							// Maps and sets, including weak variants, have no built-in enumerable properties. `ReadonlyMap` and `ReadonlySet` are the same objects as `Map` and `Set` at runtime. `RegExp`, `ArrayBuffer`, `SharedArrayBuffer`, and `DataView` also have no built-in enumerable properties.
+							: T extends NonEnumerableBuiltIn
+								? JsonifyBuiltInObject<T, NonEnumerableBuiltInKeys<T>>
 								: T extends TypedArray
 									// Bigint elements cannot be serialized, so only an empty bigint view can produce the resulting record.
-									? Record<string, Jsonify<T[number]>>
+									? JsonifyTypedArray<T>
 									// A BigInt wrapper is unboxed before serialization, and both forms throw.
 									: T extends NotJsonable | BigInt
 										? never // Non-JSONable type union was found not empty
-										: T extends UnknownArray
-											? JsonifyList<UntagTuple<T>>
-											: T extends object
-												// An object without keys becomes `{}`. The homomorphic mapped type below would return a bare `object` as is, which is not assignable to `JsonValue`.
-												? [keyof T] extends [never]
-													? {}
-													: JsonifyObject<JsonifyObjectProperties<{[Key in keyof T]: OmittedValueToUndefined<ToJsonResult<T[Key]>>}>> // JsonifyObject recursive call for its children
-												: IsUnknown<T> extends true
-													? JsonValue
-													: never; // Otherwise any other non-object is removed
+										: T extends Symbol
+											// A boxed symbol has a non-enumerable prototype description.
+											? JsonifyBuiltInObject<T, keyof Symbol>
+											: T extends UnknownArray
+												? JsonifyList<UntagTuple<T>>
+												: T extends object
+													// An object without keys becomes `{}`. The homomorphic mapped type below would return a bare `object` as is, which is not assignable to `JsonValue`.
+													? [keyof T] extends [never]
+														? {}
+														: JsonifyObject<T> // JsonifyObject recursive call for its children
+													: IsUnknown<T> extends true
+														? JsonValue
+														: never; // Otherwise any other non-object is removed
 
 export {};

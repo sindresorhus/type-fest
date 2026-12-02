@@ -455,6 +455,17 @@ expectTypeOf(readonlySetJson).toBe<EmptyObject>();
 ({}) satisfies Jsonify<typeof readonlySet>;
 expectTypeOf<{size: 1}>().not.toBeAssignableTo<Jsonify<typeof readonlySet>>();
 
+// Weak collection entries are absent from JSON, like ordinary map and set entries.
+type MemoryCache = WeakMap<{id: number}, Date>;
+expectTypeOf<Jsonify<MemoryCache>>().toBe<EmptyObject>();
+expectTypeOf<{unexpected: true}>().not.toBeAssignableTo<Jsonify<MemoryCache>>();
+expectTypeOf<Jsonify<{readonly cache: WeakSet<symbol>; name: string}>>().toBe<{readonly cache: EmptyObject; name: string}>();
+expectTypeOf<Jsonify<MemoryCache & {toJSON(): {count: number}}>>().toBe<{count: number}>();
+// A weak collection can still own enumerable properties that are not part of the built-in interface.
+const labeledWeakMap = Object.assign(new WeakMap([[{}, 1]]), {label: 'cache', created: new Date(0)});
+expectTypeOf<Jsonify<typeof labeledWeakMap>>().toBe<{label?: string; created?: string}>();
+expectTypeOf<Jsonify<WeakSet<object> & {readonly title?: string; omit: symbol}>>().toBe<{readonly title?: string}>();
+
 // Positive and negative Infinity types are turned into null
 // NOTE: NaN is not detectable in TypeScript; see https://github.com/sindresorhus/type-fest/issues/406
 declare const positiveInfinity: PositiveInfinity;
@@ -728,6 +739,27 @@ expectTypeOf(dataViewValue).toBe<EmptyObject>();
 
 declare const nestedArrayBuffer: Jsonify<{a: ArrayBuffer}>;
 expectTypeOf(nestedArrayBuffer).toBe<{a: EmptyObject}>();
+
+const observedMap = Object.assign(new Map([['hidden', 1]]), {label: 'download', created: new Date(0)});
+expectTypeOf<Jsonify<typeof observedMap>>().toBe<{label?: string; created?: string}>();
+expectTypeOf<Jsonify<ReadonlySet<string> & {readonly title?: string; omit: symbol}>>().toBe<{readonly title?: string}>();
+expectTypeOf<Jsonify<RegExp & {label: string}>>().toBe<{label?: string}>();
+
+declare class VersionedCache extends Map<string, number> {
+	get version(): number;
+}
+
+expectTypeOf<Jsonify<VersionedCache>>().toBe<{readonly version?: number}>();
+
+expectTypeOf<Jsonify<{
+	array: ArrayBuffer & {byteLimit: number};
+	shared: SharedArrayBuffer & {owner: string};
+	views: [DataView<ArrayBuffer> & {offsets: [Date]}];
+}>>().toBe<{
+	array: {byteLimit?: number};
+	shared: {owner?: string};
+	views: [{offsets?: [string]}];
+}>();
 
 // A class is a function at runtime, so `JSON.stringify` drops a value holding one the same way it drops a value holding a plain function. A construct signature is not assignable to a call signature, so a class was not in the list of values that are not JSON-able.
 type Class_ = new () => {a: number};
@@ -1023,6 +1055,21 @@ expectTypeOf<Jsonify<BigInt64Array<SharedArrayBuffer>>>().toBe<Record<string, ne
 expectTypeOf<{0: 1}>().toBeAssignableTo<Jsonify<Uint8Array | BigInt64Array>>();
 expectTypeOf<{0: '1'}>().not.toBeAssignableTo<Jsonify<Uint8Array>>();
 
+const labeledBytes = Object.assign(new Uint8Array([5]), {label: 'image' as const, created: new Date(0)});
+type SerializedBytes = Jsonify<typeof labeledBytes>;
+expectTypeOf<SerializedBytes['label']>().toBe<'image' | undefined>();
+expectTypeOf<SerializedBytes['created']>().toBe<string | undefined>();
+expectTypeOf<SerializedBytes['0']>().toBe<number>();
+expectTypeOf<{0: 5; label: 'image'; created: string}>().toBeAssignableTo<SerializedBytes>();
+expectTypeOf<{0: '5'; label: 'image'; created: string}>().not.toBeAssignableTo<SerializedBytes>();
+expectTypeOf<SerializedBytes>().toBeAssignableTo<JsonValue>();
+
+// An empty bigint view can still carry non-index properties.
+type AnnotatedLongs = Jsonify<BigInt64Array & {readonly owner?: string}>;
+expectTypeOf<AnnotatedLongs['owner']>().toBe<string | undefined>();
+expectTypeOf<{owner: 'worker'}>().toBeAssignableTo<AnnotatedLongs>();
+expectTypeOf<{0: 1; owner: 'worker'}>().not.toBeAssignableTo<AnnotatedLongs>();
+
 // A custom toJSON method still runs before typed-array element conversion.
 expectTypeOf<Jsonify<BigInt64Array & {toJSON(): string[]}>>().toBe<string[]>();
 expectTypeOf<Jsonify<BigUint64Array & {toJSON(key: string): {count: number}}>>().toBe<{count: number}>();
@@ -1246,3 +1293,16 @@ expectTypeOf<Jsonify<{value: {toJSON(): string | ReturnedFunctionWithHook}}>>().
 expectTypeOf<Jsonify<Array<{toJSON(): ReturnedFunctionWithHook | {readonly id: 1}}>>>().toBe<Array<{readonly id: 1} | null>>();
 // A source function's own hook still runs, unlike the hook on a returned function.
 expectTypeOf<Jsonify<ReturnedFunctionWithHook>>().toBe<string>();
+
+// A Symbol object has a non-enumerable prototype description. A primitive symbol is still omitted.
+expectTypeOf<Jsonify<Symbol>>().toBe<EmptyObject>();
+expectTypeOf<Jsonify<{box: Symbol}>>().toBe<{box: EmptyObject}>();
+expectTypeOf<Jsonify<readonly [Symbol, symbol]>>().toBe<[EmptyObject, null]>();
+expectTypeOf<Jsonify<{toJSON(): Symbol}>>().toBe<EmptyObject>();
+expectTypeOf<Jsonify<{description: string}>>().toBe<{description: string}>();
+expectTypeOf<Jsonify<Symbol & {label: string; createdAt: Date}>>().toBe<{label?: string; createdAt?: string}>();
+
+// Additional properties that JSON omits still leave the built-in result empty.
+expectTypeOf<Jsonify<Tagged<Map<string, number>, 'Cache'>>>().toBe<EmptyObject>();
+expectTypeOf<Jsonify<Map<string, number> & {debug: undefined}>>().toBe<EmptyObject>();
+expectTypeOf<{unexpected: true}>().not.toBeAssignableTo<Jsonify<Map<string, number> & {callback: () => void}>>();
