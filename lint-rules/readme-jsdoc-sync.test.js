@@ -6,6 +6,12 @@ import {createRuleTester, createFixtures, dedenter} from './testing-utilities.js
 import {readmeJSDocSyncRule} from './readme-jsdoc-sync.js';
 
 const {fixturePath} = createFixtures(after, {
+	'index.d.ts': dedenter`
+		export type {MyAlias as Renamed} from './source/some-type-alias.d.ts';
+		export type {BarrelAlias, BarrelAlias as RenamedBarrelAlias} from './source/barrel.d.ts';
+	`,
+	'source/barrel.d.ts': 'export type {MyAlias as BarrelAlias} from \'./some-type-alias.d.ts\';\n',
+	'source/unrelated.d.ts': '/**\nSome description for `MyAlias` type.\n*/\nexport type Renamed = number;\n',
 	'source/crlf-alias.d.ts': '/**\r\nA description with Windows line endings.\r\n*/\r\nexport type CrlfAlias = string;\r\n',
 	'source/crlf-interface.d.ts': '/**\r\nLike {@link Exclude<T, U>}.\r\nSecond line.\r\n*/\r\nexport interface CrlfInterface {value: string}\r\n',
 	'source/some-type-alias.d.ts': dedenter`
@@ -75,6 +81,21 @@ const testCase = test => ({
 
 ruleTester.run('readme-jsdoc-sync', readmeJSDocSyncRule, {
 	valid: [
+		// Adjacent author notes do not change a matching description's visible text.
+		testCase({
+			code: '- [`MyAlias`](source/some-type-alias.d.ts) - Some description for `MyAlias` type. <!-- Keep this migration note. --> <!-- Follow-up. -->',
+		}),
+		// The README uses the public name, even when the linked file declares a different name.
+		testCase({
+			code: '- [`Renamed`](source/some-type-alias.d.ts) - Some description for `MyAlias` type.',
+		}),
+		// A link to a barrel reads the exported declaration's JSDoc.
+		testCase({
+			code: '- [`BarrelAlias`](source/barrel.d.ts) - Some description for `MyAlias` type.',
+		}),
+		testCase({
+			code: '- [`RenamedBarrelAlias`](source/barrel.d.ts) - Some description for `MyAlias` type.',
+		}),
 		// Quoted examples can show an intentionally different description or a draft link.
 		testCase({
 			code: [
@@ -168,6 +189,21 @@ ruleTester.run('readme-jsdoc-sync', readmeJSDocSyncRule, {
 		}),
 	],
 	invalid: [
+		// Autofixing a renamed type keeps its public name and linked declaration path.
+		testCase({
+			code: '- [`Renamed`](source/some-type-alias.d.ts) - Incorrect description.',
+			errors: [{messageId: 'mismatch'}],
+			output: '- [`Renamed`](source/some-type-alias.d.ts) - Some description for `MyAlias` type.',
+		}),
+		// A public alias does not accept a link to an unrelated declaration.
+		testCase({
+			code: '- [`Renamed`](source/hyphen.d.ts) - Some description for `MyAlias` type.',
+			errors: [{messageId: 'missingTypeOrJSDoc'}],
+		}),
+		testCase({
+			code: '- [`Renamed`](source/unrelated.d.ts) - Some description for `MyAlias` type.',
+			errors: [{messageId: 'missingTypeOrJSDoc'}],
+		}),
 		// Synchronizing a description must not remove an adjacent author comment.
 		testCase({
 			code: '- [`MyAlias`](source/some-type-alias.d.ts) - Incorrect description. <!-- Keep this migration note. -->',
@@ -285,4 +321,25 @@ runTest('shared source files are read once per lint pass and refreshed on the ne
 	t.assert.strictEqual(fixed.output, code.replace('First description.', 'Updated description.'));
 	t.assert.deepStrictEqual(fixed.messages, []);
 	t.assert.strictEqual(linter.verifyAndFix(fixed.output, config, {filename}).fixed, false);
+});
+
+runTest('public alias documentation is refreshed when the same parsed README is linted again', t => {
+	const fixture = createFixtures(after, {
+		'index.d.ts': 'export type {Local as Public} from \'./source/local.d.ts\';\n',
+		'source/local.d.ts': '/**\nOriginal description.\n*/\nexport type Local = string;\n',
+	});
+	const linter = new Linter({cwd: fixture.fixtureRoot});
+	const configuration = [{
+		files: ['**/*.md'],
+		language: 'markdown/commonmark',
+		plugins: {markdown, local: {rules: {sync: readmeJSDocSyncRule}}},
+		rules: {'local/sync': 'error'},
+	}];
+	const filename = fixture.fixturePath('readme.md');
+	const readme = '- [`Public`](source/local.d.ts) - Original description.';
+	t.assert.deepStrictEqual(linter.verify(readme, configuration, {filename}), []);
+	const parsedReadme = linter.getSourceCode();
+	fixture.writeFixture('source/local.d.ts', '/**\nUpdated description.\n*/\nexport type Local = string;\n');
+	const messages = linter.verify(parsedReadme, configuration, {filename});
+	t.assert.deepStrictEqual(messages.map(message => message.fix.text), ['[`Public`](source/local.d.ts) - Updated description.']);
 });

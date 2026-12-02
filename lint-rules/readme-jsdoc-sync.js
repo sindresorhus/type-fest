@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import ts from 'typescript';
 import {getTypeEntry} from './readme-type-entry.js';
+import {getReadmeTypeExports, releaseReadmeTypeExports} from './readme-type-exports.js';
 
 /**
 @type {import('@eslint/markdown').MarkdownRuleDefinition}
@@ -33,6 +34,8 @@ export const readmeJSDocSyncRule = {
 		@type {Map<string, ts.SourceFile>}
 		*/
 		const sourceFiles = new Map();
+		const indexPath = path.join(path.dirname(context.filename), 'index.d.ts');
+		const publicTypes = getReadmeTypeExports(context.sourceCode, indexPath);
 
 		return {
 			listItem(node) {
@@ -42,37 +45,52 @@ export const readmeJSDocSyncRule = {
 				}
 
 				const {paragraph, linkNode, typeName} = entry;
-				const typeDescription = context.sourceCode.getText(paragraph).split(' - ').slice(1).join(' - ');
+				// Compare the visible description before any trailing HTML comments.
+				const lastDescriptionNode = paragraph.children.findLast(child =>
+					child.type === 'html' ? !child.value.startsWith('<!--') : child.type !== 'text' || child.value.trim() !== '',
+				) ?? linkNode;
+				const [, linkEnd] = context.sourceCode.getRange(linkNode);
+				const [, descriptionEnd] = context.sourceCode.getRange(lastDescriptionNode);
+				const typeDescription = context.sourceCode.text.slice(linkEnd, descriptionEnd).trimEnd().split(' - ').slice(1).join(' - ');
 
 				const absolutePath = path.resolve(path.dirname(context.filename), linkNode.url);
 
-				let sourceFile = sourceFiles.get(absolutePath);
-				if (!sourceFile) {
-					let sourceContent;
-					try {
-						sourceContent = fs.readFileSync(absolutePath, 'utf8');
-					} catch {
-						return context.report({
-							node: linkNode,
-							messageId: 'fileNotFound',
-							data: {
-								filePath: linkNode.url,
-							},
-						});
+				// A public alias can link to its original declaration or to a re-export in the package's export graph.
+				const publicType = publicTypes.get(typeName);
+				let declaration;
+				if (publicType && (
+					path.normalize(publicType.getSourceFile().fileName) === absolutePath
+					|| getReadmeTypeExports(context.sourceCode, indexPath, absolutePath).values().toArray().includes(publicType)
+				)) {
+					declaration = publicType;
+				} else {
+					let sourceFile = sourceFiles.get(absolutePath);
+					if (!sourceFile) {
+						let sourceContent;
+						try {
+							sourceContent = fs.readFileSync(absolutePath, 'utf8');
+						} catch {
+							return context.report({
+								node: linkNode,
+								messageId: 'fileNotFound',
+								data: {
+									filePath: linkNode.url,
+								},
+							});
+						}
+
+						sourceFile = ts.createSourceFile(linkNode.url, sourceContent, ts.ScriptTarget.Latest, true);
+						sourceFiles.set(absolutePath, sourceFile);
 					}
 
-					sourceFile = ts.createSourceFile(linkNode.url, sourceContent, ts.ScriptTarget.Latest, true);
-					sourceFiles.set(absolutePath, sourceFile);
+					if (!publicType) {
+						declaration = ts.forEachChild(sourceFile, child =>
+							(ts.isTypeAliasDeclaration(child) || ts.isInterfaceDeclaration(child)) && child.name.text === typeName ? child : undefined,
+						);
+					}
 				}
 
-				let jsdocDescription = ts.forEachChild(sourceFile, child => {
-					if ((ts.isTypeAliasDeclaration(child) || ts.isInterfaceDeclaration(child)) && child.name.text === typeName) {
-						const jsdocs = ts.getJSDocCommentsAndTags(child);
-						return jsdocs[0]?.getText().split(/\r?\n/v, 2)[1];
-					}
-
-					return undefined;
-				});
+				let jsdocDescription = declaration && ts.getJSDocCommentsAndTags(declaration)[0]?.getText().split(/\r?\n/v, 2)[1];
 
 				if (!jsdocDescription) {
 					return context.report({
@@ -106,6 +124,9 @@ export const readmeJSDocSyncRule = {
 							: fixer => fixer.replaceText(paragraph, `${context.sourceCode.getText(linkNode)} - ${jsdocDescription}`),
 					});
 				}
+			},
+			'root:exit'() {
+				releaseReadmeTypeExports(context.sourceCode);
 			},
 		};
 	},
