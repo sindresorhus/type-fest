@@ -21,7 +21,9 @@ type OtherType = FindGlobalType<'other'>; //=> never (no global named 'other')
 */
 export type FindGlobalType<Name extends string> =
 	Name extends string // For distributing `Name`, so a missing global does not discard the globals found for other names.
-		? typeof globalThis extends Record<Name, infer T> ? T : never
+		? Name extends keyof typeof globalThis
+			? (typeof globalThis)[Name]
+			: typeof globalThis extends Record<Name, infer T> ? T : never
 		: never;
 
 /**

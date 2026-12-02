@@ -128,6 +128,16 @@ function _globalConstructor<Name extends 'Date' | 'Error'>(value: FindGlobalType
 	return value;
 }
 
+type SelectedGlobals<Names extends string> = {[Name in Names]: FindGlobalType<Name>};
+expectTypeOf<SelectedGlobals<'Date' | 'JSON' | 'setTimeout' | 'DefinitelyMissingTypeFestGlobal'>>().toBe<{
+	Date: typeof Date;
+	JSON: typeof JSON;
+	setTimeout: typeof setTimeout;
+	DefinitelyMissingTypeFestGlobal: never;
+}>();
+expectTypeOf<FindGlobalType<Extract<keyof typeof globalThis, 'Date' | `RegEx${string}`>>>()
+	.toBe<DateConstructor | RegExpConstructor>();
+
 // A constructor remains discoverable when the global can instead be missing or callable without `new`.
 expectTypeOf<FindGlobalInstanceType<'findGlobalOptionalConstructor'>>().toBe<Date>();
 expectTypeOf<FindGlobalInstanceType<'findGlobalMixedConstructors'>>().toBe<Date | RegExp>();
