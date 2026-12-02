@@ -1,3 +1,4 @@
+import type {Join} from './join.d.ts';
 import type {UnwrapBrandedPrimitive} from './unwrap-branded-primitive.d.ts';
 import type {ApplyDefaultOptions} from './apply-default-options.d.ts';
 import type {IsStringLiteral} from './is-string-literal.d.ts';
@@ -36,39 +37,39 @@ export type _DefaultCamelCaseOptions = Merge<_DefaultWordsOptions, {
 }>;
 
 /**
-Extract leading underscores from a string.
+Split leading underscores from the text that follows them. The word splitter then starts at the text.
 
 @example
 ```
-type A = LeadingUnderscores<'__foo_bar'>;
-//=> '__'
+type A = SplitLeadingUnderscores<'__foo_bar'>;
+//=> ['__', 'foo_bar']
 
-type B = LeadingUnderscores<'foo_bar'>;
-//=> ''
+type B = SplitLeadingUnderscores<'foo_bar'>;
+//=> ['', 'foo_bar']
 ```
 */
-type LeadingUnderscores<Type extends string, Underscores extends string = ''> =
-	Type extends `_${infer Rest}`
-		? LeadingUnderscores<Rest, `_${Underscores}`>
-		: Underscores;
+type SplitLeadingUnderscores<Type extends string, Underscores extends string = ''> =
+	Type extends `__________${infer Rest}`
+		? SplitLeadingUnderscores<Rest, `${Underscores}__________`>
+		: Type extends `_${infer Rest}`
+			? SplitLeadingUnderscores<Rest, `${Underscores}_`>
+			: [Underscores, Type];
 
 /**
 Convert an array of words to camel-case.
 
 The first word is uncapitalized and every other word is capitalized. The first word is never capitalized and then uncapitalized again, because `Capitalize<'ß'>` is `'SS'` and `Uncapitalize<'SS'>` is `'sS'`.
 */
-type CamelCaseFromArray<
-	WordList extends string[],
-	Options extends Required<CamelCaseOptions>,
-	OutputString extends string = '',
-> = WordList extends [
+type CamelCaseFromArray<WordList extends string[], Options extends Required<CamelCaseOptions>> = WordList extends [
 	infer FirstWord extends string,
 	...infer RemainingWords extends string[],
 ]
-	? (Options['preserveConsecutiveUppercase'] extends true ? FirstWord : Lowercase<FirstWord>) extends infer Word extends string
-		? CamelCaseFromArray<RemainingWords, Options, OutputString extends '' ? Uncapitalize<Word> : `${OutputString}${Capitalize<Word>}`>
-		: never
-	: OutputString;
+	? `${Uncapitalize<CamelCaseWord<FirstWord, Options>>}${Join<{
+		[Position in keyof RemainingWords]: Capitalize<CamelCaseWord<RemainingWords[Position], Options>>;
+	}, ''>}`
+	: '';
+
+type CamelCaseWord<Word extends string, Options extends Required<CamelCaseOptions>> = Options['preserveConsecutiveUppercase'] extends true ? Word : Lowercase<Word>;
 
 /**
 Convert a string literal to camel-case.
@@ -133,13 +134,12 @@ export type CamelCase<Type, Options extends CamelCaseOptions = {}> = Type extend
 
 type CamelCaseUnbranded<Type extends string, Options extends CamelCaseOptions> =
 	ApplyDefaultOptions<CamelCaseOptions, _DefaultCamelCaseOptions, Options> extends infer OptionsWithDefaults extends Required<CamelCaseOptions>
-		? `${OptionsWithDefaults['preserveLeadingUnderscores'] extends false
-			? ''
-			: LeadingUnderscores<Type>
-		}${CamelCaseFromArray<
-			_Words<Type extends Uppercase<Type> ? Lowercase<Type> : Type, OptionsWithDefaults>,
-			OptionsWithDefaults
-		>}`
+		? SplitLeadingUnderscores<Type> extends [infer Prefix extends string, infer Text extends string]
+			? `${OptionsWithDefaults['preserveLeadingUnderscores'] extends false ? '' : Prefix}${CamelCaseFromArray<
+				_Words<Text extends Uppercase<Text> ? Lowercase<Text> : Text, OptionsWithDefaults>,
+				OptionsWithDefaults
+			>}`
+			: never
 		: never;
 
 export {};

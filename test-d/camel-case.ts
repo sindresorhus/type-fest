@@ -268,3 +268,14 @@ function _genericCamelCaseOptions<Options extends CamelCaseOptions>(value: Camel
 
 expectTypeOf<CamelCase<'fooǅuro'>>().toBe<'fooǄuro'>();
 expectTypeOf<CamelCase<'ǅuroHTTP'>>().toBe<'ǆuroHttp'>();
+
+// Joining a wide list only uncapitalizes the first word, including when acronyms are preserved.
+type CompositeField = `api_${StringRepeat<'field_', 200>} HTTPResponse`;
+expectTypeOf<CamelCase<CompositeField>>().toBe<`api${StringRepeat<'Field', 200>}HttpResponse`>();
+expectTypeOf<CamelCase<CompositeField, {preserveConsecutiveUppercase: true}>>().toBe<`api${StringRepeat<'Field', 200>}HTTPResponse`>();
+
+// Leading underscores are consumed once, including when the option drops them.
+type PrivatePrefix = StringRepeat<'_', 1250>;
+expectTypeOf<CamelCase<`${PrivatePrefix}API_KEY`>>().toBe<`${PrivatePrefix}apiKey`>();
+expectTypeOf<CamelCase<Tagged<`${PrivatePrefix}user-API`, 'Property'>, {preserveLeadingUnderscores: false}>>().toBe<'userApi'>();
+expectTypeOf<CamelCase<PrivatePrefix>>().toBe<PrivatePrefix>();
