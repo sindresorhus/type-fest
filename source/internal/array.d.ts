@@ -10,6 +10,18 @@ import type {UnknownArray} from '../unknown-array.d.ts';
 import type {IfNotAnyOrNever} from './type.d.ts';
 
 /**
+Properties added to an array or tuple, excluding standard array properties and numeric positions.
+*/
+export type ArrayMetadata<Array_ extends UnknownArray> = Pick<Array_, Exclude<keyof Array_, keyof unknown[] | `${number}`>>;
+
+/**
+Infer the underlying array separately when the input has extra properties.
+*/
+export type ArrayWithoutMetadata<Array_ extends UnknownArray> = keyof ArrayMetadata<Array_> extends never
+	? Array_
+	: Array_ extends (infer Underlying extends UnknownArray) & ArrayMetadata<Array_> ? Underlying : Array_;
+
+/**
 Compare the given element type and item type exactly, or by assignability in either direction when `Distribute` is `true`.
 
 Returns `true` if they match certainly, `boolean` if they only possibly match, and `false` if they do not match.

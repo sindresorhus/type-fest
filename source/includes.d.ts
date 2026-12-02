@@ -1,5 +1,5 @@
 import type {ApplyDefaultOptions} from './apply-default-options.d.ts';
-import type {IsEqualOrExtend} from './internal/array.d.ts';
+import type {ArrayWithoutMetadata, IsEqualOrExtend} from './internal/array.d.ts';
 import type {IsAnyOrNever} from './internal/type.d.ts';
 import type {Not} from './not.d.ts';
 import type {UnknownArray} from './unknown-array.d.ts';
@@ -118,10 +118,13 @@ Checks each member of a union of arrays on its own, using indexed checks for fix
 */
 type IncludesEach<Array_ extends UnknownArray, Item, Options extends Required<IncludesOptions>> =
 	Array_ extends unknown // For distributing `Array_`
-		? number extends [...Array_]['length']
-			? _Includes<Array_, Item, Options>
-			: IncludesFixedTuple<Array_, Item, Options>
+		// Infer the tuple separately from metadata so fixed positions and the rest keep their declared types.
+		? IncludesInArray<ArrayWithoutMetadata<Array_>, Item, Options>
 		: never; // Should never happen
+
+type IncludesInArray<Array_ extends UnknownArray, Item, Options extends Required<IncludesOptions>> = number extends [...Array_]['length']
+	? _Includes<Array_, Item, Options>
+	: IncludesFixedTuple<Array_, Item, Options>;
 
 /**
 Check fixed positions independently. Read required values by index and infer optional values from one-element tuples to keep explicitly declared `undefined`. Keep possible matches separate from definite matches so a later definite match still decides the result.

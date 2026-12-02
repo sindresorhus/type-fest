@@ -8,7 +8,7 @@ import type {Or} from '../or.d.ts';
 import type {_SplitOnRestElement} from '../split-on-rest-element.d.ts';
 import type {TupleOf} from '../tuple-of.d.ts';
 import type {UnknownArray} from '../unknown-array.d.ts';
-import type {CollapseRestElement} from './array.d.ts';
+import type {ArrayMetadata, CollapseRestElement} from './array.d.ts';
 import type {IfNotAnyOrNever} from './type.d.ts';
 
 type ArrayExtendOptions = {strictNever?: boolean};
@@ -24,7 +24,7 @@ export type ArrayExtend<
 	ResolvedOptions extends Required<ArrayExtendOptions> = ApplyDefaultOptions<ArrayExtendOptions, {strictNever: true}, Options>,
 > = IfNotAnyOrNever<Array_, {
 	// Infer the underlying array separately from metadata so tuple inference preserves fixed positions.
-	ifNot: Array_ extends (infer Underlying extends UnknownArray) & Pick<Array_, Exclude<keyof Array_, keyof unknown[] | `${number}`>>
+	ifNot: Array_ extends (infer Underlying extends UnknownArray) & ArrayMetadata<Array_>
 		// Start with a declared first element. Walking short tuples costs less than preparing the indexed path.
 		? '0' | '15' extends keyof Underlying
 			? FirstElementDecision<Underlying, Target, Decisive> extends infer Initial extends FirstElementDecision<Underlying, Target, Decisive>

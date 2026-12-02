@@ -1,5 +1,5 @@
 import type {If} from './if.d.ts';
-import type {IfNotAnyOrNever} from './internal/index.d.ts';
+import type {ArrayMetadata, IfNotAnyOrNever} from './internal/index.d.ts';
 import type {IsReadonlyArray} from './is-readonly-array.d.ts';
 import type {UnknownArray} from './unknown-array.d.ts';
 
@@ -62,7 +62,7 @@ export type ArrayTail<TArray extends UnknownArray> = IfNotAnyOrNever<TArray, {
 
 type _ArrayTail<TArray extends UnknownArray> = '0' extends keyof TArray
 	// Infer the underlying tuple separately from metadata so the tail retains its declared elements.
-	? TArray extends (infer Underlying extends UnknownArray) & Pick<TArray, Exclude<keyof TArray, keyof unknown[] | `${number}`>>
+	? TArray extends (infer Underlying extends UnknownArray) & ArrayMetadata<TArray>
 		? Underlying extends readonly [unknown?, ...infer Tail] ? Tail : []
 		: []
 	: TArray extends readonly []

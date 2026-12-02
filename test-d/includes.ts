@@ -1,5 +1,5 @@
 import {expectTypeOf} from 'nz';
-import type {Includes, IncludesOptions, TupleOf} from '../index.d.ts';
+import type {Includes, IncludesOptions, Tagged, TupleOf} from '../index.d.ts';
 
 // Fixed-length tuples
 expectTypeOf<Includes<[1, 2, 3], 1>>().toBe<true>();
@@ -311,6 +311,11 @@ expectTypeOf<Includes<readonly [undefined?] & {readonly description: string}, un
 // Inference from a tuple with metadata widens the first element to every element, so a required first element is read by index.
 expectTypeOf<Includes<readonly ['ready', 'done'] & {readonly description: string}, 'ready'>>().toBe<true>();
 expectTypeOf<Includes<readonly ['ready', 'done'] & {readonly description: string}, 'ready' | 'done'>>().toBe<false>();
+// Metadata likewise does not hide a later required, optional, or rest position.
+type TaggedRoute = Tagged<readonly [name: 'ready', retries: 2], 'Route'>;
+expectTypeOf<Includes<TaggedRoute, 2>>().toBe<true>();
+expectTypeOf<Includes<readonly [name: 'ready', retries?: 2] & {label: string}, 2>>().toBe<boolean>();
+expectTypeOf<Includes<readonly [name: 'ready', ...rest: boolean[]] & {label: string}, boolean>>().toBe<boolean>();
 
 function _readRequiredMetadataMembership<Value>(value: Includes<[Value] & {readonly description: string}, Value>): boolean {
 	return value;
