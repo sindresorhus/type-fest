@@ -99,3 +99,10 @@ expectTypeOf<HasReadonlyKeys<InheritedWritableAccessor>>().toBe<false>();
 declare const readonlyAccessor: ReadonlyAccessor;
 // @ts-expect-error A getter without a setter cannot be assigned.
 readonlyAccessor.value = 'next';
+
+// Generic consumers keep both the definite result and the boundary behavior.
+type InferKeyFlag<Value extends object> = [HasReadonlyKeys<Value>] extends infer Result extends [boolean] ? ([true] extends Result ? 'match' : 'other') : never;
+expectTypeOf<InferKeyFlag<{readonly id: 1}>>().toBe<'match'>();
+expectTypeOf<InferKeyFlag<{id: 1}>>().toBe<'other'>();
+expectTypeOf<InferKeyFlag<any>>().toBe<'other'>();
+expectTypeOf<InferKeyFlag<never>>().toBe<'other'>();

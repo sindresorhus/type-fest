@@ -108,3 +108,10 @@ writableAccessor.value = 42;
 expectTypeOf(writableAccessor.value).toBe<number>();
 // @ts-expect-error The setter accepts only numbers and strings.
 writableAccessor.value = true;
+
+// Generic consumers keep both the definite result and the boundary behavior.
+type InferKeyFlag<Value extends object> = [HasWritableKeys<Value>] extends infer Result extends [boolean] ? ([true] extends Result ? 'match' : 'other') : never;
+expectTypeOf<InferKeyFlag<{id: 1}>>().toBe<'match'>();
+expectTypeOf<InferKeyFlag<{readonly id: 1}>>().toBe<'other'>();
+expectTypeOf<InferKeyFlag<any>>().toBe<'match'>();
+expectTypeOf<InferKeyFlag<never>>().toBe<'other'>();
