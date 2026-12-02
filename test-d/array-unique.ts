@@ -96,3 +96,13 @@ function _constructUniqueSingleton<Value>(value: Value): ArrayUnique<readonly [V
 expectTypeOf<['id', 'name']>().toBeAssignableTo<ArrayUnique<readonly ['id', 'name', 'id']>>();
 expectTypeOf<ArrayUnique<readonly ['id', 'name', 'id']>>().not.toBeAssignableTo<['id', 'name']>();
 expectTypeOf<['name', 'id']>().not.toBeAssignableTo<ArrayUnique<['id', 'name', 'id']>>();
+
+// Repeated columns across chunk boundaries keep their first occurrence and readonly order.
+type RepeatedColumns<Positions = TupleOf<1100>> = {[Index in keyof Positions]: Index extends `${number}${'0' | '2' | '4' | '6' | '8'}` ? 'a' : 'b'};
+type Columns = readonly ['first', ...RepeatedColumns, 'last', 'a', 'b', never];
+expectTypeOf<ArrayUnique<Columns>>().toBe<readonly ['first', 'b', 'a', 'last', never]>();
+
+// A wide repeated type can collapse, but one differing value still keeps its position.
+type RepeatedRow = {readonly name: 'row'; order: 1};
+expectTypeOf<ArrayUnique<Readonly<TupleOf<1500, RepeatedRow>>>>().toBe<readonly [RepeatedRow]>();
+expectTypeOf<ArrayUnique<readonly [...TupleOf<1499, RepeatedRow>, {name: 'row'; order: 1}]>>().toBe<readonly [RepeatedRow, {name: 'row'; order: 1}]>();

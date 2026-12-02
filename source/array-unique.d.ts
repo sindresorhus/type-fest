@@ -1,5 +1,7 @@
+import type {ArrayChunk} from './array-chunk.d.ts';
 import type {IfNotAnyOrNever} from './internal/type.d.ts';
 import type {IsEqual} from './is-equal.d.ts';
+import type {TupleOf} from './tuple-of.d.ts';
 import type {UnknownArray} from './unknown-array.d.ts';
 
 /**
@@ -31,10 +33,26 @@ Each element is appended only if an exact match is not already in the result.
 export type ArrayUnique<ArrayType extends UnknownArray> = IfNotAnyOrNever<ArrayType, {
 	ifNot: ArrayType extends unknown
 		? ArrayType extends Required<ArrayType>
-			? ArrayType extends unknown[] ? Unique<ArrayType> : Readonly<Unique<ArrayType>>
+			? ArrayType extends unknown[] ? UniqueArray<ArrayType> : Readonly<UniqueArray<ArrayType>>
 			: never
 		: never;
 }>;
+
+type UniqueArray<ArrayType extends UnknownArray> = '499' extends keyof ArrayType
+	? number extends ArrayType['length']
+		? Unique<ArrayType>
+		// All positions can be checked together when they are exactly the first type.
+		: IsEqual<[...ArrayType], TupleOf<ArrayType['length'], ArrayType[0]>> extends true
+			? [ArrayType[0]]
+			: UniqueChunks<ArrayChunk<[...ArrayType], 50>>
+	: Unique<ArrayType>;
+
+// Keep one accumulator for all chunks so duplicates across chunks keep their original first position.
+type UniqueChunks<Chunks extends readonly UnknownArray[], Result extends unknown[] = []> = Chunks extends readonly [infer First extends UnknownArray, ...infer Rest extends UnknownArray[]]
+	? Unique<First, Result> extends infer Next extends unknown[]
+		? UniqueChunks<Rest, Next>
+		: never
+	: Result;
 
 /**
 Accumulates the first occurrence of each exact element type.
