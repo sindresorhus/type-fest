@@ -13,32 +13,92 @@ import {getTypeScriptCodeblocks} from '../lint-rules/codeblocks.js';
 const codeblockDataPerFile = new Map();
 
 /**
-Returns the total length of the indentation that was removed from the original lines up to `index`.
+Records source and virtual line starts and the indentation removed at each line.
 
-@param {string[]} lines - The original indented code lines.
-@param {number} index - The position in the dedented code.
+@param {string} code - The original indented code.
 @param {string} indent - The indentation removed from lines with that prefix.
-@returns {number} The number of indentation characters before `index`.
 */
-function indentsUptoIndex(lines, index, indent) {
-	if (indent.length === 0) {
-		return 0;
+function getLineOffsets(code, indent) {
+	let sourceOffset = 0;
+	let removedIndentation = 0;
+
+	return code.split('\n').map(line => {
+		const lineIndent = line.startsWith(indent) ? indent.length : 0;
+		const virtualOffset = sourceOffset - removedIndentation;
+		removedIndentation += lineIndent;
+		const offsets = {sourceOffset, virtualOffset, removedIndentation, lineIndent};
+		sourceOffset += line.length + 1;
+		return offsets;
+	});
+}
+
+/**
+Finds the virtual line containing an offset without scanning the preceding lines.
+
+@param {ReturnType<typeof getLineOffsets>} lines - The offsets in source order.
+@param {number} index - The position in the dedented code.
+*/
+function getLineAtOffset(lines, index) {
+	let lower = 0;
+	let upper = lines.length;
+	while (lower + 1 < upper) {
+		const middle = Math.floor((lower + upper) / 2);
+		if (lines[middle].virtualOffset > index) {
+			upper = middle;
+		} else {
+			lower = middle;
+		}
 	}
 
-	let i = 0;
-	let indents = 0;
+	return lines[lower];
+}
 
-	for (const line of lines) {
-		if (i > index) {
-			break;
+/**
+Extracts examples in one comment while tracking line offsets in order.
+
+@param {ReturnType<typeof tsParser.parse>['comments'][number]} comment - The parsed JSDoc comment.
+@yields {CodeblockData} An example and its location in the original file.
+*/
+function * getCommentCodeblocks(comment) {
+	let lineBreak = comment.value.indexOf('\n');
+	let lineOffset = comment.loc.start.line;
+
+	for (const match of getTypeScriptCodeblocks(comment.value)) {
+		const {indent} = match;
+		// Virtual examples exclude the final line break before the closing fence, so a CRLF example does not end with a lone CR.
+		const code = match.code.replace(/\r?\n$/v, '');
+
+		// An empty line followed by a closing fence still has no example source.
+		if (!code) {
+			continue;
 		}
 
-		const removedIndent = line.startsWith(indent) ? indent.length : 0;
-		i += line.length + 1 - removedIndent; // +1 for the newline, minus the prefix removed from the original text
-		indents += removedIndent;
-	}
+		const codeLines = code.split('\n');
+		const indentSize = indent.length;
 
-	return indents;
+		// Skip comments that are not consistently indented
+		if (codeLines.some(line => line.trim() !== '' && !line.startsWith(indent))) {
+			continue;
+		}
+
+		const dedentedCode = codeLines
+			.map(line => line.startsWith(indent) ? line.slice(indentSize) : line)
+			.join('\n');
+
+		// Each example starts after the previous one, so visit each preceding line break once.
+		while (lineBreak !== -1 && lineBreak < match.index) {
+			lineOffset++;
+			lineBreak = comment.value.indexOf('\n', lineBreak + 1);
+		}
+
+		yield {
+			text: dedentedCode,
+			lineOffset,
+			characterOffset: comment.range[0] + match.codeStart + 2, // +2 because `comment.value` doesn't include the starting `/*`
+			indent,
+			originalCode: code,
+		};
+	}
 }
 
 export const jsdocCodeblocksProcessor = {
@@ -64,45 +124,8 @@ export const jsdocCodeblocksProcessor = {
 			comment => comment.type === 'Block' && comment.value.startsWith('*'),
 		);
 
-		/**
-		@type {CodeblockData[]}
-		*/
-		const codeblocks = [];
-
 		// All codeblocks in all JSDoc comments in the file
-		const matches = jsdocComments.flatMap(comment => getTypeScriptCodeblocks(comment.value).map(match => ({comment, match})).toArray());
-
-		for (const {comment, match} of matches) {
-			const {indent} = match;
-			// Virtual examples exclude the final line break before the closing fence, so a CRLF example does not end with a lone CR.
-			const code = match.code.replace(/\r?\n$/v, '');
-
-			// An empty line followed by a closing fence still has no example source.
-			if (!code) {
-				continue;
-			}
-
-			const codeLines = code.split('\n');
-			const indentSize = indent.length;
-
-			// Skip comments that are not consistently indented
-			if (codeLines.some(line => line.trim() !== '' && !line.startsWith(indent))) {
-				continue;
-			}
-
-			const dedentedCode = codeLines
-				.map(line => line.startsWith(indent) ? line.slice(indentSize) : line)
-				.join('\n');
-
-			const linesBeforeMatch = comment.value.slice(0, match.index).split('\n').length - 1;
-			codeblocks.push({
-				text: dedentedCode,
-				lineOffset: comment.loc.start.line + linesBeforeMatch,
-				characterOffset: comment.range[0] + match.codeStart + 2, // +2 because `comment.value` doesn't include the starting `/*`
-				indent,
-				originalCode: code,
-			});
-		}
+		const codeblocks = jsdocComments.values().flatMap(comment => getCommentCodeblocks(comment)).toArray();
 
 		codeblockDataPerFile.set(filename, codeblocks);
 
@@ -132,22 +155,21 @@ export const jsdocCodeblocksProcessor = {
 			}
 
 			const {lineOffset, characterOffset, indent, originalCode} = codeblockData;
-			const originalLines = indent.length > 0 && codeblockMessages.length > 0 ? originalCode.split('\n') : [];
+			const lineOffsets = indent.length > 0 && codeblockMessages.length > 0 ? getLineOffsets(originalCode, indent) : [];
 
 			// Maps a fix onto the original file, or returns `undefined` when the mapped fix would close the JSDoc comment.
 			const mapFixToOriginal = fix => {
 				fix.text = fix.text.split('\n').join(`\n${indent}`);
 
-				const indentsBeforeFixStart = indentsUptoIndex(originalLines, fix.range[0], indent);
-				const indentsBeforeFixEnd = indentsUptoIndex(originalLines, fix.range[1], indent); // A virtual line starts after its removed indentation in the original source.
-
-				let start = fix.range[0] + indentsBeforeFixStart;
-				const end = fix.range[1] + indentsBeforeFixEnd;
-				const lineStart = originalCode.slice(0, start).lastIndexOf('\n') + 1;
-				if (!originalCode.startsWith(indent, lineStart)) {
+				const startLine = getLineAtOffset(lineOffsets, fix.range[0]);
+				const endLine = getLineAtOffset(lineOffsets, fix.range[1]);
+				let start = fix.range[0] + (startLine?.removedIndentation ?? 0);
+				// A virtual line starts after its removed indentation in the original source.
+				const end = fix.range[1] + (endLine?.removedIndentation ?? 0);
+				if (startLine?.lineIndent === 0) {
 					// A short blank line can become nonblank, so restore its structural prefix before re-extraction.
-					fix.text = indent + originalCode.slice(lineStart, start) + fix.text;
-					start = lineStart;
+					fix.text = indent + originalCode.slice(startLine.sourceOffset, start) + fix.text;
+					start = startLine.sourceOffset;
 				}
 
 				// The original code cannot contain a JSDoc terminator. Check the fix and the one character on either side.
@@ -161,12 +183,12 @@ export const jsdocCodeblocksProcessor = {
 			};
 
 			for (const message of codeblockMessages) {
-				message.column += originalLines[message.line - 1]?.startsWith(indent) ? indent.length : 0;
+				message.column += lineOffsets[message.line - 1]?.lineIndent ?? 0;
 
 				const endLine = message.endLine ?? message.line;
 				if (typeof message.endColumn === 'number' && (message.endColumn > 1 || endLine === message.line)) {
 					// An exclusive endpoint at column 1 of a following line marks the end of the previous line. Keep it before the indentation.
-					message.endColumn += originalLines[endLine - 1]?.startsWith(indent) ? indent.length : 0;
+					message.endColumn += lineOffsets[endLine - 1]?.lineIndent ?? 0;
 				}
 
 				message.line += lineOffset;

@@ -93,7 +93,7 @@ for (const newline of ['\n', '\r\n']) {
 	for (const indentation of ['', '\t']) {
 		test(`mapping many ${lineEndingName} fixes preserves ${JSON.stringify(indentation)} indentation and source ranges`, () => {
 			const filename = `test-many-fixes-${lineEndingName}-${indentation.length}.d.ts`;
-			const declarations = Array.from({length: 20}, (_, index) => `let value${index} = ${index};`);
+			const declarations = Array.from({length: 180}, (_, index) => `let value${index} = ${index};`);
 			const example = [...declarations, `console.log(${declarations.map((_, index) => `value${index}`).join(', ')});`];
 			const code = ['/**', `${indentation}\`\`\`ts`, ...example.map(line => indentation + line), `${indentation}\`\`\``, '*/', 'export type Example = string;'].join(newline);
 			const [, virtualFile] = jsdocCodeblocksProcessor.preprocess(code, filename);
@@ -252,4 +252,28 @@ test('a same-line diagnostic at the start of indented code maps both endpoints',
 	assert.equal(message.endLine, 3);
 	assert.equal(message.column, 2);
 	assert.equal(message.endColumn, 2);
+});
+
+test('maps examples after skipped fences and between separate JSDoc comments', () => {
+	const filename = 'test-many-documentation-examples.d.ts';
+	const sources = Array.from({length: 24}, (_, index) => {
+		const item = `\ttype Item${index} = ${index};`;
+		return ['Example:', '', '\t```json', '\t[]', '\t```', '', '\t```ts', item, '\t```'].join('\n');
+	});
+	const source = [
+		'/**',
+		...sources.slice(0, 12),
+		'*/',
+		'export type First = string;',
+		'/**',
+		...sources.slice(12),
+		'*/',
+		'export type Second = number;',
+	].join('\n');
+	const files = jsdocCodeblocksProcessor.preprocess(source, filename).slice(1);
+	assert.equal(files.length, sources.length);
+	const exampleMessages = files.map(() => [{ruleId: 'test/item', severity: 2, message: 'Example item.', line: 1, column: 1}]);
+	const messages = jsdocCodeblocksProcessor.postprocess([[], ...exampleMessages], filename);
+	const lines = source.split('\n');
+	assert.deepEqual(messages.map(({line, column}) => [lines[line - 1], column]), files.map(({text}) => [`\t${text}`, 2]));
 });

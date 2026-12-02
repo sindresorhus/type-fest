@@ -212,10 +212,11 @@ export const jsdocLinkImportsRule = /** @type {const} */ ({
 			}
 
 			const importText = `import type {${name}} from '${importPath}'; ${LINK_COMMENT}`;
+			const newline = sourceCode.text.includes('\r\n') ? '\r\n' : '\n';
 			// Insert before the first import so the new line comment cannot swallow existing same-line code or comments.
 			return imports.length === 0
-				? fixer.insertTextBeforeRange([0, 0], `${importText}\n\n`)
-				: fixer.insertTextBefore(imports[0], `${importText}\n`);
+				? fixer.insertTextBeforeRange([0, 0], `${importText}${newline}${newline}`)
+				: fixer.insertTextBefore(imports[0], `${importText}${newline}`);
 		};
 
 		return {

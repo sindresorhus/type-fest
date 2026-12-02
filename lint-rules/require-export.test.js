@@ -52,6 +52,12 @@ ruleTester.run('require-export', requireExportRule, {
 		},
 	],
 	invalid: [
+		// Appending the module export preserves the file's line endings and trailing author comment.
+		missingEmptyExport(
+			'export type Foo = string; // Keep this note.\r\n',
+			'/source/windows.d.ts',
+			'export type Foo = string; // Keep this note.\r\n\r\nexport {};\r\n',
+		),
 		// Multiple nested module boundaries still cannot replace the file-level one.
 		missingEmptyExport(
 			'declare namespace Outer {export {}; namespace Inner {export {};}}',

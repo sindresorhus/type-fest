@@ -271,6 +271,25 @@ ruleTester.run('jsdoc-link-imports', jsdocLinkImportsRule, {
 		},
 	],
 	invalid: [
+		// Inserting imports preserves the declaration file's line endings.
+		{
+			code: '/** See {@link Target}. */\r\nexport type Foo = string;\r\n',
+			filename,
+			errors: [error('missingImport', 'Target')],
+			output: `import type {Target} from './target.d.ts'; ${linkComment}\r\n\r\n/** See {@link Target}. */\r\nexport type Foo = string;\r\n`,
+		},
+		{
+			code: 'import type {Other} from \'./other.d.ts\';\r\n/** See {@link Target}. */\r\nexport type Foo = Other;\r\n',
+			filename,
+			errors: [error('missingImport', 'Target')],
+			output: [
+				`import type {Target} from './target.d.ts'; ${linkComment}`,
+				'import type {Other} from \'./other.d.ts\';',
+				'/** See {@link Target}. */',
+				'export type Foo = Other;',
+				'',
+			].join('\r\n'),
+		},
 		// A generic name in a link does not use a shadowed import.
 		{
 			code: dedenter`

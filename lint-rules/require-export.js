@@ -31,8 +31,9 @@ export const requireExportRule = /** @type {const} */ ({
 						node,
 						messageId: 'noEmptyExport',
 						fix(fixer) {
-							// Add export {} at the end of the file
-							return fixer.insertTextAfter(node, '\nexport {};\n');
+							// Add export {} at the end of the file using its line endings.
+							const newline = context.sourceCode.text.includes('\r\n') ? '\r\n' : '\n';
+							return fixer.insertTextAfter(node, `${newline}export {};${newline}`);
 						},
 					});
 				}
