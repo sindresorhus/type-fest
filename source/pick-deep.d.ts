@@ -5,6 +5,8 @@ import type {TupleOf} from './tuple-of.d.ts';
 import type {ExcludeRestElement} from './exclude-rest-element.d.ts';
 import type {BuildObject, NonRecursiveType, SimplifyObject, KeyToString, ObjectSubPaths, UnwrapPathBrand} from './internal/index.d.ts';
 import type {IsNever} from './is-never.d.ts';
+import type {IsStringLiteral} from './is-string-literal.d.ts';
+import type {PickIndexSignature} from './pick-index-signature.d.ts';
 import type {IsUnion} from './is-union.d.ts';
 import type {LiteralUnion} from './literal-union.d.ts';
 import type {Paths} from './paths.d.ts';
@@ -129,7 +131,49 @@ type PickedObjectSubPaths<PathUnion extends string | number, Key extends string 
 /**
 Pick an object from the given object by all the paths together, so that the paths under the same key are picked from that key's value at once.
 */
-type PickDeepObject<RecordType extends object, PathUnion extends string | number> = UnionToIntersection<{
+type PickDeepObject<
+	RecordType extends object,
+	PathUnion extends string | number,
+	// Heads through index signatures need the individual lookup. A known head can be grouped with other declared keys.
+	UnresolvedHeads = [keyof PickIndexSignature<RecordType>] extends [never]
+		? never
+		: Exclude<FirstKey<PathUnion>, keyof OmitIndexSignature<RecordType>>,
+> =
+	[IsUnion<PathUnion>, IsStringLiteral<PathUnion>, keyof RecordType, UnresolvedHeads] extends [true, true, string | number, never]
+		? [PathUnion, Extract<PathUnion, `${string}.${string}`>] extends [keyof RecordType, never]
+			? Pick<RecordType, PathUnion & keyof RecordType>
+			: PickDeepDeclaredObject<RecordType, PathUnion>
+		: [IsUnion<PathUnion>, IsStringLiteral<PathUnion>, Extract<PathUnion, `${string}.${string}`>] extends [true, true, never]
+			? PickDeepTerminalObject<RecordType, PathUnion>
+			: PickDeepIntersectedObject<RecordType, PathUnion>;
+
+// Resolve the same keys as the general path logic, then pick them together to avoid intersecting one object per terminal.
+type PickDeepTerminalObject<
+	RecordType extends object,
+	PathUnion extends string | number,
+	Keys extends keyof RecordType = {[Path in PathUnion]: PickedKey<RecordType, Path>}[PathUnion],
+> = [Keys] extends [never] ? never : Pick<RecordType, Keys>;
+
+// Keep declared modifiers and read, select, and build each field without intersecting every selected object.
+type PickDeepDeclaredObject<
+	RecordType extends object,
+	PathUnion extends string | number,
+	PathsByKey = ObjectSubPaths<PathUnion>,
+	TerminalPaths = KeyToString<Exclude<PathUnion, `${string}.${string}`>>,
+	Picked = {
+		[Key in keyof RecordType as KeyToString<Key> extends TerminalPaths
+			? Key
+			: KeyToString<Key> extends keyof PathsByKey
+				? IsNever<InternalPickDeep<NonNullable<RecordType[Key]>, PathsByKey[KeyToString<Key> & keyof PathsByKey] & string>> extends true ? never : Key
+				: never
+		]: KeyToString<Key> extends TerminalPaths
+			? RecordType[Key]
+			: InternalPickDeep<NonNullable<RecordType[Key]>, PathsByKey[KeyToString<Key> & keyof PathsByKey] & string>
+				| Extract<Required<RecordType>[Key], NonRecursiveType>;
+	},
+> = keyof Picked extends never ? never : Picked;
+
+type PickDeepIntersectedObject<RecordType extends object, PathUnion extends string | number> = UnionToIntersection<{
 	[Path in PathUnion]: PickDeepObjectKey<RecordType, FirstKey<Path>, PathUnion>;
 }[PathUnion]>;
 

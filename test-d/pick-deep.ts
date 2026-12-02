@@ -1,5 +1,5 @@
 import {expectTypeOf} from 'nz';
-import type {DigitCharacter, Get, LiteralUnion, Opaque, OptionalPaths, Paths, PickDeep, Tagged} from '../index.d.ts';
+import type {DigitCharacter, Get, LiteralUnion, Opaque, OptionalPaths, Paths, PickDeep, Simplify, Tagged} from '../index.d.ts';
 
 declare class ClassA {
 	a: string;
@@ -570,3 +570,66 @@ expectTypeOf<[{name: string; id: string}]>().not.toBeAssignableTo<MixedHeadArray
 // Ignoring a differently spelled numeric path must not erase another valid selection.
 expectTypeOf<PickDeep<Record<number, {name: string; id: number}>, '00.name' | '0.id'>>().toBe<{0: {id: number}}>();
 expectTypeOf<PickDeep<Record<number, {name: string}> & {'00': {name: number}}, '00.name'>>().toBe<{'00': {name: number}}>();
+
+// A wide nested object can select every field without intersecting hundreds of records.
+type PickedFieldName = `field${DigitCharacter}${DigitCharacter}${DigitCharacter}`;
+type InternalFields = {readonly [Field in PickedFieldName]: {value: Field; secret: string}};
+type PublicFields = {readonly [Field in PickedFieldName]: {value: Field}};
+expectTypeOf<PickDeep<{configuration: {fields: InternalFields; version: number}}, `configuration.fields.${PickedFieldName}.value`>>()
+	.toBe<{configuration: {fields: PublicFields}}>();
+
+// The selected field is readable even when its value is generic.
+type SelectedSiblings<Value extends string> = PickDeep<
+	{readonly profile?: {name: Value; active: boolean; password: string} | undefined; id: number},
+	'profile.name' | 'profile.active' | 'id'
+>;
+function _readSelectedSiblings<Value extends string>(result: SelectedSiblings<Value>): string | undefined {
+	return result.profile?.name;
+}
+
+expectTypeOf<SelectedSiblings<'Ada'>>().toBe<{readonly profile?: {name: 'Ada'; active: boolean} | undefined; id: number}>();
+
+// A dot separates path segments even when the object declares a key containing one.
+expectTypeOf<PickDeep<{'a.b': 1; a: {b: 2}; keep: 3}, 'a.b' | 'keep'>>().toBe<{a: {b: 2}; keep: 3}>();
+
+// A declared numeric index shares the grouped path walk with a wide set of string keys.
+type SearchRoute = `route-${DigitCharacter}${DigitCharacter}${'a' | 'b' | 'c' | 'd'}`;
+type SearchRoutes = {readonly [Name in SearchRoute | 0]: Name extends 0 ? {id: 1; extra: 2} : {public: Name; secret: number}};
+type SelectedSearchRoutes = PickDeep<SearchRoutes, `${SearchRoute}.public` | '0.id'>;
+expectTypeOf<keyof SelectedSearchRoutes>().toBe<SearchRoute | 0>();
+expectTypeOf<SelectedSearchRoutes[0]>().toBe<{id: 1}>();
+expectTypeOf<SelectedSearchRoutes['route-99d']>().toBe<{public: 'route-99d'}>();
+
+enum AccountField {
+	Id = 'id',
+}
+
+expectTypeOf<PickDeep<{[AccountField.Id]: number; 0: {keep: true; drop: string}}, AccountField.Id | '0.keep'>>().toBe<{[AccountField.Id]: number; 0: {keep: true}}>();
+
+// Literal terminal selections retain whole optional records and their declared values.
+type TerminalRouteName = `route-${DigitCharacter}${DigitCharacter}`;
+type OptionalTerminalRoutes = {readonly [Name in TerminalRouteName]?: (Name extends 'route-00' ? undefined : never) | {id: Name; enabled: boolean}};
+expectTypeOf<PickDeep<OptionalTerminalRoutes & {version: number}, TerminalRouteName>>().toBe<OptionalTerminalRoutes>();
+
+// A terminal path covered by an index still uses the existing property lookup.
+type IndexedTerminalPick = PickDeep<{[key: string]: number; readonly 0: 1; keep: 2}, '0' | 'keep'>;
+expectTypeOf<keyof IndexedTerminalPick>().toBe<'0' | 'keep'>();
+expectTypeOf<IndexedTerminalPick>().toBe<{readonly 0: 1; keep: 2}>();
+
+// A wide selection of terminal paths through an index has the same keys and modifiers as `Pick`.
+type IndexedPublicNames = `public${0 | 1 | 2}${DigitCharacter}${DigitCharacter}`;
+type IndexedPublicSettings = {readonly [key: string]: number; readonly public101: 1; private: 0};
+expectTypeOf<PickDeep<IndexedPublicSettings, IndexedPublicNames>>().toBe<Simplify<Pick<IndexedPublicSettings, IndexedPublicNames>>>();
+expectTypeOf<PickDeep<Record<number, string>, '0' | 'missing'>>().toBe<{0: string}>();
+expectTypeOf<PickDeep<Record<number, string>, 'missing' | 'stillMissing'>>().toBe<never>();
+
+// A wide named selection keeps its modifiers beside a covering index signature.
+type IndexedRowSelectionKey = `row${0 | 1 | 2}${DigitCharacter}${DigitCharacter}`;
+type IndexedRowSelection = {[name: string]: unknown; count: number} & {readonly [Key in IndexedRowSelectionKey]?: {id: Key; secret: string}};
+type SelectedIndexedRows = {readonly [Key in IndexedRowSelectionKey]?: {id: Key}};
+expectTypeOf<PickDeep<IndexedRowSelection, `${IndexedRowSelectionKey}.id`>>().toBe<SelectedIndexedRows>();
+
+// A path through an undeclared name must still read the covering index signature.
+type IndexedSelectionWithDefault = {[key: string]: {name: string; enabled: boolean}; default: {name: 'default'; enabled: boolean}};
+expectTypeOf<PickDeep<IndexedSelectionWithDefault, 'default.name' | 'virtual.enabled'>>()
+	.toBe<{default: {name: 'default'}; virtual: {enabled: boolean}}>();
