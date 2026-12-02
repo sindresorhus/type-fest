@@ -1,3 +1,4 @@
+import type {Not} from './not.d.ts';
 import type {PositiveNumericStringGt} from './internal/index.d.ts';
 import type {PositiveInfinity, NegativeInfinity, IsNegative, _Numeric} from './numeric.d.ts';
 import type {Absolute} from './absolute.d.ts';
@@ -66,12 +67,22 @@ setPositive(0);
 setPositive(-1);
 ```
 */
-export type GreaterThan<A extends _Numeric, B extends _Numeric> =
+export type GreaterThan<A extends _Numeric, B extends _Numeric> = _CompareNumeric<A, B, false>;
+
+/**
+Compare numeric operands using the same normalized inputs and sentinel handling for both strict and inclusive ordering.
+*/
+export type _CompareNumeric<Left extends _Numeric, Right extends _Numeric, Inclusive extends boolean> =
 	// `any` is checked before `never`, so generic code that wraps the result keeps resolving it after instantiation. A `never` operand would otherwise make the distribution below return `never`.
-	IsAny<A | B> extends true
-		? [A, B] extends [never, unknown] | [unknown, never] ? false : boolean
-		: [A, B] extends [never, unknown] | [unknown, never] ? false
-			: _GreaterThan<A extends object ? UnwrapBrandedPrimitive<A> : A, B extends object ? UnwrapBrandedPrimitive<B> : B>;
+	IsAny<Left | Right> extends true
+		? [Left, Right] extends [never, unknown] | [unknown, never] ? false : boolean
+		: [Left, Right] extends [never, unknown] | [unknown, never] ? false
+			: CompareResolvedNumbers<Left extends object ? UnwrapBrandedPrimitive<Left> : Left, Right extends object ? UnwrapBrandedPrimitive<Right> : Right, Inclusive>;
+
+// Inclusive ordering is the inverse of strict ordering with the operands reversed. The printed values also let equal `bigint` and `number` operands compare equal.
+type CompareResolvedNumbers<Left extends _Numeric, Right extends _Numeric, Inclusive extends boolean> = Inclusive extends true
+	? Not<_GreaterThan<Right, Left>>
+	: _GreaterThan<Left, Right>;
 
 // Numeric enum members accept `number`, but their printed types still identify their known values.
 type _GreaterThan<A extends _Numeric, B extends _Numeric> =

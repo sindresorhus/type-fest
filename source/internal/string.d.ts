@@ -57,23 +57,23 @@ export type CasedString<
 	: never;
 
 /**
-Returns a boolean for whether `A` represents a number greater than `B`, where `A` and `B` are both numeric strings and have the same length.
+Compare integer parts of equal length or fractional parts digit by digit. A fractional part that runs out of digits first is smaller when the prefix is the same. TypeScript does not print trailing fractional zeros, so equal numbers never differ only by those zeros.
 
 @example
 ```
-type A = SameLengthPositiveNumericStringGt<'50', '10'>;
+type A = DigitStringGt<'50', '10'>;
 //=> true
 
-type B = SameLengthPositiveNumericStringGt<'10', '10'>;
+type B = DigitStringGt<'10', '10'>;
 //=> false
 ```
 */
-type SameLengthPositiveNumericStringGt<A extends string, B extends string> = A extends `${infer FirstA}${infer RestA}`
-	? B extends `${infer FirstB}${infer RestB}`
-		? FirstA extends FirstB
-			? SameLengthPositiveNumericStringGt<RestA, RestB>
-			: PositiveNumericCharacterGt<FirstA, FirstB>
-		: never
+type DigitStringGt<Left extends string, Right extends string> = Left extends `${infer FirstLeft}${infer LeftRest}`
+	? Right extends `${infer FirstRight}${infer RightRest}`
+		? FirstLeft extends FirstRight
+			? DigitStringGt<LeftRest, RightRest>
+			: PositiveNumericCharacterGt<FirstLeft, FirstRight>
+		: true
 	: false;
 
 type NumericString = '0123456789';
@@ -133,7 +133,7 @@ export type PositiveNumericStringGt<A extends string, B extends string> = B exte
 							? IntegerResult extends true
 								? true
 								: IsEqual<IntegerPartOfNumericString<A>, IntegerPartOfNumericString<B>> extends true
-									? FractionalPartGt<FractionalPartOfNumericString<A>, FractionalPartOfNumericString<B>>
+									? DigitStringGt<FractionalPartOfNumericString<A>, FractionalPartOfNumericString<B>>
 									: false
 							: never // Should never happen
 	: never; // An empty right-hand union has no comparisons.
@@ -158,7 +158,7 @@ type C = PositiveIntegerStringGt<'1', '500'>;
 ```
 */
 type PositiveIntegerStringGt<A extends string, B extends string> = CompareStringLength<A, B> extends infer LengthResult extends boolean | 'equal'
-	? LengthResult extends 'equal' ? SameLengthPositiveNumericStringGt<A, B> : LengthResult
+	? LengthResult extends 'equal' ? DigitStringGt<A, B> : LengthResult
 	: never;
 
 // Walk both strings together until one ends, without building counting tuples.
@@ -167,23 +167,6 @@ type CompareStringLength<Left extends string, Right extends string> = Left exten
 		? CompareStringLength<LeftRest, RightRest>
 		: true
 	: Right extends '' ? 'equal' : false;
-
-/**
-Returns a boolean for whether the fractional part `A` is greater than `B`. The first differing character decides, and a part that runs out of characters first is the smaller one, so `'5'` is less than `'50'` while `'50'` is greater than `'5'`. TypeScript never prints a numeric literal with a trailing zero, so the two are the same value in practice and the difference cannot be reached.
-*/
-type FractionalPartGt<A extends string, B extends string> = A extends B
-	? false
-	: B extends ''
-		? true
-		: A extends ''
-			? false
-			: A extends `${infer FirstA}${infer RestA}`
-				? B extends `${infer FirstB}${infer RestB}`
-					? FirstA extends FirstB
-						? FractionalPartGt<RestA, RestB>
-						: PositiveNumericCharacterGt<FirstA, FirstB>
-					: never // Should never happen
-				: never; // Should never happen
 
 /**
 Returns a boolean for whether `A` represents a number greater than `B`, where `A` and `B` are both positive numeric characters.

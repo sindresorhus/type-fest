@@ -117,3 +117,10 @@ type WrappedGreaterThanOrEqualRight<Right extends number> = [GreaterThanOrEqual<
 expectTypeOf<WrappedGreaterThanOrEqualLeft<1>>().toBe<'yes'>();
 expectTypeOf<WrappedGreaterThanOrEqualLeft<0>>().toBe<'no'>();
 expectTypeOf<WrappedGreaterThanOrEqualRight<1>>().toBe<'yes'>();
+
+// Inclusive comparison treats equal spellings alike and retains uncertainty for unions.
+expectTypeOf<GreaterThanOrEqual<-13 | -13n, -13n>>().toBe<true>();
+expectTypeOf<GreaterThanOrEqual<-14 | -13n, -13>>().toBe<boolean>();
+expectTypeOf<GreaterThanOrEqual<13n, 12 | 13 | 14>>().toBe<boolean>();
+expectTypeOf<GreaterThanOrEqual<PositiveInfinity, 0 | PositiveInfinity>>().toBe<true>();
+expectTypeOf<GreaterThanOrEqual<NegativeInfinity, -10 | NegativeInfinity>>().toBe<boolean>();

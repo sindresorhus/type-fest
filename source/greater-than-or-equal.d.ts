@@ -1,6 +1,4 @@
-import type {GreaterThan} from './greater-than.d.ts';
-import type {UnwrapBrandedPrimitive} from './unwrap-branded-primitive.d.ts';
-import type {IsAny} from './is-any.d.ts';
+import type {_CompareNumeric} from './greater-than.d.ts';
 import type {_Numeric} from './numeric.d.ts';
 
 /**
@@ -62,24 +60,6 @@ setNonNegative(-1);
 setNonNegative(-2);
 ```
 */
-export type GreaterThanOrEqual<A extends _Numeric, B extends _Numeric> =
-	// `any` is checked before `never`, so generic code that wraps the result keeps resolving it after instantiation. A `never` operand would otherwise make the distribution below return `never`.
-	IsAny<A | B> extends true
-		? [A, B] extends [never, unknown] | [unknown, never] ? false : boolean
-		: [A, B] extends [never, unknown] | [unknown, never] ? false
-			: _GreaterThanOrEqual<A extends object ? UnwrapBrandedPrimitive<A> : A, B extends object ? UnwrapBrandedPrimitive<B> : B>;
-
-// Numeric enum members accept `number`, but their printed types still identify their known values.
-type _GreaterThanOrEqual<A extends _Numeric, B extends _Numeric> = A extends _Numeric // For distributing `A`
-	? B extends _Numeric // For distributing `B`
-		? `${number}` extends `${A | B}`
-			? boolean
-			: bigint extends A | B
-				? boolean
-				: `${A}` extends `${B}` // Compares as strings, so a `bigint` equals the `number` with the same digits, such as `5n` and `5`.
-					? true
-					: GreaterThan<A, B>
-		: never // Should never happen
-	: never; // Should never happen
+export type GreaterThanOrEqual<A extends _Numeric, B extends _Numeric> = _CompareNumeric<A, B, true>;
 
 export {};
