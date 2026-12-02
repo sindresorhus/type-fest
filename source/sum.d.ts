@@ -1,8 +1,8 @@
 import type {Negate} from './negate.d.ts';
-import type {NonNegativeIntegerSum} from './internal/index.d.ts';
+import type {NonNegativeIntegerDifference, NonNegativeIntegerSum} from './internal/index.d.ts';
 import type {UnwrapBrandedPrimitive} from './unwrap-branded-primitive.d.ts';
 import type {PositiveInfinity, NegativeInfinity, IsNegative} from './numeric.d.ts';
-import type {Subtract} from './subtract.d.ts';
+import type {LessThan} from './less-than.d.ts';
 import type {Absolute} from './absolute.d.ts';
 import type {StringToNumber} from './string-to-number.d.ts';
 
@@ -80,11 +80,20 @@ type SumPostChecks<A extends number, B extends number, AreNegative = [IsNegative
 			// When both numbers are negative we add the absolute values and then reverse the sign
 			? Negate<NonNegativeIntegerSum<Absolute<A>, Absolute<B>>>
 			// When the signs are different, subtract the negative operand's magnitude from the positive operand.
-			// Subtract already determines the result's sign, so there is no need to compare the magnitudes again.
+			// SubtractPositives determines the result's sign from the two magnitudes.
 			: IsNegative<A> extends true
 				// The second operand is positive, so start with it.
-				? Subtract<B, Absolute<A>>
+				? SubtractPositives<B, Absolute<A>>
 				// The first operand is positive, so start with it.
-				: Subtract<A, Absolute<B>>;
+				: SubtractPositives<A, Absolute<B>>;
+
+/**
+Subtracts two positive numbers.
+*/
+type SubtractPositives<A extends number, B extends number> =
+	LessThan<A, B> extends true
+		// When A < B we can reverse the result of B - A
+		? Negate<NonNegativeIntegerDifference<B, A>>
+		: NonNegativeIntegerDifference<A, B>;
 
 export {};

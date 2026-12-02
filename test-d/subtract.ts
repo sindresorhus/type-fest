@@ -188,3 +188,9 @@ expectTypeOf<Subtract<Negate<PositiveInfinity>, 0>>().toBe<NegativeInfinity>();
 expectTypeOf<Subtract<0, Negate<PositiveInfinity>>>().toBe<PositiveInfinity>();
 expectTypeOf<Subtract<0, Negate<NegativeInfinity>>>().toBe<NegativeInfinity>();
 expectTypeOf<Subtract<Negate<Tagged<7, 'Amount'>>, Tagged<-7, 'Amount'>>>().toBe<0>();
+
+// Negating each right operand preserves the negative, zero and positive results independently.
+expectTypeOf<Subtract<4 | 5, 4 | 5>>().toBe<-1 | 0 | 1>();
+expectTypeOf<Subtract<5, -2 | 2 | 5>>().toBe<0 | 3 | 7>();
+expectTypeOf<Subtract<-4 | 4, Tagged<-4 | 4, 'Offset'>>>().toBe<-8 | 0 | 8>();
+expectTypeOf<Subtract<PositiveInfinity, 2 | NegativeInfinity>>().toBe<PositiveInfinity>();

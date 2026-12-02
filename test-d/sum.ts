@@ -209,3 +209,9 @@ expectTypeOf<Sum<Count.Deficit, -7>>().toBe<-10>();
 expectTypeOf<Sum<Tagged<-999, 'Amount'>, Opaque<-1, 'Adjustment'>>>().toBe<-1000>();
 expectTypeOf<Sum<Tagged<-7 | 7, 'Amount'>, Negate<7>>>().toBe<-14 | 0>();
 expectTypeOf<Sum<Negate<Tagged<7, 'Amount'>>, Tagged<7, 'Amount'>>>().toBe<0>();
+
+// Mixed signs use the same magnitude comparison regardless of operand order.
+expectTypeOf<Sum<-4 | 2, -3 | 4>>().toBe<-7 | -1 | 0 | 6>();
+expectTypeOf<Sum<2 | -5, 1 | -4>>().toBe<-9 | -4 | -2 | 3>();
+expectTypeOf<Sum<Tagged<-213, 'Offset'>, Tagged<208, 'Offset'>>>().toBe<-5>();
+expectTypeOf<Sum<208, -213>>().toBe<-5>();
