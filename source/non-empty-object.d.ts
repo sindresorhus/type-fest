@@ -1,4 +1,4 @@
-import type {_RequireAtLeastOneOfOne} from './require-at-least-one.d.ts';
+import type {RequireAtLeastOneOfMember} from './internal/require-keys.d.ts';
 import type {RequireNone} from './require-none.d.ts';
 
 /**
@@ -39,7 +39,7 @@ export type NonEmptyObject<T extends object> = T extends unknown // For distribu
 	// Project values to `never` so only requiredness, including on index signatures, affects the comparison.
 	? RequireNone<keyof T> extends {[Key in keyof T]: never}
 		// `T` is already one member and every key is selected, so skip the public setter's boundary checks.
-		? _RequireAtLeastOneOfOne<T, keyof T>
+		? RequireAtLeastOneOfMember<T, keyof T>
 		: T
 	: never;
 
