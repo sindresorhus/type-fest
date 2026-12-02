@@ -2,6 +2,7 @@ import type {ConditionalKeys, ConditionalKeysOptions, _DefaultConditionalKeysOpt
 import type {ApplyDefaultOptions} from './apply-default-options.d.ts';
 import type {Extends} from './internal/type.d.ts';
 import type {ExtendsStrict} from './extends-strict.d.ts';
+import type {UnknownArray} from './unknown-array.d.ts';
 import type {IsNever} from './is-never.d.ts';
 
 /**
@@ -63,16 +64,14 @@ export type ConditionalPick<Base, Condition, Options extends ConditionalKeysOpti
 		: never; // Should never happen
 
 type _ConditionalPick<Base, Condition, Keys, Strict extends boolean> =
-	IsNever<Keys> extends true
-		? Base extends object ? {} : never
+	ExtendsStrict<Base, object> extends true
+		? {
+			// ConditionalKeys excludes array methods. On an object, read each value directly so a generic sibling cannot hide a known matching key.
+			[Key in keyof Base as Key extends (Base extends UnknownArray ? Keys : keyof Base)
+				? Extends<Base[Key], Condition, Strict> extends true ? Key : never
+				: never]: Base[Key]
+		}
 		// Preserve Pick's existing property view for primitive and any inputs.
-		: ExtendsStrict<Base, object> extends true
-			? {
-				// ConditionalKeys excludes array methods; test each value because a matching signature can subsume a nonmatching declared key.
-				[Key in keyof Base as Key extends Keys
-					? Extends<Base[Key], Condition, Strict> extends true ? Key : never
-					: never]: Base[Key]
-			}
-			: Pick<Base, Keys & keyof Base>;
+		: IsNever<Keys> extends true ? Base extends object ? {} : never : Pick<Base, Keys & keyof Base>;
 
 export {};

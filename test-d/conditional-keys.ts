@@ -232,3 +232,8 @@ expectTypeOf<ConditionalKeys<{[key: `event-${string}`]: unknown; readonly 'event
 expectTypeOf<ConditionalKeys<{readonly [key: symbol]: unknown; readonly [Symbol.iterator]: () => Iterator<string>}, Function>>().toBe<typeof Symbol.iterator>();
 declare function numericPropertyKeys<Key extends string>(input: Record<Key, number>): ConditionalKeys<Record<Key, number>, number>;
 expectTypeOf(numericPropertyKeys({left: 1, right: 2})).toBe<'left' | 'right'>();
+
+// A known match remains selectable when a different property's type is still generic.
+function _knownKeyWithGenericSibling<Value>(): ConditionalKeys<{id: string; extra: Value}, string> {
+	return 'id';
+}

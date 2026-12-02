@@ -212,3 +212,8 @@ expectTypeOf<ConditionalPick<{readonly name: 'ready'; count: number} | {enabled:
 	.toBe<{readonly name: 'ready'} | {}>();
 expectTypeOf<ConditionalPick<{readonly [key: string]: string | number; label: string; count: number}, string>>()
 	.toBe<{label: string}>();
+
+// A known matching property stays readable when a sibling's type is still generic.
+function _readPickedKeyWithGenericSibling<Value>(result: ConditionalPick<{id: string; extra: Value}, string>): string {
+	return result.id;
+}

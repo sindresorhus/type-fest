@@ -146,11 +146,8 @@ type _ConditionalKeys<Base, Condition, Strict extends boolean> =
 		? never
 		: _MatchingKeys<Base, Condition, keyof OmitIndexSignature<Base>, Strict>);
 
-type _MatchingKeys<Base, Condition, Keys, Strict extends boolean> = keyof {
-	[
-	Key in (Keys & keyof Base) as // The intersection prevents homomorphism
-	Extends<Base[Key], Condition, Strict> extends true ? Key : never
-	]: never
-};
+type _MatchingKeys<Base, Condition, Keys, Strict extends boolean> = Keys extends keyof Base
+	? Extends<Base[Keys], Condition, Strict> extends true ? Keys : never
+	: never;
 
 export {};
