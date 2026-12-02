@@ -153,6 +153,12 @@ expectTypeOf<ConsistsOnlyOf<StringRepeat<'1234567890', 50>, DigitCharacter>>().t
 expectTypeOf<ConsistsOnlyOf<`${StringRepeat<'ab', 200>}a`, 'ab'>>().toBe<false>();
 expectTypeOf<ConsistsOnlyOf<StringRepeat<'ab', 100>, 'a' | 'ab'>>().toBe<true>();
 
+type LongIdentifier = StringRepeat<'0123456789', 160>;
+expectTypeOf<ConsistsOnlyOf<LongIdentifier, DigitCharacter>>().toBe<true>();
+expectTypeOf<ConsistsOnlyOf<`${LongIdentifier}x`, DigitCharacter>>().toBe<false>();
+expectTypeOf<ConsistsOnlyOf<`${LongIdentifier}x0000`, DigitCharacter | ''>>().toBe<false>();
+expectTypeOf<ConsistsOnlyOf<LongIdentifier | `${LongIdentifier}x`, DigitCharacter>>().toBe<boolean>();
+
 // Segmentation cannot rely on always choosing the longest or shortest available token.
 expectTypeOf<ConsistsOnlyOf<'ababa', 'ab' | 'aba' | 'ba'>>().toBe<true>();
 expectTypeOf<ConsistsOnlyOf<'abababa', 'ab' | 'aba' | 'ba'>>().toBe<true>();
@@ -244,6 +250,9 @@ expectTypeOf<ConsistsOnlyOf<'ab', OptionalToken.Empty>>().toBe<false>();
 expectTypeOf<ConsistsOnlyOf<'', OptionalToken>>().toBe<true>();
 expectTypeOf<ConsistsOnlyOf<Tagged<OptionalToken.Ab, 'Text'>, 'ab'>>().toBe<true>();
 expectTypeOf<ConsistsOnlyOf<'abab', Tagged<OptionalToken.Ab, 'Token'>>>().toBe<true>();
+expectTypeOf<ConsistsOnlyOf<'aaaaaa', OptionalToken.A>>().toBe<true>();
+expectTypeOf<ConsistsOnlyOf<'aaaaab', OptionalToken.A | 'b'>>().toBe<true>();
+expectTypeOf<ConsistsOnlyOf<'aaaaab', OptionalToken.A>>().toBe<false>();
 
 // Unicode and escape sequences are matched as written, including combining marks.
 expectTypeOf<ConsistsOnlyOf<'e\u{301}e\u{301}', 'e\u{301}'>>().toBe<true>();
@@ -388,3 +397,37 @@ expectTypeOf<WrappedConsistsOnlyOfValue<'abab'>>().toBe<'match'>();
 expectTypeOf<WrappedConsistsOnlyOfValue<'aba'>>().toBe<'other'>();
 expectTypeOf<WrappedConsistsOnlyOfPattern<'ab'>>().toBe<'match'>();
 expectTypeOf<WrappedConsistsOnlyOfPattern<'a'>>().toBe<'other'>();
+
+// A known multi-character token can occur more often than a one-match loop can process.
+type WhitespaceMarkup = StringRepeat<'<br>', 1250>;
+expectTypeOf<ConsistsOnlyOf<WhitespaceMarkup, '<br>'>>().toBe<true>();
+expectTypeOf<ConsistsOnlyOf<`${WhitespaceMarkup}<b`, '<br>'>>().toBe<false>();
+expectTypeOf<ConsistsOnlyOf<`${WhitespaceMarkup}x<br>`, Tagged<'<br>', 'Element'> | ''>>().toBe<false>();
+expectTypeOf<ConsistsOnlyOf<StringRepeat<'aba', 5>, 'ab' | 'aba'>>().toBe<true>();
+
+// A mixed token alphabet can cover a long input, even with one unpaired token at the end.
+type MixedTokenText = StringRepeat<'abXY', 530>;
+expectTypeOf<ConsistsOnlyOf<MixedTokenText, 'ab' | 'XY'>>().toBe<true>();
+expectTypeOf<ConsistsOnlyOf<`${MixedTokenText}ab`, 'ab' | 'XY'>>().toBe<true>();
+expectTypeOf<ConsistsOnlyOf<`${MixedTokenText}abX`, 'ab' | 'XY'>>().toBe<false>();
+
+// A multi-character token composed of allowed single characters adds no matches.
+type RedundantTokenText = StringRepeat<'a', 2400>;
+expectTypeOf<ConsistsOnlyOf<RedundantTokenText, 'a' | 'b' | 'aa' | 'ab'>>().toBe<true>();
+expectTypeOf<ConsistsOnlyOf<`${RedundantTokenText}bx`, 'a' | 'b' | 'aa' | 'ab'>>().toBe<false>();
+expectTypeOf<ConsistsOnlyOf<'aabca', 'a' | 'bc'>>().toBe<true>();
+expectTypeOf<ConsistsOnlyOf<'aaba', 'a' | 'bc'>>().toBe<false>();
+
+// A long alternative still permits short matches and mismatches, and can match in full.
+type LongAlternative = StringRepeat<'a', 5000>;
+expectTypeOf<ConsistsOnlyOf<'x', 'a' | LongAlternative>>().toBe<false>();
+expectTypeOf<ConsistsOnlyOf<'aba', 'a' | 'b' | LongAlternative>>().toBe<true>();
+expectTypeOf<ConsistsOnlyOf<`${LongAlternative}b`, 'a' | 'b' | LongAlternative>>().toBe<true>();
+expectTypeOf<ConsistsOnlyOf<`${LongAlternative}bx`, 'a' | 'b' | LongAlternative>>().toBe<false>();
+expectTypeOf<ConsistsOnlyOf<`x${LongAlternative}b`, 'x' | `${LongAlternative}b`>>().toBe<true>();
+expectTypeOf<ConsistsOnlyOf<StringRepeat<'ab', 1200>, 'a' | 'b' | LongAlternative>>().toBe<true>();
+expectTypeOf<ConsistsOnlyOf<`${StringRepeat<'ab', 1200>}x`, 'a' | 'b' | LongAlternative>>().toBe<false>();
+
+// A redundant token present in the input must not force backtracking through a long character sequence.
+type RedundantPrefix = StringRepeat<'a', 20>;
+expectTypeOf<ConsistsOnlyOf<`${RedundantPrefix}${StringRepeat<'ab', 1200>}`, 'a' | 'b' | RedundantPrefix>>().toBe<true>();

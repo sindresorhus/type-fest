@@ -2,6 +2,7 @@ import type {UnwrapBrandedPrimitive} from './unwrap-branded-primitive.d.ts';
 import type {IsAny} from './is-any.d.ts';
 import type {IsNever} from './is-never.d.ts';
 import type {IsStringLiteral} from './is-string-literal.d.ts';
+import type {IsUnion} from './is-union.d.ts';
 
 /**
 Returns a boolean for whether a string consists only of zero or more repetitions of the given pattern.
@@ -70,16 +71,59 @@ type _ConsistsOnlyOf<Value extends string, Pattern extends string> = IsAny<Value
 						? false
 						: IsStringLiteral<Pattern> extends true
 							// An empty pattern member consumes no characters, so leave it out before recurring.
-							? ConsistsOnlyOfLiteral<Value, Exclude<Pattern, ''>>
+							? MatchLiteral<Value, Exclude<Pattern, ''>>
 							: boolean
 				: boolean;
 
+type MatchLiteral<Value extends string, Pattern extends string> = false extends IsSingleCharacter<Pattern>
+	? IsUnion<Pattern> extends false
+		? ConsistsOnlyOfRepeatedToken<Value, Pattern>
+		: ConsistsOnlyOfMixedTokens<Value, Pattern>
+	// Template interpolation also reads a string enum member by its spelling.
+	: ConsistsOnlyOfCharacters<Value, `${Pattern}`>;
+
+type IsSingleCharacter<Value extends string> = Value extends `${infer _Character}${infer Rest}` ? Rest extends '' ? true : false : false;
+
+type CharacterTokens<Pattern extends string> = Pattern extends unknown
+	? IsSingleCharacter<Pattern> extends true ? `${Pattern}` : never
+	: never;
+
+// When all tokens are made of the allowed single characters, there is no need to try each possible token boundary.
+type ConsistsOnlyOfMixedTokens<Value extends string, Pattern extends string, Characters extends string = CharacterTokens<Pattern>> =
+	[Characters] extends [never]
+		? ConsistsOnlyOfLiteral<Value, Pattern>
+		: IsRedundantToken<Value, `${Pattern}`, Characters> extends true
+			? ConsistsOnlyOfCharacters<Value, Characters>
+			: ConsistsOnlyOfLiteral<Value, Pattern>;
+
+// A token that cannot occur in the input does not affect the match.
+type IsRedundantToken<Value extends string, Token extends string, Characters extends string> = Token extends unknown
+	? Value extends `${string}${Token}${string}` ? ConsistsOnlyOfCharacters<Token, Characters> : true
+	: never;
+
+// Repeating a single token gives one prefix. Repeating a union would generate every token combination.
+type ConsistsOnlyOfRepeatedToken<Value extends string, Pattern extends string> = Value extends `${Pattern}${Pattern}${Pattern}${Pattern}${Pattern}${infer Rest}`
+	? ConsistsOnlyOfRepeatedToken<Rest, Pattern>
+	: ConsistsOnlyOfLiteral<Value, Pattern>;
+
+// Test a block of characters without expanding the pattern into every possible combination.
+type ConsistsOnlyOfCharacters<Value extends string, Pattern extends string, ScannedBlocks extends unknown[] = []> =
+	ScannedBlocks['length'] extends 250
+		// Give the rest of the same character scan a fresh compiler recursion budget.
+		? ConsistsOnlyOfCharacters<Value, Pattern> & {}
+		: Value extends `${infer First}${infer Second}${infer Third}${infer Fourth}${infer Fifth}${infer Rest}`
+			? [First | Second | Third | Fourth | Fifth] extends [Pattern]
+				? ConsistsOnlyOfCharacters<Rest, Pattern, [...ScannedBlocks, unknown]>
+				: false
+			: ConsistsOnlyOfLiteral<Value, Pattern>;
+
 // Keep alternative remainders together so any complete segmentation succeeds, without branching the recursion.
-type ConsistsOnlyOfLiteral<Value extends string, Pattern extends string> = [Value] extends [never]
+type ConsistsOnlyOfLiteral<Value extends string, Pattern extends string, Remainder extends string = RemovePattern<Value, Pattern>> = [Value] extends [never]
 	? false
-	: '' extends Value
+	// Read two tokens per step, checking whether either remainder completes a segmentation.
+	: '' extends Value | Remainder
 		? true
-		: ConsistsOnlyOfLiteral<RemovePattern<Value, Pattern>, Pattern>;
+		: ConsistsOnlyOfLiteral<RemovePattern<Remainder, Pattern>, Pattern>;
 
 type RemovePattern<Value extends string, Pattern extends string> = Value extends `${Pattern}${infer Tail}` ? Tail : never;
 
