@@ -1,6 +1,8 @@
+import type {ArrayChunk} from './array-chunk.d.ts';
 import type {MatchingKey} from './matching-key.d.ts';
 import type {DeduplicatedKeys, WithKeyAliases} from './internal/keys.d.ts';
 import type {NonNegativeIntegerSum} from './internal/numeric.d.ts';
+import type {KeyToString} from './internal/string.d.ts';
 import type {IfNotAnyOrNever} from './internal/type.d.ts';
 import type {IsLiteral} from './is-literal.d.ts';
 import type {IsUnion} from './is-union.d.ts';
@@ -66,12 +68,21 @@ type HasGroupKey<Item extends object, Key extends keyof Item> = [Item] extends [
 /**
 Checks required tuple positions in order by index, rejecting the first uncertain group key.
 */
-type HasGroupKeys<Items extends readonly object[], Key extends PropertyKey, Index extends number = 0, Item extends object = Items[Index]> =
+type HasGroupKeys<Items extends object[], Key extends PropertyKey> = '32' extends keyof Items
+	? HasGroupBlocks<ArrayChunk<Items, 32>, Key>
+	: HasGroupKeysInBlock<Items, Key>;
+
+// Validate in the same blocks used by the group scan so the first invalid item still stops validation.
+type HasGroupBlocks<Blocks extends object[][], Key extends PropertyKey> = Blocks extends [infer First extends object[], ...infer Rest extends object[][]]
+	? HasGroupKeysInBlock<First, Key> extends true ? HasGroupBlocks<Rest, Key> : false
+	: true;
+
+type HasGroupKeysInBlock<Items extends readonly object[], Key extends PropertyKey, Index extends number = 0, Item extends object = Items[Index]> =
 	Index extends Items['length']
 		? true
 		: MatchingKey<Item, Key> extends infer ItemKey extends keyof Item
 			? HasGroupKey<Item, ItemKey> extends true
-				? HasGroupKeys<Items, Key, NonNegativeIntegerSum<Index, 1>>
+				? HasGroupKeysInBlock<Items, Key, NonNegativeIntegerSum<Index, 1>>
 				: false
 			: false;
 
@@ -80,9 +91,33 @@ Maps group keys once, keeping each group's tuple independent of the other groups
 
 Deduplicate numeric and string aliases first, because TypeScript can drop a remapped property when both spellings are present.
 */
-type GroupItems<Items extends readonly object[], Key extends PropertyKey> = {
-	[Group in DeduplicatedKeys<GroupKeyValues<Items[number], Key>>]: CollectGroup<Items, Key, Group>
+type GroupItems<
+	Items extends object[],
+	Key extends PropertyKey,
+	Groups extends PropertyKey = DeduplicatedKeys<GroupKeyValues<Items[number], Key>>,
+> = {
+	// Validation has already checked every item, so a single normalized group contains the whole tuple.
+	[Group in Groups]: IsUnion<Groups> extends false
+		? Items
+		: '32' extends keyof Items
+			? CollectGroupBlocks<ArrayChunk<Items, 32>, Key, Group>
+			: CollectGroup<Items, Key, Group>
 };
+
+// Compare printed names to skip blocks that cannot contain a match. The item scan still checks exact membership.
+type GroupNames<Values extends PropertyKey> = KeyToString<Values> | Extract<Values, symbol>;
+
+/**
+Collects matching items from each block in order.
+*/
+type CollectGroupBlocks<Blocks extends object[][], Key extends PropertyKey, Group extends PropertyKey, Result extends object[] = []> =
+	Blocks extends [infer Block extends object[], ...infer Rest extends object[][]]
+		? [GroupNames<Group>] extends [GroupNames<GroupKeyValues<Block[number], Key>>]
+			? CollectGroup<Block, Key, Group> extends infer Members extends object[]
+				? CollectGroupBlocks<Rest, Key, Group, [...Result, ...Members]>
+				: never
+			: CollectGroupBlocks<Rest, Key, Group, Result>
+		: Result;
 
 /**
 Reads the selected property on each item before combining the group values.

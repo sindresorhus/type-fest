@@ -148,8 +148,34 @@ expectTypeOf<ArrayGroupBy<WideRows, 'kind'>>().toBe<{
 	middle: Readonly<MiddleRows>;
 }>();
 
+// Grouping a wide route table keeps every version in its original order.
+type VersionedRoute<Index extends string, Version extends string> = {readonly route: `/handler/${Index}`; readonly version: Version};
+type RoutePositions = TupleOf<360>;
+type RouteBatch<Version extends string, Positions = RoutePositions> = {
+	[Index in keyof Positions]: Index extends `${number}` ? VersionedRoute<Index, Version> : never;
+};
+type VersionedRoutes = readonly [...RouteBatch<'before'>, ...RouteBatch<'after'>];
+type VersionedRouteGroups = {
+	[Index in keyof RoutePositions & `${number}` as `/handler/${Index}`]: readonly [VersionedRoute<Index, 'before'>, VersionedRoute<Index, 'after'>];
+};
+expectTypeOf<ArrayGroupBy<VersionedRoutes, 'route'>>().toBe<VersionedRouteGroups>();
+
+// Symbol and string enum groups can continue after a block with unrelated items.
+type AliasGap = TupleOf<96, {kind: 'other'}>;
+type SeparatedGroups = readonly [{kind: Kind.First}, {kind: typeof identifier; value: 1}, ...AliasGap, {kind: 'first'}, {kind: typeof identifier; value: 2}];
+expectTypeOf<ArrayGroupBy<SeparatedGroups, 'kind'>>().toBe<{
+	first: readonly [{kind: Kind.First}, {kind: 'first'}];
+	other: Readonly<AliasGap>;
+	[identifier]: readonly [{kind: typeof identifier; value: 1}, {kind: typeof identifier; value: 2}];
+}>();
+
 function rejectWideGenericGroup<Group extends PropertyKey>(groups: ArrayGroupBy<readonly [{kind: string}, ...TupleOf<60, {kind: 'fixed'}>, {kind: Group}], 'kind'>): never {
 	return groups;
+}
+
+type GenericRows<Value> = readonly [{kind: 'target'; value: Value}, ...TupleOf<64, {kind: 'other'}>, {kind: 'target'; value: Value}];
+function _readWideGenericGroup<Value>(groups: ArrayGroupBy<GenericRows<Value>, 'kind'>): Value {
+	return groups.target[1].value;
 }
 
 // Assignability and access.
@@ -162,3 +188,15 @@ expectTypeOf(groups.POST[0].path).toBe<'/users'>();
 const _missingGroup: unknown = groups.PUT;
 // @ts-expect-error The `POST` group has only one route.
 const _missingRoute: unknown = groups.POST[1];
+
+// A wide valid tuple is checked through its last row and keeps the original grouped payloads.
+type UserRow = {name: 'user'; value: 'sample'};
+type UserRows = TupleOf<1050, UserRow>;
+expectTypeOf<ArrayGroupBy<readonly [...UserRows, {name: 'system'; value: 'other'}], 'name'>>()
+	.toBe<{user: Readonly<UserRows>; system: readonly [{name: 'system'; value: 'other'}]}>();
+expectTypeOf<ArrayGroupBy<readonly [...UserRows, {name: 'user' | 'system'}], 'name'>>().toBe<never>();
+
+// One normalized group keeps the whole tuple, including distinct payloads and numeric aliases.
+type IndexedGroup = readonly [{kind: '0'; first: true}, ...TupleOf<504, {kind: 0; middle: number}>, {kind: '0'; last: true}];
+expectTypeOf<ArrayGroupBy<IndexedGroup, 'kind'>>().toBe<{0: IndexedGroup}>();
+expectTypeOf<ArrayGroupBy<[...IndexedGroup], 'kind'>>().toBe<{0: [...IndexedGroup]}>();
