@@ -139,6 +139,13 @@ expectTypeOf<Join<TupleOf<200, 'a'>, '.'>>().toBe<`${StringRepeat<'a.', 199>}a`>
 expectTypeOf<Join<readonly [...segments: TupleOf<998, 'a'>, tail: 'b'], '.'>>().toBe<`${StringRepeat<'a.', 998>}b`>();
 expectTypeOf<Join<[...TupleOf<200, 'a'>, ...string[]], '.'>>().toBe<`${StringRepeat<'a.', 199>}a` | `${StringRepeat<'a.', 200>}${string}`>();
 
+// A wide fixed row retains its boundaries and uses one delimiter throughout.
+type WideRow = readonly ['id', ...TupleOf<1200, 'value'>, 3];
+expectTypeOf<Join<WideRow, ':' | ','>>()
+	.toBe<`id:${StringRepeat<'value:', 1200>}3` | `id,${StringRepeat<'value,', 1200>}3`>();
+
+expectTypeOf<Join<WideRow | readonly ['empty'], ':'>>().toBe<`id:${StringRepeat<'value:', 1200>}3` | 'empty'>();
+
 // A long required suffix is handled as efficiently as a long prefix.
 type LongJoinedPrefix = `${StringRepeat<'a.', 199>}a`;
 type LongJoinedSuffix = `${StringRepeat<'b.', 199>}b`;
@@ -240,3 +247,25 @@ expectTypeOf<Join<never[], '- '>>().toBe<''>();
 expectTypeOf<Join<readonly [1, ...never[]], '- '>>().toBe<'1'>();
 expectTypeOf<Join<readonly [...never[], 2], '- '>>().toBe<'2'>();
 expectTypeOf<Join<readonly [1, ...never[], 2], '-' | '.'>>().toBe<'1-2' | '1.2'>();
+
+// Wide variadic sides need to preserve the same separators for the empty and nonempty rest cases.
+type RepeatedBody = TupleOf<1100, 'body'>;
+type JoinedPrefix = StringRepeat<'body/', 1100>;
+type JoinedSuffix = StringRepeat<'/body', 1100>;
+expectTypeOf<Join<readonly ['first', ...RepeatedBody, ...string[], 'last'], '/'>>()
+	.toBe<`first/${JoinedPrefix}last` | `first/${JoinedPrefix}${string}/last`>();
+expectTypeOf<Join<readonly ['first', ...string[], ...RepeatedBody, 'last'], '/'>>()
+	.toBe<`first${JoinedSuffix}/last` | `first/${string}${JoinedSuffix}/last`>();
+expectTypeOf<Join<readonly [...RepeatedBody, null, ...never[], null], '/'>>().toBe<`${JoinedPrefix}/`>();
+
+// A wide required prefix does not exhaust the traversal budget of a short optional suffix.
+type ReportBody = TupleOf<1050, 'a'>;
+type JoinedReport = StringRepeat<'a', 1050>;
+expectTypeOf<Join<readonly [...body: ReportBody, tail?: 'tail'], ''>>().toBe<JoinedReport | `${JoinedReport}tail`>();
+type DottedReport = `1${StringRepeat<'.a', 1050>}`;
+expectTypeOf<Join<readonly [tag: 1, ...body: ReportBody, tail?: 'tail'], '' | '.'>>()
+	.toBe<`1${JoinedReport}` | `1${JoinedReport}tail` | DottedReport | `${DottedReport}.` | `${DottedReport}.tail`>();
+
+// The optional position can be absent, present, or a hole before more items.
+expectTypeOf<Join<readonly [tag: 1, ...body: ReportBody, tail?: 'tail', ...details: string[]], '.'>>()
+	.toBe<DottedReport | `${DottedReport}.` | `${DottedReport}.tail` | `${DottedReport}..${string}` | `${DottedReport}.tail.${string}`>();

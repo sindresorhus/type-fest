@@ -1,6 +1,10 @@
+import type {ArrayChunk} from './array-chunk.d.ts';
 import type {UnwrapBrandedPrimitive} from './unwrap-branded-primitive.d.ts';
+import type {SplitLeadingRequiredChunks} from './internal/array.d.ts';
 import type {NonNegativeIntegerSum} from './internal/numeric.d.ts';
 import type {JoinableItem} from './internal/string.d.ts';
+import type {_SplitOnRestElement} from './split-on-rest-element.d.ts';
+import type {TupleOf} from './tuple-of.d.ts';
 
 // `null` and `undefined` are treated uniquely in the built-in join method, in a way that differs from the default `toString` that would result in the type `${undefined}`. That's why we need to handle it specifically with this helper.
 // @see https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/join#description
@@ -63,19 +67,82 @@ export type Join<
 > = Delimiter extends unknown
 	// Select one delimiter for the whole recursion, so a union cannot mix separators in the result.
 	? (Delimiter extends object ? UnwrapBrandedPrimitive<Delimiter> : Delimiter) extends infer Separator extends string
-		// Walk short tuples directly to avoid the cost of checking their shape.
-		? '5' extends keyof Items
-			? number extends Items['length']
-				? JoinHelper<Items, Separator>
-				: Items extends readonly [...infer Elements extends JoinableItem[]]
-					// Use direct indexing only when the inferred required tuple reconstructs the input.
-					? Elements extends readonly [...JoinableItem[], JoinableItem] & Items
-						? JoinFixed<Elements, Separator>
-						: JoinHelper<Items, Separator>
-					: JoinHelper<Items, Separator>
-			: JoinHelper<Items, Separator>
+		? JoinItems<Items, Separator>
 		: never
 	: never;
+
+// Distribute before selecting a traversal so a short union member cannot hide a wide tuple.
+type JoinItems<Items extends readonly JoinableItem[], Delimiter extends string> = Items extends unknown
+	? number extends Items['length']
+		? JoinVariableLength<Items, Delimiter>
+		// Walk short tuples directly to avoid the cost of checking their shape.
+		: '5' extends keyof Items
+			? Items extends readonly [...infer Elements extends JoinableItem[]]
+				// Use direct indexing only when the inferred required tuple reconstructs the input.
+				? Elements extends readonly [...JoinableItem[], JoinableItem] & Items
+					? '989' extends keyof Elements ? JoinWideTuple<Elements, Delimiter> : JoinFixed<Elements, Delimiter>
+					: '989' extends keyof Items ? JoinWidePrefix<Items, Delimiter> : JoinHelper<Items, Delimiter>
+				: JoinHelper<Items, Delimiter>
+			: JoinHelper<Items, Delimiter>
+	: never;
+
+// A wide fixed side has its own traversal budget, so split it off before joining.
+type JoinVariableLength<Items extends readonly JoinableItem[], Delimiter extends string> = '989' extends keyof Items
+	? JoinWideRest<Items, Delimiter>
+	: Items extends readonly [...JoinableItem[], ...TupleOf<990, JoinableItem>]
+		? JoinWideRest<Items, Delimiter>
+		: JoinHelper<Items, Delimiter>;
+
+type JoinWideRest<Items extends readonly JoinableItem[], Delimiter extends string> = [...Items] extends Items
+	? _SplitOnRestElement<Items, {preserveOptionalModifier: true}> extends [
+		infer Prefix extends JoinableItem[],
+		infer Rest extends JoinableItem[],
+		infer Suffix extends JoinableItem[],
+	]
+		? Prefix extends Required<Prefix>
+			? JoinRequiredSides<Prefix, Rest, Suffix, Delimiter>
+			: JoinWidePrefix<Items, Delimiter>
+		: never
+	: JoinHelper<Items, Delimiter>;
+
+// Join the required prefix separately, then use the optional traversal for its remaining positions.
+type JoinWidePrefix<Items extends readonly JoinableItem[], Delimiter extends string> = SplitLeadingRequiredChunks<Items> extends [
+	infer Prefix extends JoinableItem[],
+	infer Tail extends readonly JoinableItem[],
+]
+	? Prefix extends []
+		? JoinHelper<Items, Delimiter>
+		: JoinItems<Prefix, Delimiter> extends infer Joined extends string
+			// An optional tail may be empty or may start with a hole. Only a present tail has a separator.
+			? `${Joined}${Delimiter}${JoinHelper<Tail, Delimiter>}` | ([] extends Tail ? Joined : never)
+			: never
+	: never;
+
+// An empty rest needs a separator only when both fixed sides have at least one item, even if they join to the empty string.
+type JoinRequiredSides<
+	Prefix extends JoinableItem[],
+	Rest extends JoinableItem[],
+	Suffix extends JoinableItem[],
+	Delimiter extends string,
+	Before extends string = JoinItems<Prefix, Delimiter>,
+	After extends string = JoinItems<Suffix, Delimiter>,
+> = `${Before}${Prefix extends [] ? '' : Suffix extends [] ? '' : Delimiter}${After}`
+	| (Rest extends never[] ? never : `${Before}${Prefix extends [] ? '' : Delimiter}${string}${Suffix extends [] ? '' : Delimiter}${After}`);
+
+// Join short chunks in order to keep the indexed traversal within the compiler's recursion budget.
+type JoinWideTuple<Items extends readonly JoinableItem[], Delimiter extends string> =
+	ArrayChunk<Items, 50> extends infer Chunks extends ReadonlyArray<readonly JoinableItem[]>
+		? JoinChunks<Chunks, Delimiter>
+		: never;
+
+type JoinChunks<Chunks extends ReadonlyArray<readonly JoinableItem[]>, Delimiter extends string, Result extends string = ''> =
+	Chunks extends readonly [infer First extends readonly JoinableItem[], ...infer Rest extends ReadonlyArray<readonly JoinableItem[]>]
+		? JoinFixed<First, Delimiter> extends infer Joined extends string
+			? Rest extends readonly []
+				? `${Result}${Joined}`
+				: JoinChunks<Rest, Delimiter, `${Result}${Joined}${Delimiter}`>
+			: never
+		: Result;
 
 // Keep the tuple intact and read one position at a time instead of inferring a new tail on every step.
 type JoinFixed<
