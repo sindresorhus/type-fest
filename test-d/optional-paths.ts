@@ -1,5 +1,5 @@
 import {expectTypeOf} from 'nz';
-import type {OmitDeep, OptionalPaths, Paths, PickDeep, UnknownCollection} from '../index.d.ts';
+import type {DigitCharacter, OmitDeep, OptionalPaths, Paths, PickDeep, UnknownCollection} from '../index.d.ts';
 import type {NonRecursiveType} from '../source/internal/type.d.ts';
 import type {UnknownArray} from '../source/unknown-array.d.ts';
 
@@ -230,3 +230,8 @@ expectTypeOf<RequiredOnlyPaths<NumericKeys>>().toBe<1 | '1'>();
 type AnnotatedWeakMap = WeakMap<symbol, number> & {metadata?: {hidden?: string}};
 expectTypeOf<OptionalPaths<{cache?: AnnotatedWeakMap}>>().toBe<'cache'>();
 expectTypeOf<OptionalPaths<{cache: AnnotatedWeakMap | {value?: number}}>>().toBe<'cache.value'>();
+
+// A wide named route table keeps optional paths and drops required ones.
+type OptionalRouteName = `route-${DigitCharacter}${DigitCharacter}`;
+type OptionalRouteTable = {[Key in OptionalRouteName]: {response: {readonly field?: Key; required: Key}}};
+expectTypeOf<OptionalPaths<OptionalRouteTable>>().toBe<`${OptionalRouteName}.response.field`>();

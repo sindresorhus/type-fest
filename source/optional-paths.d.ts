@@ -2,7 +2,6 @@ import type {UnknownCollection} from './unknown-collection.d.ts';
 import type {NonRecursiveType} from './internal/type.d.ts';
 import type {ApplyDefaultOptions} from './apply-default-options.d.ts';
 import type {IsAny} from './is-any.d.ts';
-import type {IsOptionalKeyOf} from './is-optional-key-of.d.ts';
 import type {GreaterThan} from './greater-than.d.ts';
 import type {Sum} from './sum.d.ts';
 import type {UnknownArray} from './unknown-array.d.ts';
@@ -111,9 +110,9 @@ type _OptionalPaths<BaseType, Options extends Required<OptionalPathsOptions>, Cu
 type ComputeOptionalPaths<BaseType extends object, Options extends Required<OptionalPathsOptions>, CurrentDepth extends number> = {
 	[Key in keyof BaseType]-?:
 		// Only string paths are produced, not number keys like `Paths` does, so the result can always be passed to `PickDeep` and `OmitDeep`.
-		| (IsOptionalKeyOf<BaseType, Key> extends true
-			? `${Key & (string | number)}`
-			: never)
+		| (BaseType extends Record<Key, unknown>
+			? never
+			: `${Key & (string | number)}`)
 		// Add the prefix after recursion so TypeScript can reuse paths for the same type at the same depth.
 		| (GreaterThan<Options['maxRecursionDepth'], CurrentDepth> extends true // Limit the depth to prevent infinite recursion.
 			? `${Key & (string | number)}.${_OptionalPaths<BaseType[Key], Options, Sum<CurrentDepth, 1>> & string}`
