@@ -61,8 +61,9 @@ export type ArrayTail<TArray extends UnknownArray> = IfNotAnyOrNever<TArray, {
 }>;
 
 type _ArrayTail<TArray extends UnknownArray> = '0' extends keyof TArray
-	? TArray extends readonly [unknown?, ...infer Tail]
-		? Tail
+	// Infer the underlying tuple separately from metadata so the tail retains its declared elements.
+	? TArray extends (infer Underlying extends UnknownArray) & Pick<TArray, Exclude<keyof TArray, keyof unknown[] | `${number}`>>
+		? Underlying extends readonly [unknown?, ...infer Tail] ? Tail : []
 		: []
 	: TArray extends readonly []
 		? []

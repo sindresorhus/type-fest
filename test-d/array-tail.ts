@@ -1,5 +1,5 @@
 import {expectTypeOf} from 'nz';
-import type {ArrayTail} from '../index.d.ts';
+import type {ArrayTail, Tagged} from '../index.d.ts';
 
 declare const getArrayTail: <T extends readonly unknown[]>(array: T) => ArrayTail<T>;
 
@@ -98,3 +98,12 @@ expectTypeOf(mutableTailWithReadonlyElement).toBe<[readonly string[]]>();
 mutableTailWithReadonlyElement[0] = ['replacement'];
 // @ts-expect-error A mutable outer result does not make its nested array mutable.
 mutableTailWithReadonlyElement[0][0] = 'updated';
+
+// Metadata does not widen or change the positions of a tuple tail.
+expectTypeOf<ArrayTail<Tagged<readonly [name: string, count: number], 'Row'>>>().toBe<readonly [count: number]>();
+expectTypeOf<ArrayTail<[name: string, ...rest: boolean[]] & {label: string}>>().toBe<boolean[]>();
+expectTypeOf<ArrayTail<readonly [name: string, count?: number | undefined, ...rest: boolean[]] & {readonly label: string}>>().toBe<readonly [count?: number | undefined, ...rest: boolean[]]>();
+
+function _readBrandedTail<Value>(tail: ArrayTail<Tagged<readonly [name: string, value: Value], 'Row'>>): Value {
+	return tail[0];
+}
