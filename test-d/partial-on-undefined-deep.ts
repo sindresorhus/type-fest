@@ -170,6 +170,14 @@ expectTypeOf(recursiveChildren).toBeAssignableTo<OptionalRecursiveConfig>();
 expectTypeOf<boolean>().not.toBeAssignableTo<PartialOnUndefinedDeep<RecursiveConfig, {recurseIntoArrays: true}>>();
 expectTypeOf<{value: [boolean]}>().not.toBeAssignableTo<PartialOnUndefinedDeep<RecursiveConfig, {recurseIntoArrays: true}>>();
 
+type LinkedNode = {
+	id: string;
+	next: LinkedNode | null;
+};
+
+declare const linkedNode: PartialOnUndefinedDeep<LinkedNode>;
+expectTypeOf(linkedNode.next?.id).toBe<string | undefined>();
+
 // Array recursion is the default, and turning it off keeps the array as is, even when the array refers back to the input union.
 expectTypeOf<PartialOnUndefinedDeep<RecursiveConfig>>().toBe<OptionalRecursiveConfig>();
 type ShallowRecursiveConfig = PartialOnUndefinedDeep<RecursiveConfig, {recurseIntoArrays: false}>;

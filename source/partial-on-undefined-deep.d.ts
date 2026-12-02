@@ -1,7 +1,6 @@
-import type {NonRecursiveType, SimplifyObject} from './internal/index.d.ts';
+import type {NonRecursiveType} from './internal/type.d.ts';
+import type {PartialOnUndefinedObject} from './internal/partial-on-undefined-object.d.ts';
 import type {ApplyDefaultOptions} from './apply-default-options.d.ts';
-import type {IsUnknown} from './is-unknown.d.ts';
-import type {OmitIndexSignature} from './omit-index-signature.d.ts';
 import type {PartialOnUndefined} from './partial-on-undefined.d.ts'; // For `@link`
 
 /**
@@ -79,13 +78,6 @@ const exactShape: PartialOnUndefinedDeep<Shape, {recurseIntoArrays: false}> = {
 export type PartialOnUndefinedDeep<T, Options extends PartialOnUndefinedDeepOptions = {}> =
 	PartialOnUndefinedDeepValue<T, ApplyDefaultOptions<PartialOnUndefinedDeepOptions, DefaultPartialOnUndefinedDeepOptions, Options>>;
 
-// The value dispatcher has already checked that this is an object.
-type _PartialOnUndefinedDeep<T, Options extends Required<PartialOnUndefinedDeepOptions>> =
-	{[KeyType in keyof T as undefined extends T[KeyType] ? IsUnknown<T[KeyType]> extends true ? never : KeyType : never]?: PartialOnUndefinedDeepValue<T[KeyType], Options>} extends infer U // Make a partial type with all value types accepting undefined (and set them optional)
-		// The transformed parts can be intersected directly; a merge's equality comparison eagerly expands recursive values.
-		? SimplifyObject<{[KeyType in keyof T as KeyType extends keyof OmitIndexSignature<U> ? never : KeyType]: PartialOnUndefinedDeepValue<T[KeyType], Options>} & U> // Join all remaining keys not treated in U
-		: never; // Should not happen
-
 /**
 Utility type to get the value type by key and recursively call `PartialOnUndefinedDeep` to transform sub-objects.
 */
@@ -113,7 +105,7 @@ type PartialOnUndefinedDeepValue<T, Options extends Required<PartialOnUndefinedD
 							: T extends WeakSet<infer ItemType extends WeakKey>
 								? WeakSet<PartialOnUndefinedDeepValue<ItemType, Options>>
 								: T extends Record<any, any> | undefined
-									? _PartialOnUndefinedDeep<T, Options>
+									? PartialOnUndefinedObject<T, {[Key in keyof T]: PartialOnUndefinedDeepValue<T[Key], Options>}>
 									: unknown;
 
 export {};

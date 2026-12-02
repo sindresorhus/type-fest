@@ -1,7 +1,6 @@
 import type {UnknownCollection} from './unknown-collection.d.ts';
-import type {NonRecursiveType, SimplifyObject} from './internal/index.d.ts';
-import type {IsUnknown} from './is-unknown.d.ts';
-import type {OmitIndexSignature} from './omit-index-signature.d.ts';
+import type {NonRecursiveType} from './internal/type.d.ts';
+import type {PartialOnUndefinedObject} from './internal/partial-on-undefined-object.d.ts';
 import type {PartialOnUndefinedDeep} from './partial-on-undefined-deep.d.ts'; // For `@link`
 
 /**
@@ -60,14 +59,5 @@ export type PartialOnUndefined<Type> =
 		: Type extends object
 			? PartialOnUndefinedObject<Type>
 			: Type;
-
-/**
-Transforms the top-level properties of an object type, keeping every value type as is.
-*/
-type PartialOnUndefinedObject<Type extends object> =
-	{[Key in keyof Type as undefined extends Type[Key] ? IsUnknown<Type[Key]> extends true ? never : Key : never]?: Type[Key]} extends infer OptionalProperties
-		// Join the optional properties with the remaining keys.
-		? SimplifyObject<{[Key in keyof Type as Key extends keyof OmitIndexSignature<OptionalProperties> ? never : Key]: Type[Key]} & OptionalProperties>
-		: never; // Should not happen
 
 export {};

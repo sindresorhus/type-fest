@@ -250,3 +250,22 @@ optionalFormatter.toString = () => 'changed';
 type AnnotatedMap = ReadonlyMap<string, number> & {readonly label: string | undefined};
 expectTypeOf<PartialOnUndefined<AnnotatedMap>>().toBe<AnnotatedMap>();
 expectTypeOf<PartialOnUndefined<AnnotatedMap | {value: string | undefined}>>().toBe<AnnotatedMap | {value?: string | undefined}>();
+
+// A projection with no optionalizable property keeps its nominal type.
+declare class StableConnection {
+	protected readonly identity: symbol;
+	readonly host: string;
+}
+
+expectTypeOf<PartialOnUndefined<StableConnection>>().toBe<StableConnection>();
+
+// A structural interface with no optionalizable keys still becomes an object type.
+expectTypeOf<PartialOnUndefined<Math>>().toBeAssignableTo<Record<string, unknown>>();
+
+declare class ConnectionToken {
+	protected readonly identity: symbol;
+}
+
+// Deep projection keeps the opaque token while transforming a sibling object.
+expectTypeOf<PartialOnUndefinedDeep<{token: ConnectionToken; settings: {readonly retry: number | undefined}}>>()
+	.toBe<{token: ConnectionToken; settings: {readonly retry?: number | undefined}}>();
