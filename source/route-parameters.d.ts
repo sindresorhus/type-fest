@@ -32,15 +32,15 @@ type FinishParameter<Segment extends string, Name extends string> =
 Read named parameters and literal text in a flat segment. Unsupported syntax returns `never` so the entire pattern can fall back.
 */
 type SegmentParameters<Segment extends string> =
-	Segment extends `:${infer FirstCharacter}${infer Rest}`
-		? FirstCharacter extends LowercaseLetter | UppercaseLetter | '$' | '_'
-			? ScanParameterName<Rest, FirstCharacter>
-			: never
-		: Segment extends `${infer Character}${infer Rest}`
-			? Character extends ':' | '?' | '*' | '+' | '(' | '{' | '}' | '\\' | '#'
-				? never
-				: SegmentParameters<Rest>
-			: {};
+	Segment extends `${infer Prefix}:${infer Parameter}`
+		? Prefix extends `${string}${UnsupportedLiteralCharacter}${string}`
+			? never
+			: Parameter extends `${infer FirstCharacter extends LowercaseLetter | UppercaseLetter | '$' | '_'}${infer Rest}`
+				? ScanParameterName<Rest, FirstCharacter>
+				: never
+		: Segment extends `${string}${UnsupportedLiteralCharacter}${string}` ? never : {};
+
+type UnsupportedLiteralCharacter = '?' | '*' | '+' | '(' | '{' | '}' | '\\' | '#';
 
 /**
 Collect parameters from slash-separated segments. An unsupported segment makes the whole result `never`, rather than retaining partially extracted parameters.

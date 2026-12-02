@@ -1,5 +1,5 @@
 import {expectTypeOf} from 'nz';
-import type {AsciiPunctuationCharacter, LiteralUnion, Opaque, RouteParameters, Tagged, WhitespaceCharacter} from '../index.d.ts';
+import type {AsciiPunctuationCharacter, LiteralUnion, Opaque, RouteParameters, StringRepeat, Tagged, WhitespaceCharacter} from '../index.d.ts';
 
 // Named parameters can occupy whole path segments or appear alongside literal text.
 expectTypeOf<RouteParameters<'/users/:id'>>().toBe<{id: string}>();
@@ -241,3 +241,10 @@ expectTypeOf<RouteParameters<Tagged<'/:file.:ext?', 'Route'>>>().toBe<{file: str
 expectTypeOf<RouteParameters<Opaque<'/:from-:to+', 'Route'>>>().toBe<{from: string; to: string}>();
 expectTypeOf<RouteParameters<'/:file.:ext' | '/:id#fragment'>>()
 	.toBe<Record<string, string | undefined> | {file: string; ext: string}>();
+
+// A literal prefix can be longer than a character-by-character scan can handle.
+type LongAssetName = StringRepeat<'literal-', 140>;
+expectTypeOf<RouteParameters<`/assets/${LongAssetName}-v:id.png/:size?`>>().toBe<{id: string; size?: string | undefined}>();
+expectTypeOf<RouteParameters<`/assets/${LongAssetName}/:file`>>().toBe<{file: string}>();
+expectTypeOf<RouteParameters<`/assets/${LongAssetName}#:file`>>().toBe<Record<string, string | undefined>>();
+expectTypeOf<RouteParameters<`/assets/${LongAssetName}:1invalid/:file`>>().toBe<Record<string, string | undefined>>();
