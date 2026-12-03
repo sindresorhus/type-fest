@@ -194,3 +194,8 @@ expectTypeOf<Subtract<4 | 5, 4 | 5>>().toBe<-1 | 0 | 1>();
 expectTypeOf<Subtract<5, -2 | 2 | 5>>().toBe<0 | 3 | 7>();
 expectTypeOf<Subtract<-4 | 4, Tagged<-4 | 4, 'Offset'>>>().toBe<-8 | 0 | 8>();
 expectTypeOf<Subtract<PositiveInfinity, 2 | NegativeInfinity>>().toBe<PositiveInfinity>();
+
+// A fractional member does not participate, including when subtracting it from zero.
+expectTypeOf<Subtract<10 | 10.5, 3 | 3.25>>().toBe<7>();
+expectTypeOf<Subtract<0, 0.25 | 2>>().toBe<-2>();
+expectTypeOf<Subtract<1 | 1.5, 0 | -0.25>>().toBe<1>();

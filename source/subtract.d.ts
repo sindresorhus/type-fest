@@ -6,7 +6,7 @@ Returns the difference between two numbers.
 
 Note:
 - The result is exact while A and B are within `Number.MAX_SAFE_INTEGER`. A larger number is already rounded, so the result can then be `number` or a literal that differs from what JavaScript computes.
-- A or B must be written without a decimal point or exponent. Such a value resolves to `never` rather than a silently truncated whole number. A union that mixes both kinds is not caught.
+- Decimal fractions and exponent notation resolve to `never`. If an operand is a union, only its supported members contribute to the result.
 
 @example
 ```

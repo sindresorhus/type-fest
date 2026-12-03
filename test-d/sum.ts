@@ -215,3 +215,11 @@ expectTypeOf<Sum<-4 | 2, -3 | 4>>().toBe<-7 | -1 | 0 | 6>();
 expectTypeOf<Sum<2 | -5, 1 | -4>>().toBe<-9 | -4 | -2 | 3>();
 expectTypeOf<Sum<Tagged<-213, 'Offset'>, Tagged<208, 'Offset'>>>().toBe<-5>();
 expectTypeOf<Sum<208, -213>>().toBe<-5>();
+
+// Only whole-number operand pairs reach the arithmetic.
+expectTypeOf<Sum<1 | 1.5, 2>>().toBe<3>();
+expectTypeOf<Sum<3, -0.5 | -1>>().toBe<2>();
+expectTypeOf<Sum<Tagged<-2 | 4.5, 'Amount'>, 3 | 0.125>>().toBe<1>();
+expectTypeOf<Sum<0.25 | 4, PositiveInfinity>>().toBe<PositiveInfinity>();
+expectTypeOf<Sum<0 | 1e-7, 2 | 1e21>>().toBe<2>();
+expectTypeOf<Sum<1 | 2, 0.5 | 1.5>>().toBe<never>();

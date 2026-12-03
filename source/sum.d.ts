@@ -11,7 +11,7 @@ Returns the sum of two numbers.
 
 Note:
 - The result is exact while A and B are within `Number.MAX_SAFE_INTEGER`. A larger number is already rounded, so the result can then be `number` or a literal that differs from what JavaScript computes.
-- A or B must be written without a decimal point or exponent. Such a value resolves to `never` rather than a silently truncated whole number. A union that mixes both kinds is not caught.
+- Decimal fractions and exponent notation resolve to `never`. If an operand is a union, only its supported members contribute to the result.
 
 @example
 ```
@@ -39,19 +39,17 @@ type F = Sum<999_999, 1>;
 @category Numeric
 */
 export type Sum<A extends number, B extends number> =
-	SumImplementation<_UnwrapIfBranded<A>, _UnwrapIfBranded<B>>;
+	SumPairs<ParseSumOperand<_UnwrapIfBranded<A>>, ParseSumOperand<_UnwrapIfBranded<B>>>;
 
-// Normalize operands once before validating their digits and computing the result.
-type SumImplementation<A extends number, B extends number> =
-	// A decimal fraction or exponent notation is not supported, so the result is `never` rather than a silently truncated whole number.
-	`${A}|${B}` extends `${string}${'.' | 'e'}${string}` ? never
-		// Every pair must reach the infinity checks independently, including opposite infinities.
-		: A extends unknown
-			? B extends unknown
-				// Read an enum member as its plain literal, so the shortcuts in `_Sum` do not return the member itself.
-				? _Sum<StringToNumber<`${A}`>, StringToNumber<`${B}`>>
-				: never
-			: never;
+// Validate separately so an unsupported union member never reaches the digit arithmetic. Convert enum members to their literal values for the shortcuts in `_Sum`.
+type ParseSumOperand<Value extends number> = Value extends unknown
+	? `${Value}` extends `${string}${'.' | 'e'}${string}` ? never : StringToNumber<`${Value}`>
+	: never;
+
+// Every pair must reach the infinity checks independently, including opposite infinities.
+type SumPairs<A extends number, B extends number> = A extends unknown
+	? B extends unknown ? _Sum<A, B> : never
+	: never;
 
 type _Sum<A extends number, B extends number> =
 	// Match the widened number by its printed type, because numeric enum members also accept `number`.
