@@ -565,3 +565,8 @@ expectTypeOf<InferSchema<{id: 1}>>().toBe<'other'>();
 expectTypeOf<InferSchema<any>>().toBe<'other'>();
 expectTypeOf<InferSchema<unknown>>().toBe<'other'>();
 expectTypeOf<InferSchema<never>>().toBe<'other'>();
+
+// A property whose declared type is undefined still has a schema leaf.
+expectTypeOf<Schema<{readonly flag?: undefined; impossible?: never; options?: {id: number} | undefined}, 'rule'>>()
+	.toBe<{readonly flag?: 'rule'; impossible?: never; options?: {id: 'rule'}}>();
+expectTypeOf<Schema<readonly [message?: undefined, impossible?: never], 'rule'>>().toBe<readonly [message?: 'rule', impossible?: never]>();

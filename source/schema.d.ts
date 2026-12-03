@@ -121,7 +121,12 @@ Recursively transforms the value of each property in objects and arrays.
 type SchemaHelper<Type, Value, Options extends Required<SchemaOptions>> = {
 	// `_Schema` already handles broad inputs, so only each mapped property's optionality remains to check.
 	[Key in keyof Type]: _Schema<
-		Type extends Record<Key, Type[Key]> ? Type[Key] : Exclude<Type[Key], undefined>, // Remove `| undefined` when accessing optional properties
+		Type extends Record<Key, Type[Key]>
+			? Type[Key]
+			// An optional property can declare `undefined` as its only value. Read that declaration to tell it apart from `never`.
+			: Type[Key] extends undefined
+				? Required<Pick<Type, Key>>[Key]
+				: Exclude<Type[Key], undefined>, // Remove `| undefined` when accessing optional properties
 		Value,
 		Options>
 } & {};
