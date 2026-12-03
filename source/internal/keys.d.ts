@@ -101,6 +101,11 @@ export type KeysExcept<Type, Keys> = Type extends UnknownArray
 	: Exclude<keyof Type, KeySelector<Keys>>;
 
 /**
+Resolves numeric selectors to a named property, including the canonical alternate spelling. A covering index signature cannot hide the declared key.
+*/
+export type MatchingNamedNumericKeys<Type, Keys> = MatchingKeyOf<OmitIndexSignature<Type>, Extract<Keys, number | `${number}`>> & keyof Type;
+
+/**
 Returns the canonical numeric spelling of the mapped `Key` when the selector `Keys` names it, or `never`.
 
 A mapped type hands tuple elements over under their string form, so `'0'` must match a selector of `0`. Index signatures keep their own domains. Other numeric-looking names, such as `'01'`, stay distinct.

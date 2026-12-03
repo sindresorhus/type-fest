@@ -1,5 +1,5 @@
 import {expectTypeOf} from 'nz';
-import type {RequireExactlyOne, Simplify} from '../index.d.ts';
+import type {RequireAllOrNone, RequireAtLeastOne, RequireExactlyOne, RequireOneOrNone, Simplify} from '../index.d.ts';
 
 type SystemMessages = {
 	default: string;
@@ -237,3 +237,13 @@ type SymbolOrIndexChoice = RequireExactlyOne<{readonly 0?: string; [retainedSymb
 ({0: 'ready'}) satisfies SymbolOrIndexChoice;
 ({[retainedSymbol]: 1}) satisfies SymbolOrIndexChoice;
 expectTypeOf<{0: string; [retainedSymbol]: undefined}>().not.toBeAssignableTo<SymbolOrIndexChoice>();
+
+// A selector applies to each member's canonical numeric property, whatever its declaration spelling.
+type NumericChoice = {kind: 'string'; '0'?: string; fallback?: boolean} | {kind: 'number'; 0?: number; fallback?: boolean};
+expectTypeOf<{kind: 'number'; 0: number}>().toBeAssignableTo<RequireExactlyOne<NumericChoice, '0' | 'fallback'>>();
+expectTypeOf<{kind: 'string'; '0': string}>().toBeAssignableTo<RequireAtLeastOne<NumericChoice, 0 | 'fallback'>>();
+expectTypeOf<{kind: 'number'}>().toBeAssignableTo<RequireOneOrNone<NumericChoice, '0' | 'fallback'>>();
+expectTypeOf<{kind: 'number'; 0: number; fallback: true}>().not.toBeAssignableTo<RequireOneOrNone<NumericChoice, '0' | 'fallback'>>();
+expectTypeOf<{kind: 'number'; 0: number; fallback: true}>().not.toBeAssignableTo<RequireExactlyOne<NumericChoice, '0' | 'fallback'>>();
+expectTypeOf<{kind: 'number'; 0: number; fallback: true}>().toBeAssignableTo<RequireAllOrNone<NumericChoice, '0' | 'fallback'>>();
+expectTypeOf<{kind: 'number'; 0: number}>().not.toBeAssignableTo<RequireAllOrNone<NumericChoice, '0' | 'fallback'>>();
