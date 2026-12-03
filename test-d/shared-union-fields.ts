@@ -182,3 +182,18 @@ function _readIndexedValue<Value>(value: SharedUnionFields<{[key: string]: unkno
 type CollectionBranch = WeakSet<symbol> & {collectionLabel: string | undefined; readonly metadata?: boolean};
 expectTypeOf<SharedUnionFields<CollectionBranch | {collectionLabel: 1; left: true} | {collectionLabel: 2; right: true}>>()
 	.toBe<CollectionBranch | {collectionLabel: 1 | 2}>();
+
+// A numeric field and its canonical string spelling are shared.
+expectTypeOf<SharedUnionFields<{0: 'left'; extra: 1} | {'0': 'right'; other: 2}>>().toBe<{0: 'left' | 'right'}>();
+expectTypeOf<SharedUnionFields<{readonly 0?: 'left' | undefined} | {'0': 'right'}>>().toBe<{readonly 0?: 'left' | 'right' | undefined}>();
+expectTypeOf<SharedUnionFields<{0: 'left'} | {'00': 'right'}>>().toBe<{}>();
+
+// A named property stays precise when another member supplies it through a shared index signature.
+type IndexedWithNarrowMode = SharedUnionFields<
+	{[key: string]: string | boolean; readonly mode: 'left'} | {[key: string]: number}
+>;
+expectTypeOf<IndexedWithNarrowMode['mode']>().toBe<'left' | number>();
+expectTypeOf<IndexedWithNarrowMode['other']>().toBe<string | number | boolean>();
+declare const indexedWithNarrowMode: IndexedWithNarrowMode;
+// @ts-expect-error The named property is readonly in one member.
+indexedWithNarrowMode.mode = 'left';

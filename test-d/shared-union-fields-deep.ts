@@ -380,3 +380,14 @@ expectTypeOf<SharedUnionFieldsDeep<LeftCache | RightCache>>().toBe<LeftCache | R
 expectTypeOf<SharedUnionFieldsDeep<{cache: LeftCache} | {cache: RightCache}>>().toBe<{cache: LeftCache | RightCache}>();
 type WeakItems = WeakSet<{id: number}> | WeakSet<{id: string}>;
 expectTypeOf<SharedUnionFieldsDeep<{readonly cache?: WeakItems}>>().toBe<{readonly cache?: WeakItems}>();
+
+// Each nested level recognizes both spellings of a canonical numeric key.
+expectTypeOf<SharedUnionFieldsDeep<
+	{nested: {0: {left: 1; common: 'left'}}} | {nested: {'0': {right: 2; common: 'right'}}}
+>>().toBe<{nested: {0: {common: 'left' | 'right'}}}>();
+
+// The named property is transformed with its narrower value beside a shared index signature.
+type IndexedNestedMode = SharedUnionFieldsDeep<
+	{[key: string]: {common: string}; mode: {common: 'left'; local: 1}} | {[key: string]: {common: 'right'; remote: 2}}
+>;
+expectTypeOf<IndexedNestedMode['mode']>().toBe<{common: 'left' | 'right'}>();

@@ -1,15 +1,17 @@
 import type {UnknownCollection} from './unknown-collection.d.ts';
+import type {OmitIndexSignature} from './omit-index-signature.d.ts';
 import type {PickIndexSignature} from './pick-index-signature.d.ts';
 import type {NonRecursiveType, SimplifyObject} from './internal/index.d.ts';
 import type {ReadonlyKeysOf} from './readonly-keys-of.d.ts';
 import type {KeysOfUnion} from './keys-of-union.d.ts';
 import type {SharedUnionFields} from './shared-union-fields.d.ts';
 import type {ValueOf} from './value-of.d.ts'; // For `@link`
-import type {StringToNumber} from './string-to-number.d.ts';
-import type {IsNumericLiteral} from './is-numeric-literal.d.ts';
+import type {IsReadonlyProperty, KeyAliases, NormalizeNumericKeys} from './internal/object.d.ts';
 
 /**
 Create a type with all fields from a union of object types.
+
+If a named field has a value that conflicts with another member's index signature, a union member with that value is not assignable to the result. For example, `{mode: 'auto'}` is not assignable to `AllUnionFields<Record<string, number> | {mode: 'auto'}>` because the string index still requires numeric values.
 
 Use-cases:
 - You want a safe object type where each key exists in the union object.
@@ -101,17 +103,40 @@ export type AllUnionFields<Union> =
 		: never;
 
 // Shared fields already carry the combined modifiers. Only fields that some members lack need another pass.
-type IncludeObjectFields<Union, Keys = KeysOfUnion<Union>> =
-	[Keys, KeysOfUnion<PickIndexSignature<Union>>] extends [keyof Union, never]
+type IncludeObjectFields<
+	Union,
+	Keys = KeysOfUnion<Union>,
+	IndexKeys = KeysOfUnion<PickIndexSignature<Union>>,
+	ReadonlyKeys = ReadonlyKeysOf<Extract<Union, object>>,
+> =
+	[Keys, IndexKeys] extends [keyof Union, never]
 		? SharedUnionFields<Union>
 		: SimplifyObject<
 			// Include fields that are common in all union members.
 			SharedUnionFields<Union>
 			// Include readonly fields present in any union member.
-			& {readonly [Key in ReadonlyKeysOf<Extract<Union, object>>]?: FieldValue<Union, Key>}
+			& {readonly [Key in ReadonlyKeys & PropertyKey]?: FieldValue<Union, Key>}
 			// Include remaining fields that are neither common nor readonly.
-			& {[Key in Exclude<Keys, ReadonlyKeysOf<Extract<Union, object>> | keyof Union> & PropertyKey]?: FieldValue<Union, Key>}
+			& {[Key in Exclude<Keys, ReadonlyKeys | keyof Union> & PropertyKey]?: FieldValue<Union, Key>}
+			& ([IndexKeys] extends [never] ? unknown : NonSharedDeclaredFields<Union>)
 		>;
+
+/**
+Preserve named fields that disappeared from `KeysOfUnion` under an index signature and are not shared by every member.
+*/
+type NonSharedDeclaredFields<Union, Keys extends PropertyKey = Exclude<KeysOfUnion<OmitIndexSignature<Union>>, KeyAliases<keyof Union>>> =
+	{readonly [Key in Keys as true extends ReadonlyFieldInUnion<Union, Key> ? Key : never]?: DeclaredFieldValue<Union, Key>}
+	& {[Key in Keys as true extends ReadonlyFieldInUnion<Union, Key> ? never : Key]?: DeclaredFieldValue<Union, Key>};
+
+// Read the actual modifier of each contributor before an index signature can absorb a named key.
+type ReadonlyFieldInUnion<Union, Key extends PropertyKey> = Union extends unknown
+	? Key extends keyof Union ? IsReadonlyProperty<Union, Key> : false
+	: never;
+
+// Read declared values so an optional contributor does not make an explicit `undefined` valid by itself.
+type DeclaredFieldValue<Union, Key extends PropertyKey> = Union extends unknown
+	? Key extends keyof Union ? Required<Union>[Key] : never
+	: never;
 
 /**
 Get the values of the members that have the given key. Unlike `ValueOf`, a broad key, like `string`, reads only the members whose index signatures cover it and not the named properties it covers, so each index signature of the result keeps the values of its own index domain.
@@ -119,29 +144,6 @@ Get the values of the members that have the given key. Unlike `ValueOf`, a broad
 type FieldValue<Union, Key extends PropertyKey> =
 	Union extends unknown
 		? Key extends keyof Union ? Union[Key] : never
-		: never;
-
-/**
-Use an existing numeric key for its exact canonical string spelling, so merging cannot drop duplicate aliases. Leave other unions as is to preserve index signatures.
-*/
-type NormalizeNumericKeys<Union, AllKeys extends PropertyKey = KeysOfUnion<Union>> =
-	IsNumericLiteral<ExistingNumericKey<AllKeys, AllKeys>> extends true
-		? Union extends unknown
-			? {[Key in keyof Union as
-				ExistingNumericKey<Key, AllKeys> extends infer NumericKey extends number
-					? NumericKey | Exclude<Key, `${NumericKey}`>
-					: never
-				]: Union[Key]}
-			: never
-		: Union;
-
-/**
-Get the key in `AllKeys` that the numeric string spelling `Key` names. A `number` index signature covers every numeric key.
-*/
-type ExistingNumericKey<Key, AllKeys> =
-	StringToNumber<Extract<Key, `${number}`>> extends infer NumberKey
-		// Compare the string spellings, because `number` is assignable to a numeric enum.
-		? `${number}` extends `${AllKeys & number}` ? NumberKey : Extract<AllKeys, NumberKey>
 		: never;
 
 export {};

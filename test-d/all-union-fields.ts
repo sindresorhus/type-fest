@@ -454,3 +454,39 @@ type PrivateRoutes = {readonly [Name in RouteName]: {id: Name; private: true}};
 type PublicRoutes = {[Name in RouteName]: {id: Name; private: false}};
 expectTypeOf<AllUnionFields<PrivateRoutes | PublicRoutes>>()
 	.toBe<{readonly [Name in RouteName]: {id: Name; private: true} | {id: Name; private: false}}>();
+
+// A non-shared named field stays precise when another key is covered by a broad index.
+type IndexedVariantFields = AllUnionFields<
+	{[key: string]: unknown; count: number; readonly mode?: 'auto'; label?: string | undefined} | {other: true}
+>;
+expectTypeOf<IndexedVariantFields['count']>().toBe<number | undefined>();
+expectTypeOf<IndexedVariantFields['mode']>().toBe<'auto' | undefined>();
+expectTypeOf<IndexedVariantFields['label']>().toBe<string | undefined>();
+expectTypeOf<IndexedVariantFields['arbitrary']>().toBe<unknown>();
+expectTypeOf<{other: true; label: undefined}>().toBeAssignableTo<IndexedVariantFields>();
+expectTypeOf<{other: true; count: string}>().not.toBeAssignableTo<IndexedVariantFields>();
+expectTypeOf<{other: true; mode: undefined}>().not.toBeAssignableTo<IndexedVariantFields>();
+declare const indexedVariantFields: IndexedVariantFields;
+// @ts-expect-error The named property remains readonly.
+indexedVariantFields.mode = 'auto';
+
+type ReadonlyIndexedVariantFields = AllUnionFields<{readonly [key: number]: string; readonly 0: 'auto'} | {other: true}>;
+expectTypeOf<ReadonlyIndexedVariantFields[0]>().toBe<'auto' | undefined>();
+expectTypeOf<ReadonlyIndexedVariantFields[number]>().toBe<string | undefined>();
+declare const readonlyIndexedVariantFields: ReadonlyIndexedVariantFields;
+// @ts-expect-error Both the index signature and its narrower named field are readonly.
+readonlyIndexedVariantFields[0] = 'auto';
+
+// A declared writable field keeps its own modifier beside a readonly index.
+type WritableTitleFields = AllUnionFields<{readonly [key: string]: string; title: 'alpha'} | {other: 'beta'}>;
+declare const writableTitleFields: WritableTitleFields;
+expectTypeOf(writableTitleFields.title).toBe<'alpha' | undefined>();
+writableTitleFields.title = 'alpha';
+// @ts-expect-error Only the declared field is writable.
+writableTitleFields['unlisted'] = 'gamma';
+
+// A different member can still make a named field readonly through its index.
+type ReadonlyTitleFields = AllUnionFields<{title: 'alpha'} | {readonly [key: string]: string} | {other: 'beta'}>;
+declare const readonlyTitleFields: ReadonlyTitleFields;
+// @ts-expect-error The readonly index is the contributor in a different member.
+readonlyTitleFields.title = 'alpha';

@@ -2,6 +2,8 @@ import type {MatchingKey} from '../matching-key.d.ts';
 import type {IsEqual} from '../is-equal.d.ts';
 import type {IsAny} from '../is-any.d.ts';
 import type {Not} from '../not.d.ts';
+import type {IsNumericLiteral} from '../is-numeric-literal.d.ts';
+import type {KeysOfUnion} from '../keys-of-union.d.ts';
 import type {IsNever} from '../is-never.d.ts';
 import type {StringToNumber} from '../string-to-number.d.ts';
 import type {OmitIndexSignature} from '../omit-index-signature.d.ts';
@@ -202,8 +204,31 @@ export type DeepSubPaths<KeyPaths, Key, BaseType> = KeyPaths extends `${infer Pr
 /**
 Builds the non-distributive view of fields shared by all union members, preserving declared properties beside shared index signatures.
 */
-export type SharedFieldShape<Union> = [keyof PickIndexSignature<Union>] extends [never]
+export type SharedFieldShape<OriginalUnion, Union = NormalizeNumericKeys<OriginalUnion>> = [keyof PickIndexSignature<Union>] extends [never]
 	? Pick<Union, keyof Union>
-	: Pick<Union, keyof Union> & Pick<Union, keyof OmitIndexSignature<Union> & keyof Union>;
+	: Pick<Union, keyof Union> & Pick<Union, KeysOfUnion<OmitIndexSignature<Union>> & keyof Union>;
+
+/**
+Use an existing numeric key for its exact canonical string spelling, so merging cannot drop duplicate aliases. Leave other unions as is to preserve index signatures.
+*/
+export type NormalizeNumericKeys<Union, AllKeys extends PropertyKey = KeysOfUnion<Union>> =
+	IsNumericLiteral<ExistingNumericKey<AllKeys, AllKeys>> extends true
+		? Union extends unknown
+			? {[Key in keyof Union as
+				ExistingNumericKey<Key, AllKeys> extends infer NumericKey extends number
+					? NumericKey | Exclude<Key, `${NumericKey}`>
+					: never
+				]: Union[Key]}
+			: never
+		: Union;
+
+/**
+Get the key in `AllKeys` that the numeric string spelling `Key` names. A `number` index signature covers every numeric key.
+*/
+type ExistingNumericKey<Key, AllKeys> =
+	StringToNumber<Extract<Key, `${number}`>> extends infer NumberKey
+		// Compare the string spellings, because `number` is assignable to a numeric enum.
+		? `${number}` extends `${AllKeys & number}` ? NumberKey : Extract<AllKeys, NumberKey>
+		: never;
 
 export {};

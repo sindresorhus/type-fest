@@ -211,6 +211,8 @@ Click the type names for complete docs.
 - [`SharedUnionFields`](source/shared-union-fields.d.ts) - Create a type with shared fields from a union of object types.
 - [`SharedUnionFieldsDeep`](source/shared-union-fields-deep.d.ts) - Create a type with shared fields from a union of object types, deeply traversing nested structures.
 - [`AllUnionFields`](source/all-union-fields.d.ts) - Create a type with all fields from a union of object types.
+
+  If a named field has a value that conflicts with another member's index signature, a union member with that value is not assignable to the result. For example, `{mode: 'auto'}` is not assignable to `AllUnionFields<Record<string, number> | {mode: 'auto'}>` because the string index still requires numeric values.
 - [`DistributedOmit`](source/distributed-omit.d.ts) - Omits keys from a type, distributing the operation over a union.
 - [`DistributedPick`](source/distributed-pick.d.ts) - Pick keys from a type, distributing the operation over a union.
 - [`And`](source/and.d.ts) - Returns a boolean for whether two given types are both `true`.
