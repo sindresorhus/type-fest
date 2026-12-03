@@ -1,5 +1,5 @@
 import {expectTypeOf} from 'nz';
-import type {SetParameterType} from '../index.d.ts';
+import type {SetParameterType, TupleOf} from '../index.d.ts';
 
 function function_(_a: number, _b: string, _c: Object, ..._arguments: boolean[]) {
 	return null;
@@ -330,3 +330,8 @@ optionalReplacementCallback.call(new Date(), 'old');
 // Only canonical numeric spellings select a parameter, and an index outside the parameter list is ignored.
 expectTypeOf<SetParameterType<(first: string) => void, {'00': Date}>>().toBe<(first: string) => void>();
 expectTypeOf<SetParameterType<(first: string, second: number) => void, {5: Date}>>().toBe<(first: string, second: number) => void>();
+
+// The rest parameter follows all the declared positions in a wide list.
+type ReportColumns = TupleOf<1050, 'column'>;
+type ReadReport = (this: Date, ...values: [...columns: ReportColumns, ...rest: number[]]) => boolean;
+expectTypeOf<SetParameterType<ReadReport, {1050: 'tail'}>>().toBe<(this: Date, ...values: [...columns: ReportColumns, ...rest: Array<'tail'>]) => boolean>();

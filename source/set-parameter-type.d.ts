@@ -1,12 +1,13 @@
 import type {IsUnknown} from './is-unknown.d.ts';
 import type {NormalizedKeys} from './internal/index.d.ts';
 import type {PropertyValue} from './property-value.d.ts';
+import type {_SplitOnRestElement} from './split-on-rest-element.d.ts';
 import type {UnknownArray} from './unknown-array.d.ts';
 
 /**
 Returns the index at which the rest element of the given array starts, that is, the number of elements before it.
 
-Counts the fixed prefix directly without constructing the unused split tuple parts.
+Counts a short fixed prefix directly. For a wide prefix, reuse the batched tuple splitter.
 
 @example
 ```ts
@@ -17,14 +18,20 @@ type B = RestElementIndex<[string, number?, ...boolean[]]>;
 //=> 2
 ```
 */
-type RestElementIndex<ArrayType extends UnknownArray, Counter extends unknown[] = []> =
+type RestElementIndex<ArrayType extends UnknownArray> =
 	ArrayType extends unknown // For distributing union parameter lists
-		? '0' extends keyof ArrayType
-			? ArrayType extends readonly [unknown?, ...infer Rest]
-				? RestElementIndex<Rest, [...Counter, unknown]>
-				: never // Should never happen
-			: Counter['length']
+		? '99' extends keyof ArrayType
+			? _SplitOnRestElement<ArrayType, {preserveOptionalModifier: false}> extends [infer Prefix extends UnknownArray, unknown, unknown]
+				? Prefix['length']
+				: never
+			: CountRestElementIndex<ArrayType>
 		: never; // Should never happen
+
+type CountRestElementIndex<ArrayType extends UnknownArray, Counter extends unknown[] = []> = '0' extends keyof ArrayType
+	? ArrayType extends readonly [unknown?, ...infer Rest]
+		? CountRestElementIndex<Rest, [...Counter, unknown]>
+		: never // Should never happen
+	: Counter['length'];
 
 /**
 Create an array that replaces the given `TArray`'s elements with the given `TObject`'s values at the given indices.
