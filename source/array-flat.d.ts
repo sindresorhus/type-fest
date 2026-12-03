@@ -137,9 +137,12 @@ type SpreadElements<
 			Array_ extends readonly [unknown, ...unknown[]]
 				? FlattenElement<First, Depth>
 				// An optional element can be absent, so it becomes a rest element. Keeping it optional would be wrong when a required element follows it in the result, because TypeScript would then make the optional element required.
-				: FlattenElement<First, Depth> extends infer OptionalElements extends UnknownArray
-					? Array<OptionalElements[number]>
-					: never // Should never happen
+				// Optional `never` cannot hold a value, and `flat()` skips a hole in that position.
+				: [Required<Pick<Array_, '0'>>['0']] extends [never]
+					? []
+					: FlattenElement<First, Depth> extends infer OptionalElements extends UnknownArray
+						? Array<OptionalElements[number]>
+						: never // Should never happen
 		// The recursive results are inferred before they are spread, because spreading them directly makes TypeScript expand the recursion without end when checking this type.
 		) extends infer Elements extends UnknownArray
 			? SpreadElements<Rest, Depth, [...BeforeAccumulator, ...Elements], AfterAccumulator>

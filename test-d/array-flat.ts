@@ -269,3 +269,8 @@ const requiredRow = flattenRequiredRow({id: 'row'});
 expectTypeOf(requiredRow[0].id).toBe<string>();
 // @ts-expect-error A readonly input gives a readonly result.
 requiredRow[1] = {id: 'updated'};
+
+// Flattening skips empty optional positions but keeps a present `undefined`.
+expectTypeOf<ArrayFlat<readonly [1, never?]>>().toBe<readonly [1]>();
+expectTypeOf<ArrayFlat<[1, never?, [2]?]>>().toBe<[1, ...Array<2>]>();
+expectTypeOf<ArrayFlat<readonly [1, undefined?]>>().toBe<readonly [1, ...undefined[]]>();
