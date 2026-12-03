@@ -2643,7 +2643,7 @@ test('validates the whole expression with inline and standalone expectations', (
 	assert.deepEqual(result.messages, []);
 });
 
-test('export-list examples receive stable twoslash fixes', () => {
+test('separately exported types receive stable twoslash fixes', () => {
 	const linter = new Linter();
 	const configuration = [{
 		files: ['**/*.ts'],
@@ -2652,18 +2652,19 @@ test('export-list examples receive stable twoslash fixes', () => {
 		rules: {'test/validate': ['error', {verbosityLevels: []}]},
 	}];
 	const declarations = ['type Example = string;', 'interface Example {}'];
-	const cases = declarations.map(declaration => ({
-		code: `${jsdoc(fence('const count = 1;\n//=> 2'))}\n${declaration}\nexport type {Example as PublicExample};`,
-		expected: `${jsdoc(fence('const count = 1;\n//=> 1'))}\n${declaration}\nexport type {Example as PublicExample};`,
-	}));
+	const exports = ['export type {Example as PublicExample};', 'export default Example;'];
+	const cases = declarations.flatMap(declaration => exports.map(exportStatement => ({
+		code: `${jsdoc(fence('const count = 1;\n//=> 2'))}\n${declaration}\n${exportStatement}`,
+		expected: `${jsdoc(fence('const count = 1;\n//=> 1'))}\n${declaration}\n${exportStatement}`,
+	})));
 	const results = cases.map(({code}) => linter.verifyAndFix(code, configuration, {filename: 'source/listed-example.ts'}));
-	assert.deepEqual(results.map(result => result.fixed), [true, true]);
+	assert.deepEqual(results.map(result => result.fixed), [true, true, true, true]);
 	assert.deepEqual(results.map(result => result.output), cases.map(({expected}) => expected));
-	assert.deepEqual(results.map(result => result.messages), [[], []]);
+	assert.deepEqual(results.map(result => result.messages), [[], [], [], []]);
 	const repeated = results.map(result => linter.verifyAndFix(result.output, configuration, {filename: 'source/listed-example.ts'}));
-	assert.deepEqual(repeated.map(result => result.fixed), [false, false]);
+	assert.deepEqual(repeated.map(result => result.fixed), [false, false, false, false]);
 	assert.deepEqual(repeated.map(result => result.output), cases.map(({expected}) => expected));
-	assert.deepEqual(repeated.map(result => result.messages), [[], []]);
+	assert.deepEqual(repeated.map(result => result.messages), [[], [], [], []]);
 });
 
 test('twoslash fixes preserve marker text in literals and still check interpolation comments', () => {

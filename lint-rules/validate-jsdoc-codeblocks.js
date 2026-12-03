@@ -151,7 +151,9 @@ function getExportedDeclaration(sourceCode, node) {
 		return node.parent;
 	}
 
-	const exported = sourceCode.getDeclaredVariables(node).some(variable => variable.references.some(reference => reference.identifier.parent.type === 'ExportSpecifier'));
+	const exported = sourceCode.getDeclaredVariables(node).some(variable => variable.references.some(({identifier}) =>
+		identifier.parent.type === 'ExportSpecifier' || identifier.parent.type === 'ExportDefaultDeclaration',
+	));
 	return exported ? node : undefined;
 }
 
