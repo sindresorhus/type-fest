@@ -127,3 +127,11 @@ expectTypeOf<{name: 'example-plugin'}>().toBeAssignableTo<TsConfigJson.CompilerO
 // TypeScript's own plugin interface does not have a string index signature.
 declare const appPlugin: PluginImport & {validate?: boolean};
 ({compilerOptions: {plugins: [appPlugin]}}) satisfies TsConfigJson;
+
+({
+	$schema: 'https://json.schemastore.org/tsconfig',
+	compilerOptions: {strict: true},
+}) satisfies TsConfigJson;
+({$schema: './schemas/tsconfig.json', extends: './tsconfig.base.json'}) satisfies TsConfigJson;
+expectTypeOf<TsConfigJson['$schema']>().toBe<string | undefined>();
+expectTypeOf<{$schema: false}>().not.toBeAssignableTo<TsConfigJson>();

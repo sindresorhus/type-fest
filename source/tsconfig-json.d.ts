@@ -1026,6 +1026,18 @@ Type for [TypeScript's `tsconfig.json` file](https://www.typescriptlang.org/docs
 */
 export type TsConfigJson = {
 	/**
+	The JSON schema that editors use to validate this file.
+
+	@example
+	```
+	import type {TsConfigJson} from 'type-fest';
+
+	const config = {$schema: 'https://json.schemastore.org/tsconfig', compilerOptions: {strict: true}} satisfies TsConfigJson;
+	```
+	*/
+	$schema?: string;
+
+	/**
 	Instructs the TypeScript compiler how to compile `.ts` files.
 	*/
 	compilerOptions?: TsConfigJson.CompilerOptions;
