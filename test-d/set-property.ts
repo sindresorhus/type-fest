@@ -363,3 +363,8 @@ type UpdatedRouteSettings = SetProperty<RouteSettings, `${SettingsRoute}.timeout
 expectTypeOf<keyof UpdatedRouteSettings>().toBe<SettingsRoute>();
 expectTypeOf<UpdatedRouteSettings['route-00']>().toBe<{name: 'route-00'; timeout: 0} | {name: 'route-00'; timeout: 30}>();
 expectTypeOf<UpdatedRouteSettings['route-99']>().toBe<{name: 'route-99'; timeout: 0} | {name: 'route-99'; timeout: 30}>();
+
+// Do not walk a known prefix while the rest of the path has unknown length.
+expectTypeOf<SetProperty<{other: number}, readonly ['missing', ...string[]], boolean>>().toBe<{other: number}>();
+expectTypeOf<SetProperty<readonly [number], readonly [0, ...string[]], boolean>>().toBe<readonly [number]>();
+expectTypeOf<SetProperty<{other: number}, readonly ['missing', ...string[]] | 'other', boolean>>().toBe<{other: number} | {other: boolean}>();

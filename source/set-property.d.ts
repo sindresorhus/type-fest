@@ -178,10 +178,10 @@ export type SetProperty<BaseType extends object, Path extends string | number | 
 	IsAny<BaseType> extends true
 		? any
 		: Path extends unknown // For distributing `Path`, including an empty path in a union
-			? NormalizePath<Path> extends readonly []
-				// An empty path, like `[]`, sets nothing.
-				? BaseType
-				: SetPropertyAtPath<BaseType, NormalizePath<Path>, Value>
+			? NormalizePath<Path> extends infer Segments extends readonly PropertyKey[]
+				// Empty paths and paths with an unknown-length tail set nothing, including any known prefix.
+				? number extends Segments['length'] ? BaseType : Segments extends readonly [] ? BaseType : SetPropertyAtPath<BaseType, Segments, Value>
+				: never
 			: never; // Should never happen
 
 export {};
