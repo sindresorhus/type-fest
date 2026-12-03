@@ -135,3 +135,15 @@ declare const appPlugin: PluginImport & {validate?: boolean};
 ({$schema: './schemas/tsconfig.json', extends: './tsconfig.base.json'}) satisfies TsConfigJson;
 expectTypeOf<TsConfigJson['$schema']>().toBe<string | undefined>();
 expectTypeOf<{$schema: false}>().not.toBeAssignableTo<TsConfigJson>();
+
+// TypeScript 7 can keep declarations from separate installs of the same version independent.
+({compilerOptions: {deduplicatePackages: false}}) satisfies TsConfigJson;
+({compilerOptions: {deduplicatePackages: true}}) satisfies TsConfigJson;
+// @ts-expect-error
+({compilerOptions: {deduplicatePackages: 'false'}}) satisfies TsConfigJson;
+
+// TypeScript 7.0 accepts this as a CLI flag and ignores it in tsconfig.json.
+// @ts-expect-error
+({watchOptions: {watchInterval: 250}}) satisfies TsConfigJson;
+// @ts-expect-error
+({compilerOptions: {watchInterval: 250}}) satisfies TsConfigJson;

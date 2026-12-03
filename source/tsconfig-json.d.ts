@@ -444,6 +444,20 @@ export namespace TsConfigJson {
 		stableTypeOrdering?: boolean;
 
 		/**
+		Share type declarations between packages that have the same name and version. Available in TypeScript 7.
+
+		@default true
+
+		@example
+		```
+		import type {TsConfigJson} from 'type-fest';
+
+		const config = {compilerOptions: {deduplicatePackages: false}} satisfies TsConfigJson;
+		```
+		*/
+		deduplicatePackages?: boolean;
+
+		/**
 		Redirect output structure to the directory.
 		*/
 		outDir?: string;
