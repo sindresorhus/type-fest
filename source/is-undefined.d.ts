@@ -1,4 +1,4 @@
-import type {IsAny} from './is-any.d.ts';
+import type {MatchesWholeType} from './internal/type.d.ts';
 
 /**
 Returns a boolean for whether the given type is `undefined`.
@@ -22,6 +22,6 @@ type Example2 = UndefinedFallback<number, string>;
 @category Utilities
 */
 // `any` and `never` are checked first, because they are assignable to `undefined` and would otherwise answer `true`.
-export type IsUndefined<Value> = IsAny<Value> extends true ? false : [Value] extends [never] ? false : [Value] extends [undefined] ? true : false;
+export type IsUndefined<Value> = MatchesWholeType<Value, undefined>;
 
 export {};

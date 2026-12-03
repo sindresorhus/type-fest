@@ -1,4 +1,4 @@
-import type {IsAny} from './is-any.d.ts';
+import type {MatchesWholeType} from './internal/type.d.ts';
 
 /**
 Returns a boolean for whether the given type is `null`.
@@ -22,6 +22,6 @@ type Example2 = NonNullFallback<number, string>;
 @category Utilities
 */
 // `any` and `never` are checked first, because they are assignable to `null` and would otherwise answer `true`.
-export type IsNull<Value> = IsAny<Value> extends true ? false : [Value] extends [never] ? false : [Value] extends [null] ? true : false;
+export type IsNull<Value> = MatchesWholeType<Value, null>;
 
 export {};

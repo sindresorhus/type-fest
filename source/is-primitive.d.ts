@@ -1,4 +1,4 @@
-import type {IsAny} from './is-any.d.ts';
+import type {MatchesWholeType} from './internal/type.d.ts';
 import type {Primitive} from './primitive.d.ts';
 
 /**
@@ -41,6 +41,6 @@ type UserSummary = PrimitiveProperties<{
 @category Type Guard
 @category Utilities
 */
-export type IsPrimitive<Value> = IsAny<Value> extends true ? false : [Value] extends [never] ? false : [Value] extends [Primitive] ? true : false;
+export type IsPrimitive<Value> = MatchesWholeType<Value, Primitive>;
 
 export {};

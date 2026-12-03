@@ -127,6 +127,11 @@ type C = IsAnyOrNever<never>;
 export type IsAnyOrNever<T> = IsAny<T> extends true ? true : IsNever<T>;
 
 /**
+Check assignability of the complete input without treating `any` or `never` as a match.
+*/
+export type MatchesWholeType<Value, Target> = IsAnyOrNever<Value> extends true ? false : [Value] extends [Target] ? true : false;
+
+/**
 Whether to preserve a callable unchanged during a deep property transform. A function without properties needs no map, and rebuilding an overloaded function would discard its overloads.
 */
 export type KeepDeepCallable<FunctionType extends (...arguments_: any[]) => unknown> =
