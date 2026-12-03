@@ -383,3 +383,15 @@ type InitialRouteConfig = {readonly [Name in ConfigRoute as `route-${Name}`]: {i
 type RouteOverrides = {readonly [Name in ConfigRoute as `route-${Name}`]?: {id: Name; enabled: true}};
 expectTypeOf<ObjectMerge<InitialRouteConfig, RouteOverrides>>()
 	.toBe<{[Name in ConfigRoute as `route-${Name}`]: {id: Name; enabled: false} | {id: Name; enabled: true}}>();
+
+// Index signatures with different fixed prefixes keep separate value types.
+type DataFields = {[key: `data-${string}`]: number};
+type DescriptionFields = {readonly [key: `desc-${string}`]: string};
+type DistinctIndexFields = ObjectMerge<DataFields, DescriptionFields>;
+expectTypeOf<DistinctIndexFields['data-size']>().toBe<number>();
+expectTypeOf<DistinctIndexFields['desc-label']>().toBe<string>();
+expectTypeOf<{'data-size': string}>().not.toBeAssignableTo<DistinctIndexFields>();
+
+// A shared fixed prefix, or a suffix after a placeholder, can still overlap another signature.
+expectTypeOf<ObjectMerge<DataFields, {[key: `data-score-${string}`]: boolean}>['data-score-high']>().toBe<number | boolean>();
+expectTypeOf<ObjectMerge<DataFields, {[key: `${string}-size`]: boolean}>['data-size']>().toBe<number | boolean>();

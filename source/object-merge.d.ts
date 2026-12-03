@@ -4,6 +4,7 @@ import type {If} from './if.d.ts';
 import type {KeyAliases, NormalizedKeys} from './internal/object.d.ts';
 import type {IfNotAnyOrNever} from './internal/type.d.ts';
 import type {IsNever} from './is-never.d.ts';
+import type {_IsStringLiteral} from './is-string-literal.d.ts';
 import type {IsOptionalKeyOf} from './is-optional-key-of.d.ts';
 import type {OmitIndexSignature} from './omit-index-signature.d.ts';
 import type {PickIndexSignature} from './pick-index-signature.d.ts';
@@ -200,7 +201,22 @@ Returns the keys of `Type` that the index key `IndexKey` covers: declared keys t
 */
 type OverlappingIndexKeys<Type extends object, IndexKey extends PropertyKey> =
 	| keyof {[Key in keyof OmitIndexSignature<Type> as [Extract<IndexKeyAliases<Key>, IndexKey>] extends [never] ? never : Key]: never}
-	| (NormalizedKeys<IndexKey> & keyof PickIndexSignature<Type>);
+	| OverlappingSignatureKey<keyof PickIndexSignature<Type>, IndexKey>;
+
+type OverlappingSignatureKey<Key, IndexKey extends PropertyKey> = Key extends unknown
+	? HaveDisjointIndexPrefixes<Key, IndexKey> extends true ? never : NormalizedKeys<IndexKey> & Key
+	: never;
+
+// Different fixed prefix characters rule out overlap. Leave the intersection in place once a placeholder is reached.
+type HaveDisjointIndexPrefixes<Left, Right> = [Left, Right] extends [string, string]
+	? Left extends `${infer LeftFirst}${infer LeftRest}`
+		? Right extends `${infer RightFirst}${infer RightRest}`
+			? _IsStringLiteral<LeftFirst | RightFirst> extends true
+				? LeftFirst extends RightFirst ? HaveDisjointIndexPrefixes<LeftRest, RightRest> : true
+				: false
+			: false
+		: false
+	: false;
 
 /**
 Get the aliases of a declared key that can match an index signature. TypeScript and the runtime treat a `'NaN'` key as numeric, but there is no `NaN` literal type, so it matches `number`.
