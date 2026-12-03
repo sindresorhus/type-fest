@@ -430,3 +430,7 @@ expectTypeOf<ValueOf<IndexedConfig, string>>().toBe<string | undefined>();
 expectTypeOf<ValueOf<IndexedConfig, number>>().toBe<string>();
 expectTypeOf<ValueOf<{[key: `data-${string}`]: string; readonly 'data-mode'?: 'auto'}, `data-${string}`>>().toBe<string | undefined>();
 expectTypeOf<ValueOf<{[key: `data-${string}`]: string; readonly mode?: 'auto'}, `data-${string}`>>().toBe<string>();
+
+expectTypeOf<ValueOf<{[key: number]: string; '0'?: 'auto'}, number>>().toBe<string | undefined>();
+expectTypeOf<ValueOf<{[key: `${number}`]: string; 0?: 'auto'}, `${number}`>>().toBe<string | undefined>();
+expectTypeOf<ValueOf<{[key: number]: string; '01'?: 'auto'}, number>>().toBe<string>();

@@ -2,7 +2,7 @@ import type {IsAny} from '../is-any.d.ts';
 import type {IsNever} from '../is-never.d.ts';
 import type {IsReadonlyArray} from '../is-readonly-array.d.ts';
 import type {UnknownArray} from '../unknown-array.d.ts';
-import type {KeySelector, SelectedKeyAlias, SelectedKeys} from './keys.d.ts';
+import type {IsSelectedKey, KeySelector, SelectedKeys} from './keys.d.ts';
 import type {SimplifyObject} from './object.d.ts';
 import type {UnwrapPathBrand} from './string.d.ts';
 import type {CallSignatureOf} from './type.d.ts';
@@ -54,11 +54,6 @@ export type SetObjectKeyModifier<
 	// Apply the requested modifier to the selected keys.
 	& ApplyModifier<{[Key in keyof BaseType as IsSelectedKey<Key, DirectKeys, Aliases> extends true ? Key : never]: BaseType[Key]}, Modifier>
 >;
-
-// A numeric selector can name a property declared with the canonical string spelling, or the reverse.
-type IsSelectedKey<Key, DirectKeys, Aliases> = Key extends DirectKeys
-	? true
-	: IsNever<SelectedKeyAlias<Aliases, Key>> extends true ? false : true;
 
 /**
 Applies the requested modifier to the selected keys.

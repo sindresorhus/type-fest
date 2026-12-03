@@ -1,4 +1,5 @@
-import type {SelectedKeys, UnwrapPathBrand} from './internal/index.d.ts';
+import type {KeySelector, SelectedKeys, UnwrapPathBrand} from './internal/index.d.ts';
+import type {IsSelectedKey} from './internal/keys.d.ts';
 import type {IsReadonlyArray} from './is-readonly-array.d.ts';
 import type {GreaterThanOrEqual} from './greater-than-or-equal.d.ts';
 import type {KeysOfUnion} from './keys-of-union.d.ts';
@@ -62,7 +63,7 @@ type SetNonNullableImplementation<BaseType, Keys> =
 							: BaseType[Key];
 					}
 			: {
-				[Key in keyof BaseType]: Key extends SelectedKeys<BaseType, Keys>
+				[Key in keyof BaseType]: IsSelectedKey<Key, SelectedKeys<BaseType, Keys>, KeySelector<Keys>> extends true
 					? NonNullable<BaseType[Key]>
 					: BaseType[Key];
 			}

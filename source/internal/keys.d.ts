@@ -1,3 +1,4 @@
+import type {IsNever} from '../is-never.d.ts';
 import type {OmitIndexSignature} from '../omit-index-signature.d.ts';
 import type {UnknownArray} from '../unknown-array.d.ts';
 import type {IsIndexSignatureKey} from './index-signature.d.ts';
@@ -116,6 +117,11 @@ export type SelectedKeyAlias<Keys, Key> = Key extends number | `${number}`
 		: MatchingKeyOf<Record<Keys & PropertyKey, never>, Key>
 	: never;
 
+// A numeric selector can name a property declared with the canonical string spelling, or the reverse.
+export type IsSelectedKey<Key, DirectKeys, Aliases> = Key extends DirectKeys
+	? true
+	: IsNever<SelectedKeyAlias<Aliases, Key>> extends true ? false : true;
+
 /**
 Returns the keys of `Type` that the given `Keys` select.
 
@@ -181,6 +187,8 @@ export type IndexCoveredNamedValues<ObjectType, Keys extends PropertyKey, Signat
 		? DeclaredValues<OmitIndexSignature<ObjectType>, Signatures>
 		: never;
 
-type DeclaredValues<ObjectType, Keys> = ObjectType[Extract<keyof ObjectType, Keys>];
+type DeclaredValues<ObjectType, Keys, NumericKeys = Extract<Keys, number | `${number}`>> = ObjectType[
+	keyof {[Key in keyof ObjectType as IsSelectedKey<Key, Keys, NumericKeys> extends true ? Key : never]: never}
+];
 
 export {};

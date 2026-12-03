@@ -183,3 +183,9 @@ shallowReadonlyNonNullable[0].id = 'updated';
 shallowReadonlyNonNullable[1].push('updated');
 // @ts-expect-error A readonly outer position cannot be replaced with another valid value.
 shallowReadonlyNonNullable[0] = {id: 'replacement'};
+
+// A numeric alias reaches each union member without losing its property modifiers.
+type NullableNumericFields = {kind: 'string'; readonly '0'?: string | null; '00': boolean | null} | {kind: 'number'; 0: number | null | undefined};
+type CleanNumericFields = {kind: 'string'; readonly '0'?: string; '00': boolean | null} | {kind: 'number'; 0: number};
+expectTypeOf<SetNonNullable<NullableNumericFields, '0'>>().toBe<CleanNumericFields>();
+expectTypeOf<SetNonNullable<NullableNumericFields, 0>>().toBe<CleanNumericFields>();

@@ -1,5 +1,6 @@
 import type {KeysOfUnion} from './keys-of-union.d.ts';
-import type {KeySelector, PreferDeclaredStringKeys, SelectedKeyAlias, SelectedKeys, SimplifyObject, UnwrapPathBrand} from './internal/index.d.ts';
+import type {KeySelector, PreferDeclaredStringKeys, SelectedKeys, SimplifyObject, UnwrapPathBrand} from './internal/index.d.ts';
+import type {IsSelectedKey} from './internal/keys.d.ts';
 import type {ApplyDefaultOptions} from './apply-default-options.d.ts';
 import type {SetProperty} from './set-property.d.ts'; // For `@link`
 
@@ -69,11 +70,7 @@ type _SetFieldType<BaseType, Keys, NewType, Options extends Required<SetFieldTyp
 	BaseType extends unknown
 		? SimplifyObject<{
 			// Tuple elements use string indices, so look up their canonical numeric aliases in the selector, which matches each union member by its own spelling. Other numeric-looking names, like '01', stay distinct.
-			[P in keyof BaseType]: P extends SelectedKeys<BaseType, Keys>
-				? NewType
-				: [SelectedKeyAlias<Keys, P>] extends [never]
-					? BaseType[P]
-					: NewType;
+			[P in keyof BaseType]: IsSelectedKey<P, SelectedKeys<BaseType, Keys>, Keys> extends true ? NewType : BaseType[P];
 		} & (
 			// `Record` is used to remove property modifiers. Matching declared spellings are added without replacing the original selector, so autocomplete unions retain their known required members beside index signatures. A tuple is left out of it: `Record` over `number` answers with every member an array has, which is not a tuple.
 			Options['preservePropertyModifiers'] extends false
