@@ -297,3 +297,31 @@ test('invalid declarations with JSDoc examples report the normal parsing error',
 	const messages = linter.verify(corrected, configuration, options);
 	assert.deepEqual(messages.map(({ruleId, line}) => [ruleId, line]), [['prefer-const', 3]]);
 });
+
+test('TypeScript fence metadata does not hide an example from linting', () => {
+	const source = [
+		'/**',
+		'```ts title="First example"',
+		'let first = 1;',
+		'console.log(first);',
+		'```',
+		'~~~typescript\tlabel=second',
+		'let second = 2;',
+		'console.log(second);',
+		'~~~',
+		'```text language=ts',
+		'let ignored = 3;',
+		'console.log(ignored);',
+		'```',
+		'*/',
+		'export type Example = string;',
+	].join('\n');
+	const configuration = [
+		{files: ['**/*.ts'], languageOptions: {parser: tsParser}},
+		{files: ['**/*.d.ts'], processor: jsdocCodeblocksProcessor},
+		{files: ['**/*.d.ts/*.ts'], rules: {'prefer-const': 'error'}},
+	];
+	const result = new Linter().verifyAndFix(source, configuration, {filename: 'test-fence-metadata.d.ts', filterCodeBlock: filename => filename.endsWith('.ts')});
+	assert.deepEqual(result.messages, []);
+	assert.equal(result.output, source.replace('let first', 'const first').replace('let second', 'const second'));
+});

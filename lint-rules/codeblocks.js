@@ -38,5 +38,6 @@ Yields only TypeScript examples. Consume non-TypeScript blocks before filtering,
 @param {string} text - The text containing the fences.
 */
 export function getTypeScriptCodeblocks(text) {
-	return getCodeblocks(text).filter(({code, language}) => code && ['', 'ts', 'typescript'].includes(language.trim()));
+	// The first word labels the language. The remaining fence text can supply display metadata.
+	return getCodeblocks(text).filter(({code, language}) => code && ['', 'ts', 'typescript'].includes(language.trim().split(/\s+/v, 1)[0]));
 }
