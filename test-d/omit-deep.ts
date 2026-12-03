@@ -1,5 +1,5 @@
 import {expectTypeOf} from 'nz';
-import type {DigitCharacter, IntRange, LiteralUnion, OmitDeep, Opaque, Paths, Tagged} from '../index.d.ts';
+import type {DigitCharacter, FixedLengthArray, IntRange, LiteralUnion, OmitDeep, Opaque, Paths, Tagged} from '../index.d.ts';
 
 function _readUntouchedSibling<Path extends 'user.id' | 'user.name'>(value: OmitDeep<{user: {id: 1; name: string}; active: boolean}, Path>): boolean {
 	return value.active;
@@ -576,3 +576,31 @@ expectTypeOf<OmitDeep<RetainedSetting, never>>().toBe<RetainedSetting>();
 function _omitNothing<Value>(value: Value): OmitDeep<Value, never> {
 	return value;
 }
+
+// A fixed-length array keeps its type unless the path removes a position or a descendant.
+expectTypeOf<OmitDeep<{rows: FixedLengthArray<1, 2>}, 'rows.1'>>().toBe<{rows: readonly [1, unknown]}>();
+type FixedProfileRows = {rows: FixedLengthArray<{id: 1; extra: 2}, 2>};
+expectTypeOf<OmitDeep<FixedProfileRows, 'rows.1.id'>>().toBe<{rows: readonly [{id: 1; extra: 2}, {extra: 2}]}>();
+expectTypeOf<OmitDeep<FixedProfileRows, 'rows.2'>>().toBe<FixedProfileRows>();
+expectTypeOf<OmitDeep<FixedProfileRows, `rows.${number}.id`>>().toBe<{rows: ReadonlyArray<{extra: 2}>}>();
+expectTypeOf<OmitDeep<FixedProfileRows, 'rows.1.missing'>>().toBe<FixedProfileRows>();
+
+// Replacing the first item keeps the last item when there are at least two items.
+type RedactedRow = OmitDeep<[...string[], number, boolean], '0'>;
+expectTypeOf<RedactedRow>().toBeAssignableTo<[unknown, ...unknown[], boolean]>();
+expectTypeOf<[unknown]>().not.toBeAssignableTo<RedactedRow>();
+expectTypeOf<[unknown, true]>().toBeAssignableTo<RedactedRow>();
+expectTypeOf<[unknown, 'label', 1, true]>().toBeAssignableTo<RedactedRow>();
+
+declare class NamedCache extends Map<string, number> {
+	protected readonly identity: symbol;
+	readonly options: {ttl: number; capacity: number};
+}
+
+expectTypeOf<OmitDeep<{cache: NamedCache}, 'cache.stale' | 'cache.expired'>>().toBe<{cache: NamedCache}>();
+expectTypeOf<OmitDeep<{cache: NamedCache}, 'cache.options.missing'>>().toBe<{cache: NamedCache}>();
+expectTypeOf<OmitDeep<{cache: NamedCache}, 'cache.options.ttl'>['cache']['options']>().toBe<{capacity: number}>();
+type TaggedOmitRows = Tagged<readonly [1, 2], 'Rows'>;
+expectTypeOf<OmitDeep<TaggedOmitRows, '9'>>().toBe<TaggedOmitRows>();
+type EmptyTaggedOmitRows = Tagged<readonly [], 'Rows'>;
+expectTypeOf<OmitDeep<EmptyTaggedOmitRows, `${number}`>>().toBe<EmptyTaggedOmitRows>();

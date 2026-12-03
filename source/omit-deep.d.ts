@@ -1,7 +1,7 @@
 import type {MatchingKey} from './matching-key.d.ts';
 import type {ArraySplice} from './array-splice.d.ts';
 import type {Except} from './except.d.ts';
-import type {NonRecursiveType, SetArrayAccess, KeyToString, ObjectSubPaths, UnwrapPathBrand} from './internal/index.d.ts';
+import type {ArrayForTupleOperations, NonRecursiveType, SetArrayAccess, KeyToString, ObjectSubPaths, UnwrapPathBrand} from './internal/index.d.ts';
 import type {IsReadonlyArray} from './is-readonly-array.d.ts';
 import type {OmitIndexSignature} from './omit-index-signature.d.ts';
 import type {IsEqual} from './is-equal.d.ts';
@@ -16,6 +16,7 @@ import type {SimplifyDeep} from './simplify-deep.d.ts';
 import type {UnionMember} from './union-member.d.ts';
 import type {UnionToTuple} from './union-to-tuple.d.ts';
 import type {UnknownArray} from './unknown-array.d.ts';
+import type {UnknownCollection} from './unknown-collection.d.ts';
 
 /**
 Omit properties from a deeply-nested object.
@@ -100,7 +101,7 @@ type IndependentPathGroups<Type, PathUnion extends string | number, Groups = Obj
 	[Type] extends [object]
 		? IsUnion<PathUnion> extends true
 			? IsStringLiteral<KeyToString<PathUnion>> extends true
-				? [Extract<Type, NonRecursiveType | UnknownArray>] extends [never]
+				? [Extract<Type, NonRecursiveType | UnknownCollection>] extends [never]
 					? [keyof Groups] extends [never]
 						? Groups
 						: [KeysOfUnion<PickIndexSignature<Type>>] extends [never]
@@ -167,9 +168,19 @@ type OmitDeepWithOnePath<T, Path extends string | number> =
 	T extends NonRecursiveType
 		? T
 		// The array helper matches indexes as strings, so a number index is read as its string form.
-		: T extends UnknownArray ? SetArrayAccess<OmitDeepArrayWithOnePath<T, KeyToString<Path>>, IsReadonlyArray<T>>
-			: T extends object ? OmitDeepObjectWithOnePath<T, Path>
-				: T;
+		: T extends UnknownArray
+			? OmitDeepArray<T, KeyToString<Path>>
+			: T extends Exclude<UnknownCollection, UnknownArray>
+				? OmitDeepCollection<T, Path>
+				: T extends object ? OmitDeepObjectWithOnePath<T, Path>
+					: T;
+
+// Keep the original collection when a traversal only rebuilds its declared members.
+type OmitDeepCollection<
+	Collection extends object,
+	Path extends string | number,
+	Result = OmitDeepObjectWithOnePath<Collection, Path>,
+> = IsEqual<Result, Pick<Collection, keyof Collection>> extends true ? Collection : Result;
 
 /**
 Omit one path from the given object.
@@ -195,6 +206,18 @@ type OmitDeepObjectWithOnePath<ObjectT extends object, P extends string | number
 				: Except<ObjectT, Extract<Key, keyof ObjectT>> // Keep unrelated declared fields covered by an index signature.
 			: ObjectT;
 
+// Return the input when no element changed, including an empty tuple. Spreading can discard added properties or lose an index-less fixed array's shape.
+type OmitDeepArray<
+	ArrayType extends UnknownArray,
+	Path extends string | number,
+	Positions extends UnknownArray = number extends keyof ArrayType ? ArrayType : ArrayForTupleOperations<ArrayType>,
+	Result extends UnknownArray = OmitDeepArrayWithOnePath<Positions, Path>,
+> = ArrayType extends readonly []
+	? ArrayType
+	: IsEqual<Result, Positions> extends true
+		? ArrayType
+		: number extends keyof ArrayType ? SetArrayAccess<Result, IsReadonlyArray<ArrayType>> : Readonly<Result>;
+
 /**
 Omit one path from the given array.
 
@@ -215,10 +238,9 @@ type OmitDeepArrayWithOnePath<ArrayType extends UnknownArray, P extends string |
 		// A missing descendant leaves the element unchanged, so it must not create required array positions or discard nullish elements.
 		? IsEqual<OmitDeepWithOnePath<NonNullable<ArrayType[ArrayIndex]>, SubPath>, NonNullable<ArrayType[ArrayIndex]>> extends true
 			? ArrayType
-			// If `ArrayIndex` is equal to `number`. Only the `${number}` segment itself is the wide index, since a segment that is not how JavaScript writes an index, such as `01`, is also inferred as `number`.
+			// Transform all remaining elements only for the wide index. A spelling such as `01` also infers as `number`, but does not name an index.
 			: `${number}.${SubPath}` extends P
-				// An array with nothing left to omit is kept empty. Omitting the whole array already removed every index, so a path that continues into one of those indices has nothing to recurse into, and reading the element type would yield `never`, which would collapse the array into `never[]` rather than leaving it empty. An empty tuple is kept as it is for the same reason, rather than keeping the `unknown` placeholder an element that does not exist would leave.
-				? ArrayType extends readonly [] ? ArrayType : Array<OmitDeepWithOnePath<NonNullable<ArrayType[number]>, SubPath>>
+				? Array<OmitDeepWithOnePath<NonNullable<ArrayType[number]>, SubPath>>
 				// If `ArrayIndex` is a number literal, or `number` for a segment such as `01`. An array without that index is returned unchanged.
 				: IsMissingArrayIndex<ArrayType, ArrayIndex> extends true
 					? ArrayType
