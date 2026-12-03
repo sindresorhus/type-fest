@@ -3,6 +3,7 @@ import type {IsIndexSignatureKey} from './internal/index-signature.d.ts';
 import type {MatchingKey} from './matching-key.d.ts';
 import type {ConsistsOnlyOf} from './consists-only-of.d.ts';
 import type {IsAny} from './is-any.d.ts';
+import type {IsEqual} from './is-equal.d.ts';
 import type {DigitCharacter} from './characters.d.ts';
 import type {OmitIndexSignature} from './omit-index-signature.d.ts';
 import type {PickIndexSignature} from './pick-index-signature.d.ts';
@@ -47,7 +48,7 @@ type SetPropertyAtKey<BaseType, Key extends PropertyKey, Rest extends readonly P
 			? any
 			: BaseType extends UnknownArray
 				? SetPropertyInArray<BaseType, Key, Rest, Value>
-				// A non-literal key, like `string`, `number`, or `` `${number}` ``, can name any property, so the type is returned unchanged.
+				// Only arrays support a non-literal numeric segment.
 				: IsIndexSignatureKey<KeyToString<Key>> extends true
 					? BaseType
 					: BaseType extends object
@@ -116,6 +117,25 @@ Read the path as `Get` does: an array is kept, and anything else is split on `.`
 type NormalizePath<Path extends string | number | ReadonlyArray<string | number>> =
 	Path extends ReadonlyArray<string | number> ? Path : ParsePathToStringSegments<KeyToString<UnwrapPathBrand<Path>>>;
 
+// Check every segment before creating any missing containers. The numeric wildcard is valid for arrays.
+type UnresolvedPathSegment<Segment extends string> = Segment extends unknown
+	? IsIndexSignatureKey<Segment> extends true
+		? IsEqual<Segment, `${number}`> extends true ? never : Segment
+		: never
+	: never;
+
+type ResolvablePathSegment<Segment extends PropertyKey> = Segment extends unknown
+	? [UnresolvedPathSegment<KeyToString<UnwrapPathBrand<Segment>>>] extends [never] ? Segment : never
+	: never;
+
+// Keep the resolvable choices in each segment. If a segment has no choices left, there is no path to walk.
+type ResolvablePath<
+	Segments extends readonly PropertyKey[],
+	Resolved extends readonly PropertyKey[] = {[Position in keyof Segments]: ResolvablePathSegment<Segments[Position]>},
+> = true extends {[Position in keyof Resolved]: [Resolved[Position]] extends [never] ? true : false}[number]
+	? never
+	: Resolved;
+
 /**
 Set a deeply-nested property on an object using a key path, like [Lodash's `.set()`](https://lodash.com/docs#set) function.
 
@@ -125,7 +145,7 @@ Keys along the path that do not exist are created, and a value that is not an ob
 
 A variable-length array unions the deep-set value into its element type, since only one element changes. An array element or index-signature entry may be absent, so a deep write also includes the result of creating a new container there. A tuple preserves its shape when updating an explicitly declared position in its fixed prefix; other indexes give an array of unknown length. A key that is not an index, like `'length'`, cannot set into an array, and makes the array `never`.
 
-A path can also be a number, like `Get`, read as its string form. An empty string path sets a key named `''`. An empty array path sets nothing. A union of paths sets each path on its own, and the results union.
+A path can also be a number, like `Get`, read as its string form. An empty string path sets a key named `''`. An empty array path sets nothing. A path with a wide `string` segment also sets nothing. A union of paths sets each path on its own, and the results union.
 
 @example
 ```
@@ -172,7 +192,7 @@ type UsersWithNumberedName = SetProperty<Store, 'users[0].name', number>;
 
 Known limitations:
 - A string path cannot address a key that contains a dot, like `'a.b'`, or a quoted bracket key, like `'a["b"]'`; the bracket part keeps its quotes, so it names the key `'"b"'`. Use the array form: `SetProperty<{'a.b': number}, ['a.b'], string>`.
-- A non-literal key that cannot be an index, like `string` or `` `foo.${number}` ``, cannot be walked, so the type is returned unchanged. A non-literal index on an array, like `` `users.${number}` ``, sets into the element type instead.
+- A non-literal key that cannot be an index, like `string` or `` `foo-${number}` ``, leaves the type unchanged for that path. If a segment is a union, resolvable choices still set the property. A non-literal index on an array, like `` `users.${number}` ``, sets into the element type instead.
 - An array path of unknown length, like `string[]` or `['a', ...string[]]`, cannot be walked, so the type is returned unchanged.
 - Creating a missing array container requires a literal non-negative integer index. Fresh arrays have an unknown length; empty positions are not modeled.
 - An index outside a tuple's explicitly declared positions, including one in a rest region, gives an array of unknown length. This also applies to non-literal indexes and tuples with a leading rest element.
@@ -191,8 +211,14 @@ export type SetProperty<BaseType extends object, Path extends string | number | 
 		? any
 		: Path extends unknown // For distributing `Path`, including an empty path in a union
 			? NormalizePath<Path> extends infer Segments extends readonly PropertyKey[]
-				// Empty paths and paths with an unknown-length tail set nothing, including any known prefix.
-				? number extends Segments['length'] ? BaseType : Segments extends readonly [] ? BaseType : SetPropertyAtPath<BaseType, Segments, Value>
+				// Empty paths and unknown-length tails set nothing, including any known prefix.
+				? Segments extends readonly []
+					? BaseType
+					: number extends Segments['length']
+						? BaseType
+						: [UnresolvedPathSegment<KeyToString<UnwrapPathBrand<Segments[number]>>>] extends [never]
+							? SetPropertyAtPath<BaseType, Segments, Value>
+							: BaseType | SetPropertyAtPath<BaseType, ResolvablePath<Segments>, Value>
 				: never
 			: never; // Should never happen
 

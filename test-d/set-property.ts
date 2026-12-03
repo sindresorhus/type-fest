@@ -382,3 +382,18 @@ expectTypeOf<SetProperty<FixedPropertyRows, `rows.${number}.label`, 2>>()
 	.toBe<{rows: ReadonlyArray<{label: 1} | {label: 2}>}>();
 expectTypeOf<SetProperty<FixedPropertyRows, 'rows.4.label', 2>>()
 	.toBe<{rows: ReadonlyArray<{label: 1} | {label: 2}>}>();
+
+// An unresolved non-numeric segment cannot validate a path, even after a known prefix.
+expectTypeOf<SetProperty<{other: number}, readonly ['missing', Tagged<string, 'Key'>], boolean>>().toBe<{other: number}>();
+expectTypeOf<SetProperty<{other: number}, readonly ['missing', string], boolean>>().toBe<{other: number}>();
+expectTypeOf<SetProperty<{other: number}, readonly ['missing', 'nested', string], boolean>>().toBe<{other: number}>();
+expectTypeOf<SetProperty<{other: number}, `missing.${string}`, boolean>>().toBe<{other: number}>();
+expectTypeOf<SetProperty<{other: number}, `missing.foo-${string}`, boolean>>().toBe<{other: number}>();
+expectTypeOf<SetProperty<{list: string[]}, `list.foo-${string}`, boolean>>().toBe<{list: string[]}>();
+expectTypeOf<SetProperty<{other: number}, ['missing', any], boolean>>().toBe<{other: number}>();
+expectTypeOf<SetProperty<{list: string[]}, `list.${any}`, boolean>>().toBe<{list: string[]}>();
+expectTypeOf<SetProperty<{other: number}, readonly ['missing', 'name' | `foo-${string}`], boolean>>()
+	.toBe<{other: number} | {other: number; missing: {name: boolean}}>();
+expectTypeOf<SetProperty<{list: string[]}, readonly ['list', number | `foo-${string}`], boolean>>()
+	.toBe<{list: string[]} | {list: Array<string | boolean>}>();
+expectTypeOf<SetProperty<{other: number}, readonly ['missing', string] | 'other', boolean>>().toBe<{other: number} | {other: boolean}>();
