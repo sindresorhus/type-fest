@@ -391,3 +391,10 @@ type IndexedNestedMode = SharedUnionFieldsDeep<
 	{[key: string]: {common: string}; mode: {common: 'left'; local: 1}} | {[key: string]: {common: 'right'; remote: 2}}
 >;
 expectTypeOf<IndexedNestedMode['mode']>().toBe<{common: 'left' | 'right'}>();
+
+// A collection member remains a leaf even beside multiple record-shaped alternatives.
+type IndexedCacheLeaf = ReadonlyMap<string, number> & {readonly source: 'cache'};
+type CachedUnionFields = {payload: IndexedCacheLeaf} | {payload: {id: string; left: true}} | {payload: {id: number; right: true}};
+expectTypeOf<SharedUnionFieldsDeep<CachedUnionFields>>().toBe<{payload: IndexedCacheLeaf | {id: string | number}}>();
+expectTypeOf<SharedUnionFieldsDeep<WeakMap<object, boolean> | {id: string}>>().toBe<WeakMap<object, boolean> | {id: string}>();
+expectTypeOf<SharedUnionFieldsDeep<{payload: Date | {id: string; keep: true}}>>().toBe<{payload: Date | {id: string; keep: true}}>();

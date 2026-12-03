@@ -33,7 +33,7 @@ type DefaultSharedUnionFieldsDeepOptions = {
 /**
 Create a type with shared fields from a union of object types, deeply traversing nested structures.
 
-Use the {@link SharedUnionFieldsDeepOptions `Options`} to specify the behavior for arrays.
+Use the {@link SharedUnionFieldsDeepOptions `Options`} to specify the behavior for arrays. Built-in leaf values such as maps, sets, and dates keep their original types in a union that also contains records.
 
 In a generic function, use concrete option values before relying on the array shape of the result. While any option is generic, TypeScript can read the result as if the default options were used.
 
@@ -103,12 +103,14 @@ export type SharedUnionFieldsDeep<Union, Options extends SharedUnionFieldsDeepOp
 		? _SharedUnionFieldsDeep<Union, OptionsWithDefaults>
 		: never;
 
+type SharedUnionLeaf = NonRecursiveType | Exclude<UnknownCollection, UnknownArray>;
+
 // Recursive calls reuse the resolved options instead of applying defaults again.
 type _SharedUnionFieldsDeep<Union, OptionsWithDefaults extends Required<SharedUnionFieldsDeepOptions>> =
 	// `Union extends` will convert `Union`
 	// to a [distributive conditional type](https://www.typescriptlang.org/docs/handbook/release-notes/typescript-2-8.html#distributive-conditional-types).
 	// But this is not what we want, so we need to wrap `Union` with `[]` to prevent it.
-	[Union] extends [NonRecursiveType | Exclude<UnknownCollection, UnknownArray>]
+	[Union] extends [SharedUnionLeaf]
 		? Union
 		: [Union] extends [UnknownArray]
 			? OptionsWithDefaults['recurseIntoArrays'] extends true
@@ -124,9 +126,13 @@ type _SharedUnionFieldsDeep<Union, OptionsWithDefaults extends Required<SharedUn
 /**
 Same as `SharedUnionFieldsDeep`, but accepts only `object`s as inputs. Internal helper for `SharedUnionFieldsDeep`.
 */
-type SharedObjectUnionFieldsDeep<Union, Options extends Required<SharedUnionFieldsDeepOptions>> =
+type SharedObjectUnionFieldsDeep<
+	Union,
+	Options extends Required<SharedUnionFieldsDeepOptions>,
+	Leaves = Extract<Union, SharedUnionLeaf>,
+> = [Leaves] extends [never]
 	// Merge shared index domains and declared fields before mapping them, retaining known properties without distributing the union.
-	SharedFieldShape<Union> extends infer Shared
+	? SharedFieldShape<Union> extends infer Shared
 		? {
 			[Key in keyof Shared]:
 			Shared[Key] extends NonRecursiveType
@@ -137,7 +143,8 @@ type SharedObjectUnionFieldsDeep<Union, Options extends Required<SharedUnionFiel
 					undefined extends Required<Shared>[Key] ? undefined : never
 				)
 		}
-		: Union;
+		: Union
+	: Leaves | _SharedUnionFieldsDeep<Exclude<Union, Leaves>, Options>;
 
 /**
 Same as `SharedUnionFieldsDeep`, but accepts only `UnknownArray`s as inputs. Internal helper for `SharedUnionFieldsDeep`.
