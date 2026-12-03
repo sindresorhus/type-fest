@@ -295,3 +295,13 @@ convertedOptionalValues.count = undefined;
 convertedOptionalValues.impossible = undefined;
 expectTypeOf<JsonValue>().toBeAssignableTo<LiteralToPrimitiveDeep<JsonValue>>();
 expectTypeOf<LiteralToPrimitiveDeep<JsonValue>>().toBeAssignableTo<JsonValue>();
+
+// An opaque object with no public properties has no literal fields to widen.
+declare class ValidatedConfigToken {
+	protected readonly identity: symbol;
+}
+
+type WidenedTokenConfig = LiteralToPrimitiveDeep<{readonly token: ValidatedConfigToken; retry: 3}>;
+expectTypeOf<LiteralToPrimitiveDeep<ValidatedConfigToken>>().toBe<ValidatedConfigToken>();
+expectTypeOf<WidenedTokenConfig>().toBe<{readonly token: ValidatedConfigToken; retry: number}>();
+expectTypeOf<{token: {}; retry: number}>().not.toBeAssignableTo<WidenedTokenConfig>();

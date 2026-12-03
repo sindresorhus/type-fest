@@ -1,5 +1,4 @@
 import type {IsArrayOfUnknownLength, NonRecursiveType} from './internal/index.d.ts';
-import type {IsEqual} from './is-equal.d.ts';
 import type {LiteralToPrimitive} from './literal-to-primitive.d.ts';
 import type {Primitive} from './primitive.d.ts';
 import type {UnknownArray} from './unknown-array.d.ts';
@@ -78,8 +77,8 @@ export type LiteralToPrimitiveDeep<T> =
 				// `void`, functions, class constructors and the other single-value built-ins are kept as is.
 				: T extends NonRecursiveType
 					? T
-					// `object` is not a literal either, and mapping over it would turn it into `{}`, which accepts a string.
-					: IsEqual<T, object> extends true
+					// An object with no public keys has nothing to widen. Mapping it to `{}` would lose its identity and accept primitives.
+					: keyof T extends never
 						? T
 						: T extends UnknownArray
 							? IsArrayOfUnknownLength<T> extends false
