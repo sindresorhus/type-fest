@@ -1,3 +1,5 @@
+import type {AnyFunction} from './basic.d.ts';
+import type {IsNever} from './is-never.d.ts';
 import type {ReadonlyDeep} from './readonly-deep.d.ts'; // For `@link`
 import type {WritableDeep} from './writable-deep.d.ts'; // For `@link`
 
@@ -43,7 +45,11 @@ Note: It removes every `set*` method, including a setter that a project adds to 
 @category Object
 */
 export type ReadonlyDate = {
-	readonly [Key in keyof Date as Key extends `set${string}` ? never : Key]: Date[Key];
+	readonly [Key in keyof Date as Key extends `set${string}`
+		// An augmented Date may also have data fields whose names start with set.
+		// A field typed as `any` can still be called as a setter.
+		? IsNever<Extract<Date[Key], Function | AnyFunction>> extends true ? Key : never
+		: Key]: Date[Key];
 };
 
 export {};
