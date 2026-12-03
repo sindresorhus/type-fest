@@ -103,9 +103,13 @@ export type KeysExcept<Type, Keys> = Type extends UnknownArray
 /**
 Returns the canonical numeric spelling of the mapped `Key` when the selector `Keys` names it, or `never`.
 
-A mapped type hands tuple elements over under their string form, so `'0'` must match a selector of `0`. Other numeric-looking names, such as `'01'`, stay distinct.
+A mapped type hands tuple elements over under their string form, so `'0'` must match a selector of `0`. Index signatures keep their own domains. Other numeric-looking names, such as `'01'`, stay distinct.
 */
-export type SelectedKeyAlias<Keys, Key> = MatchingKeyOf<Record<Keys & PropertyKey, never>, Extract<Key, number | `${number}`>>;
+export type SelectedKeyAlias<Keys, Key> = Key extends number | `${number}`
+	? IsIndexSignatureKey<Key> extends true
+		? never
+		: MatchingKeyOf<Record<Keys & PropertyKey, never>, Key>
+	: never;
 
 /**
 Returns the keys of `Type` that the given `Keys` select.

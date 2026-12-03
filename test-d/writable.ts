@@ -204,6 +204,11 @@ enum NumericField {
 
 expectTypeOf<Writable<{readonly [key: number]: string; readonly 0: 'zero'}, NumericField.Zero>>().toBe<{readonly [key: number]: string; 0: 'zero'}>();
 
+declare const writableStringIndex: Writable<{readonly [key: string]: string | number; readonly [key: number]: number}, string>;
+writableStringIndex['label'] = 'updated';
+// @ts-expect-error The unselected number index is still readonly.
+writableStringIndex[42] = 7;
+
 // Both forms of polymorphic this preserve a generic field's type while allowing internal replacement (#1515).
 class GenericReadonlyModel<Value> {
 	constructor(readonly value: Value) {}
@@ -225,3 +230,7 @@ expectTypeOf(genericReadonlyModel.value).toBe<{name: string}>();
 genericReadonlyModel.value = {name: 'outside'};
 // @ts-expect-error Removing readonly does not change the generic field's value type.
 genericReadonlyModel.replace({name: 1});
+
+// A literal numeric key makes the same property writable in each member.
+type WritableNumericSpelling = {kind: 'string'; readonly '0': string} | {kind: 'number'; readonly 0: number};
+expectTypeOf<Writable<WritableNumericSpelling, 0>>().toBe<{kind: 'string'; '0': string} | {kind: 'number'; 0: number}>();

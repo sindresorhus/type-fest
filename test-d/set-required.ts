@@ -363,3 +363,8 @@ declare function saveGenericKeys(records: readonly object[]): void;
 function _insertGenericKeys<Name extends keyof GenericKeysSchema>(rows: Array<GenericKeysInsert<Name>>) {
 	saveGenericKeys(rows);
 }
+
+// A numeric selector names the same declared property in every union member.
+type RequiredNumericSpelling = {kind: 'string'; readonly '0'?: string} | {kind: 'number'; 0?: number};
+expectTypeOf<SetRequired<RequiredNumericSpelling, '0'>>().toBe<{kind: 'string'; readonly '0': string} | {kind: 'number'; 0: number}>();
+expectTypeOf<SetRequired<RequiredNumericSpelling, 0>>().toBe<{kind: 'string'; readonly '0': string} | {kind: 'number'; 0: number}>();

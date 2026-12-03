@@ -136,6 +136,11 @@ expectTypeOf<Omit<BrandedReadonlyCallable, never>>().toBe<{readonly value: strin
 expectTypeOf<SetReadonly<{[key: string]: unknown; value?: string | null}, Tagged<string, 'Key'>>>()
 	.toBe<SetReadonly<{[key: string]: unknown; value?: string | null}, string>>();
 
+declare const readonlyStringIndex: SetReadonly<{[key: string]: string | number; [key: number]: number}, string>;
+readonlyStringIndex[42] = 7;
+// @ts-expect-error The selected string index is readonly.
+readonlyStringIndex['label'] = 'updated';
+
 // An enum selector reaches the ordinary property with its value's name.
 declare const readonlyEnumSelection: SetReadonly<{value: string}, SelectorKey.Value>;
 expectTypeOf(readonlyEnumSelection).toBe<{readonly value: string}>();
@@ -189,3 +194,7 @@ declare function saveGenericKeys(records: readonly object[]): void;
 function _insertGenericKeys<Name extends keyof GenericKeysSchema>(rows: Array<GenericKeysInsert<Name>>) {
 	saveGenericKeys(rows);
 }
+
+// A canonical string selector also reaches the numeric property of the other member.
+type ReadonlyNumericSpelling = {kind: 'string'; '0': string} | {kind: 'number'; 0: number};
+expectTypeOf<SetReadonly<ReadonlyNumericSpelling, '0'>>().toBe<{kind: 'string'; readonly '0': string} | {kind: 'number'; readonly 0: number}>();

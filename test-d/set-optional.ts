@@ -250,6 +250,8 @@ expectTypeOf<BrandedOptionalCallable['value']>().toBe<string | undefined>();
 expectTypeOf<SetOptional<{[key: string]: unknown; value?: string | null}, Tagged<string, 'Key'>>>()
 	.toBe<SetOptional<{[key: string]: unknown; value?: string | null}, string>>();
 
+expectTypeOf<SetOptional<{[key: string]: string | number; [key: number]: number}, string>[42]>().toBe<number>();
+
 // An enum selector reaches the ordinary property with its value's name.
 const optionalEnumSelection: SetOptional<{value: string}, SelectorKey.Value> = {};
 expectTypeOf(optionalEnumSelection).toBe<{value?: string}>();
@@ -317,3 +319,7 @@ declare function saveGenericKeys(records: readonly object[]): void;
 function _insertGenericKeys<Name extends keyof GenericKeysSchema>(rows: Array<GenericKeysInsert<Name>>) {
 	saveGenericKeys(rows);
 }
+
+// Named numeric and string properties share the canonical spelling, but '00' is separate.
+type OptionalNumericSpelling = {kind: 'string'; '0': string; '00': boolean} | {kind: 'number'; readonly 0: number};
+expectTypeOf<SetOptional<OptionalNumericSpelling, 0>>().toBe<{kind: 'string'; '0'?: string; '00': boolean} | {kind: 'number'; readonly 0?: number}>();

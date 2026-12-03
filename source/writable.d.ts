@@ -1,6 +1,5 @@
-import type {SelectedKeys, SimplifyObject} from './internal/index.d.ts';
+import type {SetObjectKeyModifier} from './internal/set-key-modifier.d.ts';
 import type {KeysOfUnion} from './keys-of-union.d.ts';
-import type {Except} from './except.d.ts';
 import type {IsAny} from './is-any.d.ts';
 
 // The default of the keys, which stands for every key. It is not a key any type can have, so it is told apart from an explicit key set, including `never`.
@@ -71,10 +70,10 @@ type WritableSelectedKeys<BaseType, Keys> = BaseType extends unknown
 	// Only the globally empty key set preserves containers; ordinary objects keep their existing mapped result.
 	? [Keys, BaseType] extends [never, ReadonlyMap<unknown, unknown> | ReadonlySet<unknown> | readonly unknown[]]
 		? BaseType
-		: _Writable<BaseType, SelectedKeys<BaseType, Keys>>
+		: _Writable<BaseType, Keys>
 	: never;
 
-type _Writable<BaseType, Keys extends keyof BaseType> =
+type _Writable<BaseType, Keys> =
 	BaseType extends ReadonlyMap<infer KeyType, infer ValueType>
 		? Map<KeyType, ValueType>
 		: BaseType extends ReadonlySet<infer ItemType>
@@ -83,11 +82,6 @@ type _Writable<BaseType, Keys extends keyof BaseType> =
 				// Handle array
 				? WritableArray<BaseType>
 				// Handle object
-				: IsAny<BaseType> extends true ? BaseType : SimplifyObject<
-					// Pick just the keys that are not writable from the base type.
-					Except<BaseType, Keys>
-					// Make the specified keys writable.
-					& {-readonly [KeyType in keyof BaseType as KeyType extends Keys ? KeyType : never]: BaseType[KeyType]}
-				>;
+				: IsAny<BaseType> extends true ? BaseType : SetObjectKeyModifier<BaseType, Keys, 'writable'>;
 
 export {};
