@@ -1,3 +1,4 @@
+import type {DigitCharacter} from '../characters.d.ts';
 import type {UnknownArray} from '../unknown-array.d.ts';
 import type {TupleOf} from '../tuple-of.d.ts';
 import type {StringReverse} from '../string-reverse.d.ts';
@@ -13,8 +14,34 @@ type A = NonNegativeIntegerSum<999_999, 1>;
 //=> 1000000
 ```
 */
-export type NonNegativeIntegerSum<A extends number, B extends number> =
-	ToNumber<SumOfReversedDigits<StringReverse<`${A}`>, StringReverse<`${B}`>>>;
+export type NonNegativeIntegerSum<A extends number, B extends number> = 1 extends B
+	? B extends 1
+		? `${A}` extends `${string}${DigitCharacter}` ? ToNumber<IncrementDecimal<`${A}`>> : AddDigits<A, B>
+		: AddDigits<A, B>
+	: AddDigits<A, B>;
+
+type AddDigits<Left extends number, Right extends number> =
+	ToNumber<SumOfReversedDigits<StringReverse<`${Left}`>, StringReverse<`${Right}`>>>;
+
+// Increment a counter from its last digit. Only a trailing nine needs to carry into the prefix.
+type IncrementDecimal<Value extends string> = Value extends `${infer Prefix}${DigitCharacter}`
+	? Value extends `${Prefix}${infer Last extends DigitCharacter}`
+		? `${Last extends '9' ? IncrementDecimal<Prefix> : Prefix}${NextDigit[Last]}`
+		: never
+	: '1';
+
+type NextDigit = {
+	'0': '1';
+	'1': '2';
+	'2': '3';
+	'3': '4';
+	'4': '5';
+	'5': '6';
+	'6': '7';
+	'7': '8';
+	'8': '9';
+	'9': '0';
+};
 
 /**
 Returns the difference of two non-negative integers, where `A` is not less than `B`.
