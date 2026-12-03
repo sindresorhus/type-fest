@@ -132,6 +132,9 @@ const without = (...typeNames) => entries.filter(entry => typeNames.every(typeNa
 ruleTester.run('readme-api-types', readmeApiTypesRule, {
 	valid: [
 		testCase({
+			code: `${apiList(entries).replace('](source/listed.d.ts)', '][listed-type]')}\n\n> [Listed-Type]: source/listed.d.ts#L1`,
+		}),
+		testCase({
 			code: apiList(entries).replace('source/listed.d.ts', 'source/listed.d.ts#L1-L2'),
 		}),
 		// Every public type is listed once.
@@ -179,6 +182,10 @@ ruleTester.run('readme-api-types', readmeApiTypesRule, {
 		}),
 	],
 	invalid: [
+		testCase({
+			code: `${apiList([...entries, '- [`Listed`][listed-type] - A duplicate.'])}\n\n[listed-type]: source/listed.d.ts`,
+			errors: [{messageId: 'duplicateType', data: {typeName: 'Listed'}}],
+		}),
 		...['## **API**', '## `API`', '## API <!-- Maintainer note. -->'].map(heading => testCase({
 			code: apiList(without('Missing')).replace('## API', () => heading),
 			errors: [{messageId: 'missingType', data: {typeName: 'Missing'}}],

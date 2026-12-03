@@ -74,12 +74,12 @@ export const readmeJSDocSyncRule = {
 								node: linkNode,
 								messageId: 'fileNotFound',
 								data: {
-									filePath: linkNode.url,
+									filePath,
 								},
 							});
 						}
 
-						sourceFile = ts.createSourceFile(linkNode.url, sourceContent, ts.ScriptTarget.Latest, true);
+						sourceFile = ts.createSourceFile(absolutePath, sourceContent, ts.ScriptTarget.Latest, true);
 						sourceFiles.set(absolutePath, sourceFile);
 					}
 
@@ -102,7 +102,7 @@ export const readmeJSDocSyncRule = {
 						messageId: 'missingTypeOrJSDoc',
 						data: {
 							typeName,
-							filePath: linkNode.url,
+							filePath,
 						},
 					});
 				}

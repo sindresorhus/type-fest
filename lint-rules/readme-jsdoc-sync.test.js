@@ -86,6 +86,9 @@ const testCase = test => ({
 ruleTester.run('readme-jsdoc-sync', readmeJSDocSyncRule, {
 	valid: [
 		testCase({
+			code: '- [`External Type`][external] - An external description.\n\n[external]: https://example.com/index.d.ts',
+		}),
+		testCase({
 			code: '- [`Short`](source/short-description.d.ts) - Similar to `Exclude<T, U>`.',
 		}),
 		testCase({
@@ -202,6 +205,15 @@ ruleTester.run('readme-jsdoc-sync', readmeJSDocSyncRule, {
 		}),
 	],
 	invalid: [
+		testCase({
+			code: '- [`Renamed`][declaration] - Incorrect description.\n\n[Declaration]: source/hyphen.d.ts#L1',
+			errors: [{messageId: 'missingTypeOrJSDoc'}],
+		}),
+		testCase({
+			code: '- [`Renamed`][declaration] - Incorrect description.\n\n[Declaration]: source/some-type-alias.d.ts#L1',
+			errors: [{messageId: 'mismatch'}],
+			output: '- [`Renamed`][declaration] - Some description for `MyAlias` type.\n\n[Declaration]: source/some-type-alias.d.ts#L1',
+		}),
 		testCase({
 			code: '- [`Short`](source/short-description.d.ts) - Incorrect description.',
 			errors: [{messageId: 'mismatch'}],
