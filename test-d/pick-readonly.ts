@@ -1,5 +1,5 @@
 import {expectTypeOf} from 'nz';
-import type {PickReadonly, PickWritable, ReadonlyKeysOf, Simplify, Tagged, Writable} from '../index.d.ts';
+import type {DigitCharacter, PickReadonly, PickWritable, ReadonlyKeysOf, Simplify, Tagged, Writable} from '../index.d.ts';
 
 expectTypeOf<PickReadonly<{readonly id: number; name: string}>>().toBe<{readonly id: number}>();
 expectTypeOf<PickReadonly<{readonly a: string; readonly b: number}>>().toBe<{readonly a: string; readonly b: number}>();
@@ -184,3 +184,12 @@ function keepAlternatingReadonly<Value>(value: AlternatingFields<Value>): PickRe
 }
 
 expectTypeOf(keepAlternatingReadonly<number>({id: 1})).toBe<{readonly id: number} | {readonly note?: string}>();
+
+// Each property keeps its own modifier beside an index signature in a wide object.
+type IndexedSettingSuffix = `${0 | 1 | 2}${DigitCharacter}${DigitCharacter}`;
+type ReadonlySettings = {readonly [Key in `system-${IndexedSettingSuffix}`]?: Key};
+type WritableSettings = {[Key in `user-${IndexedSettingSuffix}`]: Key};
+type IndexedSettings = ReadonlySettings & WritableSettings & {readonly [key: `other-${string}`]: unknown};
+expectTypeOf<PickReadonly<IndexedSettings>['system-299']>().toBe<'system-299' | undefined>();
+expectTypeOf<keyof PickReadonly<IndexedSettings>>().toBe<keyof ReadonlySettings | `other-${string}`>();
+expectTypeOf<PickWritable<IndexedSettings>>().toBe<WritableSettings>();

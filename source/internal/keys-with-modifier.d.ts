@@ -27,6 +27,11 @@ type SelectKey<Type, Key extends keyof Type, Modifier extends PropertyModifier> 
 			: Modifier extends 'optional' ? Key : never;
 
 /**
+Checks the readonly modifier of a declared key, in each union member separately.
+*/
+export type IsReadonlyMappedProperty<Type, Key extends keyof Type> = Type extends unknown ? IsReadonlyDeclaredProperty<Type, Key> : never;
+
+/**
 Checks whether any member has a key with the given readonly or writable modifier, without collecting those keys.
 */
 export type HasKeysWithReadonly<Type extends object, Readonly extends boolean> = IsAny<Type> extends true

@@ -1,4 +1,4 @@
-import type {IsWritableKeyOf} from './is-writable-key-of.d.ts';
+import type {IsReadonlyMappedProperty} from './internal/keys-with-modifier.d.ts';
 import type {IsAny} from './is-any.d.ts';
 import type {WritableKeysOf} from './writable-keys-of.d.ts'; // For `@link`
 import type {PickReadonly} from './pick-readonly.d.ts'; // For `@link`
@@ -42,11 +42,7 @@ Known limitations:
 */
 export type PickWritable<ObjectType extends object> =
 	IsAny<ObjectType> extends true ? ObjectType // `any` has every key, and none of them are readonly, so it is kept as is. Mapping over `keyof any` below would turn it into an object with index signatures.
-		: {[Key in keyof ObjectType as // A mapped type over `keyof ObjectType` maps each member of a union by itself, and unlike a distributive conditional type, it keeps a generic `ObjectType` assignable to the result.
-			IsWritableKeyOf<ObjectType, Key> extends false
-				? never
-				: Key
-			]: ObjectType[Key]
-		};
+		// The homomorphic map visits each union member separately and keeps a generic type assignable to its selected fields.
+		: {[Key in keyof ObjectType as IsReadonlyMappedProperty<ObjectType, Key> extends false ? Key : never]: ObjectType[Key]};
 
 export {};

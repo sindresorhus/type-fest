@@ -1,4 +1,4 @@
-import type {IsReadonlyProperty} from './internal/object.d.ts';
+import type {IsReadonlyMappedProperty} from './internal/keys-with-modifier.d.ts';
 import type {ReadonlyKeysOf} from './readonly-keys-of.d.ts'; // For `@link`
 import type {PickWritable} from './pick-writable.d.ts'; // For `@link`
 
@@ -44,13 +44,9 @@ Known limitations:
 @see {@link PickWritable}
 @category Object
 */
-export type PickReadonly<ObjectType extends object> =
-	{[Key in keyof ObjectType as // A mapped type over `keyof ObjectType` maps each member of a union by itself, and unlike a distributive conditional type, it keeps a generic `ObjectType` assignable to the result.
-		// The mapped key already belongs to this object, so compare its readonly modifier directly.
-		IsReadonlyProperty<ObjectType, Key> extends true
-			? Key
-			: never
-		]: ObjectType[Key]
-	};
+export type PickReadonly<ObjectType extends object> = {
+	// The homomorphic map visits each union member separately and keeps a generic type assignable to its selected fields.
+	[Key in keyof ObjectType as IsReadonlyMappedProperty<ObjectType, Key> extends true ? Key : never]: ObjectType[Key];
+};
 
 export {};
