@@ -277,3 +277,23 @@ test('maps examples after skipped fences and between separate JSDoc comments', (
 	const lines = source.split('\n');
 	assert.deepEqual(messages.map(({line, column}) => [lines[line - 1], column]), files.map(({text}) => [`\t${text}`, 2]));
 });
+
+test('invalid declarations with JSDoc examples report the normal parsing error', () => {
+	const linter = new Linter();
+	const source = '/**\n```ts\nlet value = 1;\nconsole.log(value);\n```\n*/\nexport type Example = ;\n';
+	const options = {filename: 'test-invalid-declaration.d.ts', filterCodeBlock: filename => filename.endsWith('.ts')};
+	const base = [{files: ['**/*.ts'], languageOptions: {parser: tsParser}}];
+	const configuration = [
+		...base,
+		{files: ['**/*.d.ts'], processor: jsdocCodeblocksProcessor},
+		{files: ['**/*.d.ts/*.ts'], rules: {'prefer-const': 'error'}},
+	];
+	const parseErrors = linter.verify(source, base, options);
+	assert.equal(parseErrors.length, 1);
+	assert.equal(parseErrors[0].fatal, true);
+	assert.deepEqual(linter.verify(source, configuration, options), parseErrors);
+
+	const corrected = source.replace('Example = ;', 'Example = string;');
+	const messages = linter.verify(corrected, configuration, options);
+	assert.deepEqual(messages.map(({ruleId, line}) => [ruleId, line]), [['prefer-const', 3]]);
+});

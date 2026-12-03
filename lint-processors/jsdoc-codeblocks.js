@@ -112,13 +112,19 @@ export const jsdocCodeblocksProcessor = {
 	@returns {(string | Linter.ProcessorFile)[]} The source text of the file, followed by a virtual file for each code block.
 	*/
 	preprocess(text, filename) {
+		codeblockDataPerFile.delete(filename);
 		if (!text.includes('/**') || (!text.includes('```') && !text.includes('~~~'))) {
-			codeblockDataPerFile.set(filename, []);
 			return [text];
 		}
 
-		// ESLint applies fixes to source text after removing its BOM.
-		const ast = tsParser.parse(text.replace(/^\u{FEFF}/v, ''));
+		let ast;
+		try {
+			// ESLint applies fixes to source text after removing its BOM.
+			ast = tsParser.parse(text.replace(/^\u{FEFF}/v, ''));
+		} catch {
+			// Let the configured ESLint parser report invalid source with its original location.
+			return [text];
+		}
 
 		const jsdocComments = ast.comments.filter(
 			comment => comment.type === 'Block' && comment.value.startsWith('*'),
