@@ -1,8 +1,6 @@
 import type {IsAny} from './is-any.d.ts';
-import type {IsFloat} from './is-float.d.ts';
 import type {IsNever} from './is-never.d.ts';
-import type {IsNumericLiteral} from './is-numeric-literal.d.ts';
-import type {PositiveInfinity, NegativeInfinity} from './numeric.d.ts';
+import type {_UnwrapIfBranded} from './unwrap-branded-primitive.d.ts';
 
 /**
 Returns a boolean for whether the given number is an integer, like `-5`, `1.0`, or `100`.
@@ -56,17 +54,13 @@ export type IsInteger<T> =
 		? boolean
 		: IsNever<T> extends true
 			? false
-			: T extends bigint
-				? true
-				: T extends number
-					? IsFloat<T> extends true
-						? false
-						// A numeric enum member is a literal even though `number extends T` is `true` for it, so what separates it from the widened `number` is being a literal, which is the question `IsNumericLiteral` answers, brand included.
-						: IsNumericLiteral<T> extends true
-							? T extends PositiveInfinity | NegativeInfinity
-								? false
-								: true
-							: false
-					: false;
+			: IsIntegerValue<_UnwrapIfBranded<T>>;
+
+// A numeric enum member can accept `number`, so inspect its spelling. Widened, computed, and infinite numbers have no integer spelling.
+type IsIntegerValue<Value> = Value extends bigint
+	? true
+	: Value extends number
+		? `${Value}` extends `${bigint}` | `${number}e+${number}` ? true : false
+		: false;
 
 export {};
