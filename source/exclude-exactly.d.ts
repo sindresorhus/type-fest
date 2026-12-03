@@ -1,4 +1,4 @@
-import type {IsEqual} from './is-equal.d.ts';
+import type {HasExactUnionMember} from './internal/union-filter.d.ts';
 
 /**
 A stricter version of `Exclude<T, U>` that excludes types only when they are exactly identical.
@@ -33,9 +33,7 @@ type TestExcludeExactly3 = ExcludeExactly<{a: string} | {a: string; b: string}, 
 // A deletion of `any` or `never` keeps every non-`any` member: `any` cannot match it exactly, and `never` supplies no matching member.
 export type ExcludeExactly<Union, Delete> =
 	Union extends unknown // For distributing `Union`
-		? [Delete extends unknown // For distributing `Delete`
-			? IsEqual<Union, Delete> extends true ? true : never
-			: never] extends [never] ? Union : never
+		? HasExactUnionMember<Union, Delete> extends true ? never : Union
 		: never;
 
 export {};

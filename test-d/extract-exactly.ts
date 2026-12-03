@@ -1,5 +1,5 @@
 import {expectTypeOf} from 'nz';
-import type {ExtractExactly} from '../index.d.ts';
+import type {ExcludeExactly, ExtractExactly, IntRange} from '../index.d.ts';
 
 expectTypeOf<ExtractExactly<number, '1'>>().toBe<never>();
 expectTypeOf<ExtractExactly<number, number>>().toBe<number>();
@@ -95,3 +95,10 @@ expectTypeOf<ExtractExactly<{readonly id: string} | {id: string}, {readonly id: 
 expectTypeOf<ExtractExactly<{name?: string} | {name: string | undefined}, {name?: string}>>().toBe<{name?: string}>();
 expectTypeOf<ExtractExactly<(() => string) | ((value: number) => string), () => string>>().toBe<() => string>();
 expectTypeOf<ExtractExactly<{value: any} | {value: unknown}, {value: unknown}>>().toBe<{value: unknown}>();
+
+// Large record unions select the same complete members in exact extraction and exclusion.
+type Event<Number extends number> = Number extends unknown ? {readonly id: Number; action: 'open'} : never;
+type IncomingEvents = Event<IntRange<0, 40>>;
+type SelectedEvents = Event<IntRange<35, 45>>;
+expectTypeOf<ExtractExactly<IncomingEvents, SelectedEvents>>().toBe<Event<IntRange<35, 40>>>();
+expectTypeOf<ExcludeExactly<IncomingEvents, SelectedEvents>>().toBe<Event<IntRange<0, 35>>>();

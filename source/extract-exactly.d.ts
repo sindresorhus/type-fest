@@ -1,4 +1,4 @@
-import type {IsEqual} from './is-equal.d.ts';
+import type {HasExactUnionMember} from './internal/union-filter.d.ts';
 
 /**
 A stricter version of `Extract<T, U>` that extracts types only when they are exactly identical.
@@ -33,9 +33,7 @@ type TestExtractExactly3 = ExtractExactly<{a: string} | {a: string; b: string}, 
 // An `any` match cannot equal a non-`any` member, and a `never` match supplies no matching member.
 export type ExtractExactly<Union, Match> =
 	Union extends unknown // For distributing `Union`
-		? [Match extends unknown // For distributing `Match`
-			? IsEqual<Union, Match> extends true ? true : never
-			: never] extends [never] ? never : Union
+		? HasExactUnionMember<Union, Match> extends true ? Union : never
 		: never;
 
 export {};
