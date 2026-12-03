@@ -1,4 +1,5 @@
 import type {ArrayIndices} from './array-indices.d.ts'; // For `@link`
+import type {IsNever} from './is-never.d.ts';
 
 /**
 Provides all values for a constant array or tuple.
@@ -21,6 +22,14 @@ const getWeekdayName = (day: Weekday): WeekdayName => weekdays[day];
 
 @category Array
 */
-export type ArrayValues<T extends readonly unknown[]> = T[number];
+export type ArrayValues<ArrayType extends readonly unknown[]> = IndexedValues<ArrayType>
+	// The common read preserves assignability from a generic indexed value. Read each member as well so a union keeps positions declared by only some members.
+	| (ArrayType extends unknown ? IndexedValues<ArrayType> : never);
+
+// A fixed-length array can declare all its positions without a number index signature.
+type IndexedValues<ArrayType extends readonly unknown[]> = ArrayType[
+	| (keyof ArrayType & number)
+	| (IsNever<keyof ArrayType & number> extends true ? keyof ArrayType & `${number}` : never)
+];
 
 export {};

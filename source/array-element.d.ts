@@ -1,5 +1,5 @@
 import type {UnknownArray} from './unknown-array.d.ts';
-import type {ArrayValues} from './array-values.d.ts'; // For `@link`
+import type {ArrayValues} from './array-values.d.ts';
 import type {IterableElement} from './iterable-element.d.ts'; // For `@link`
 
 /**
@@ -42,7 +42,7 @@ getRandomElement(['foo', 'bar', 'baz'] as const);
 */
 export type ArrayElement<T> =
 	T extends UnknownArray
-		? T[number]
+		? ArrayValues<T>
 		: never;
 
 export {};

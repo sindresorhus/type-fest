@@ -1,3 +1,4 @@
+import type {ArrayElement} from './array-element.d.ts';
 import type {UnionToTuple} from './union-to-tuple.d.ts'; // For `@link`
 
 /**
@@ -27,7 +28,7 @@ function verifyRequestBody(body: unknown): body is RequestBody {
 }
 ```
 
-Alternatively, you may use `typeof destinations[number]`. If `destinations` is a tuple or array, there is no difference. If `destinations` is a string, indexing it with `number` gives `string`. Other types of `destinations` may result in a compile error. In comparison, `TupleToUnion` returns `never` for inputs that are not tuples or arrays.
+Alternatively, you may use `typeof destinations[number]`. If `destinations` has a number index signature, there is no difference. For a fixed-length array without that signature, `TupleToUnion` reads its declared positions. If `destinations` is a string, indexing it with `number` gives `string`. Other types of `destinations` may result in a compile error. In comparison, `TupleToUnion` returns `never` for inputs that are not tuples or arrays.
 
 @example
 ```
@@ -52,6 +53,6 @@ type NumberBool = typeof numberBool[number];
 
 @category Array
 */
-export type TupleToUnion<ArrayType> = ArrayType extends readonly unknown[] ? ArrayType[number] : never;
+export type TupleToUnion<ArrayType> = ArrayElement<ArrayType>;
 
 export {};

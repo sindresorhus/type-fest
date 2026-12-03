@@ -1,5 +1,5 @@
 import {expectTypeOf} from 'nz';
-import type {ArrayElement} from '../index.d.ts';
+import type {ArrayElement, FixedLengthArray} from '../index.d.ts';
 
 // Basic array
 expectTypeOf<ArrayElement<string[]>>().toBe<string>();
@@ -49,3 +49,8 @@ expectTypeOf(1 as ArrayElement<[1, 2, 3?]>).toBe<1 | 2 | 3 | undefined>();
 expectTypeOf(1 as ArrayElement<[string, ...number[]]>).toBe<string | number>();
 expectTypeOf(1 as ArrayElement<[1, 2, ...string[]]>).toBe<1 | 2 | string>();
 expectTypeOf(1 as ArrayElement<[1, 2?, ...string[]]>).toBe<1 | 2 | undefined | string>();
+
+// A fixed-length array has declared positions even though it has no number index signature.
+expectTypeOf<ArrayElement<FixedLengthArray<'item', 2>>>().toBe<'item'>();
+expectTypeOf<ArrayElement<FixedLengthArray<'item', 0>>>().toBe<never>();
+expectTypeOf<ArrayElement<FixedLengthArray<'item', 0 | 2> | readonly [1]>>().toBe<'item' | 1>();

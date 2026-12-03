@@ -1,5 +1,5 @@
 import {expectTypeOf} from 'nz';
-import type {TupleToUnion} from '../index.d.ts';
+import type {TupleToUnion, FixedLengthArray} from '../index.d.ts';
 
 const options = ['a', 'b', 'c'] as const;
 type Options = TupleToUnion<typeof options>;
@@ -40,3 +40,8 @@ expectTypeOf<TupleToUnion<readonly [string, ...number[]]>>().toBe<string | numbe
 expectTypeOf<TupleToUnion<readonly [1, ...string[], 2]>>().toBe<1 | string | 2>();
 expectTypeOf<TupleToUnion<readonly []>>().toBe<never>();
 expectTypeOf<TupleToUnion<readonly string[] | readonly [1]>>().toBe<string | 1>();
+
+// A fixed-length array has declared positions even though it has no number index signature.
+expectTypeOf<TupleToUnion<FixedLengthArray<'item', 2>>>().toBe<'item'>();
+expectTypeOf<TupleToUnion<FixedLengthArray<'item', 0>>>().toBe<never>();
+expectTypeOf<TupleToUnion<FixedLengthArray<'item', 0 | 2> | readonly [1]>>().toBe<'item' | 1>();

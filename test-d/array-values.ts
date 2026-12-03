@@ -1,5 +1,5 @@
 import {expectTypeOf} from 'nz';
-import type {ArrayValues} from '../index.d.ts';
+import type {ArrayValues, FixedLengthArray} from '../index.d.ts';
 
 const values = ['a', 'b', 'c'] as const;
 type Values = ArrayValues<typeof values>;
@@ -40,3 +40,16 @@ expectTypeOf<ArrayValues<readonly [1, ...string[]]>>().toBe<1 | string>();
 expectTypeOf<ArrayValues<readonly [1, ...string[], 2]>>().toBe<1 | string | 2>();
 expectTypeOf<ArrayValues<readonly [1, 2?]>>().toBe<1 | 2 | undefined>();
 expectTypeOf<ArrayValues<readonly []>>().toBe<never>();
+
+// A fixed-length array has declared positions even though it has no number index signature.
+expectTypeOf<ArrayValues<FixedLengthArray<'item', 2>>>().toBe<'item'>();
+expectTypeOf<ArrayValues<FixedLengthArray<'item', 0>>>().toBe<never>();
+expectTypeOf<ArrayValues<FixedLengthArray<'item', 0 | 2> | readonly [1]>>().toBe<'item' | 1>();
+
+function _readIndexedValue<ArrayType extends readonly unknown[]>(value: ArrayType[number]): ArrayValues<ArrayType> {
+	return value;
+}
+
+function _restoreIndexedValue<ArrayType extends readonly unknown[]>(value: ArrayValues<ArrayType>): ArrayType[number] {
+	return value;
+}
