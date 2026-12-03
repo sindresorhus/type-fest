@@ -10,6 +10,7 @@ import type {Merge} from './merge.d.ts';
 import type {ModifyDeep} from './modify-deep.d.ts'; // For `@link`
 import type {Except} from './except.d.ts';
 import type {
+	ArrayWithoutMetadata,
 	SimplifyObject,
 	UndefinedToOptionalObject,
 	KeyAliases,
@@ -491,10 +492,12 @@ Merge two array/tuple recursively by selecting one of the four strategies accord
 - array/array
 */
 type MergeDeepArrayOrTupleRecursive<
-	Destination extends UnknownArray,
-	Source extends UnknownArray,
+	DestinationInput extends UnknownArray,
+	SourceInput extends UnknownArray,
 	RemoveNever extends boolean,
 	Options extends MergeDeepInternalOptions,
+	Destination extends UnknownArray = ArrayWithoutMetadata<DestinationInput>,
+	Source extends UnknownArray = ArrayWithoutMetadata<SourceInput>,
 > = Destination extends readonly []
 	// An empty destination has no element to merge with, so the source elements are kept in a fresh mutable array.
 	? Writable<Source>

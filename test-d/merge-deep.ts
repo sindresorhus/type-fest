@@ -1,5 +1,5 @@
 import {expectTypeOf} from 'nz';
-import type {DigitCharacter, MergeDeep, MergeDeepOptions, TupleOf} from '../index.d.ts';
+import type {Tagged, DigitCharacter, MergeDeep, MergeDeepOptions, TupleOf} from '../index.d.ts';
 
 // Test helper.
 declare function mergeDeep<
@@ -1144,3 +1144,12 @@ type InitialCatalog = {readonly [Name in CatalogRoute]: {data: {public: Name; re
 type AdditionalCatalog = {readonly [Name in CatalogRoute]: {data: {additional: Name}}};
 expectTypeOf<MergeDeep<InitialCatalog, AdditionalCatalog>>()
 	.toBe<{readonly [Name in CatalogRoute]: {data: {public: Name; readonly original: Name; additional: Name}}}>();
+
+// Recursing into tagged tuples merges their positions and keeps the remaining elements.
+type TaggedMergeProfiles = Tagged<readonly [{id: 1}, 2], 'Profiles'>;
+type AdditionalMergeProfiles = readonly [{ready: true}];
+expectTypeOf<MergeDeep<TaggedMergeProfiles, AdditionalMergeProfiles, {recurseIntoArrays: true}>>().toBe<[{id: 1; ready: true}, 2]>();
+expectTypeOf<MergeDeep<AdditionalMergeProfiles, TaggedMergeProfiles, {recurseIntoArrays: true}>>().toBe<[{ready: true; id: 1}, 2]>();
+expectTypeOf<MergeDeep<{profiles: TaggedMergeProfiles}, {profiles: AdditionalMergeProfiles}, {recurseIntoArrays: true}>>()
+	.toBe<{profiles: [{id: 1; ready: true}, 2]}>();
+expectTypeOf<MergeDeep<{profiles: AdditionalMergeProfiles}, {profiles: TaggedMergeProfiles}>>().toBe<{profiles: TaggedMergeProfiles}>();
