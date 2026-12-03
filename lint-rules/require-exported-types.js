@@ -1,6 +1,7 @@
+import path from 'node:path';
 import ts from 'typescript';
 import {getModuleExports} from './module-exports.js';
-import {getProjectIndexPath} from './project-index-path.js';
+import {getProjectRootPath, isInternalProjectFile} from './project-index-path.js';
 
 // TypeScript replaces the Program when files change, so cached symbols stay within their project snapshot.
 const indexExportsByProgram = new WeakMap();
@@ -36,7 +37,12 @@ export const requireExportedTypesRule = /** @type {const} */ ({
 		// Only run on TypeScript declaration files in source directory, and skip internal files
 		// Convert to forward slashes for consistent path checking across platforms
 		const filename = context.filename.replaceAll('\\', '/');
-		if (!filename.includes('/source/') || !filename.endsWith('.d.ts') || filename.includes('/internal/')) {
+		if (!filename.includes('/source/') || !filename.endsWith('.d.ts')) {
+			return {};
+		}
+
+		const projectRoot = getProjectRootPath(filename);
+		if (isInternalProjectFile(filename, projectRoot)) {
 			return {};
 		}
 
@@ -63,7 +69,7 @@ export const requireExportedTypesRule = /** @type {const} */ ({
 		// Several export names can refer to the same symbol. Distinct symbols may share a declaration name.
 		const getExportedSymbols = sourceFile => new Set(getModuleExports(checker, sourceFile).map(([, symbol]) => symbol));
 
-		const indexPath = getProjectIndexPath(filename, options.indexFile);
+		const indexPath = path.join(projectRoot, options.indexFile ?? 'index.d.ts');
 
 		let indexExportsByPath = indexExportsByProgram.get(program);
 		if (!indexExportsByPath) {

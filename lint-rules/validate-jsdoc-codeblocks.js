@@ -4,6 +4,7 @@ import {isDeepStrictEqual} from 'node:util';
 import ts from 'typescript';
 import {createFSBackedSystem, createVirtualTypeScriptEnvironment} from '@typescript/vfs';
 import {getTypeScriptCodeblocks} from './codeblocks.js';
+import {isInternalProjectFile} from './project-index-path.js';
 
 const FILENAME = 'example-codeblock.ts';
 const TWOSLASH_COMMENT = '//=>';
@@ -203,11 +204,6 @@ export const validateJSDocCodeblocksRule = /** @type {const} */ ({
 	create(context) {
 		const filename = context.filename.replaceAll('\\', '/');
 
-		// Skip internal files
-		if (filename.includes('/internal/')) {
-			return {};
-		}
-
 		const examples = [];
 		return {
 			'TSTypeAliasDeclaration, TSInterfaceDeclaration'(node) {
@@ -245,7 +241,8 @@ export const validateJSDocCodeblocksRule = /** @type {const} */ ({
 					.toArray()));
 			},
 			'Program:exit'() {
-				if (examples.length === 0) {
+				// An internal folder outside the package must not change which examples are validated.
+				if (examples.length === 0 || isInternalProjectFile(filename)) {
 					return;
 				}
 
