@@ -1,3 +1,4 @@
+import type {MatchingNamedNumericKeys} from './internal/keys.d.ts';
 import type {KeysOfUnion} from './keys-of-union.d.ts';
 import type {ApplyDefaultOptions} from './apply-default-options.d.ts';
 import type {RequireNone} from './require-none.d.ts';
@@ -55,7 +56,7 @@ This type is a stricter version of [`Omit`](https://www.typescriptlang.org/docs/
 
 This type was proposed to the TypeScript team, which declined it, saying they prefer that libraries implement stricter versions of the built-in types ([microsoft/TypeScript#30825](https://github.com/microsoft/TypeScript/issues/30825#issuecomment-523668235)).
 
-Note: For a generic conditional type, TypeScript only accepts the keys that all its branches share, because it does not know which branch applies. To remove a key that only some branches have, intersect it with `KeysOfUnion`, as in `Except<Conditional<T>, 'key' & KeysOfUnion<Conditional<T>>>`. When the resolved type does not have the key, nothing is removed.
+Note: For a generic conditional type, TypeScript only accepts the keys that all its branches share, because it does not know which branch applies. To remove a key that only some branches have, intersect it with `KeysOfUnion`, as in `Except<Conditional<T>, 'key' & KeysOfUnion<Conditional<T>>>`. When the resolved type does not have the key, nothing is removed. A numeric key and its canonical string spelling identify the same named field in each union member.
 
 @example
 ```
@@ -110,10 +111,12 @@ export type Except<ObjectType, KeysType extends KeysOfUnion<ObjectType>, Options
 type _Except<ObjectType, KeysType, Options extends Required<ExceptOptions>> =
 	Options['requireExactProps'] extends true
 		? ObjectType extends unknown
-			? {[KeyType in keyof ObjectType as Filter<KeyType, KeysType>]: ObjectType[KeyType]} & RequireNone<KeysType & keyof ObjectType>
+			? ExceptProperties<ObjectType, KeysType> & RequireNone<(KeysType & keyof ObjectType) | MatchingNamedNumericKeys<ObjectType, KeysType>>
 			: never
-		: {
-			[KeyType in keyof ObjectType as Filter<KeyType, KeysType>]: ObjectType[KeyType];
-		};
+		: ExceptProperties<ObjectType, KeysType>;
+
+type ExceptProperties<ObjectType, KeysType> = {
+	[KeyType in keyof ObjectType as Filter<KeyType, KeysType | MatchingNamedNumericKeys<ObjectType, KeysType>>]: ObjectType[KeyType];
+};
 
 export {};

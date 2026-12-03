@@ -113,3 +113,14 @@ expectTypeOf<{keep: true; [removedSymbol]: undefined}>().not.toBeAssignableTo<Ex
 declare const exactRemovedKeys: ExactRemovedKeys;
 // @ts-expect-error Omission retains the modifiers of unselected fields.
 exactRemovedKeys.keep = true;
+
+// Both spellings omit the same field, keeping the other declarations in each member.
+type AliasedSettings = {kind: 'number'; 0: number; readonly keep: boolean} | {kind: 'string'; '0': string; keep?: string};
+type OmittedNumericAlias = {kind: 'number'; readonly keep: boolean} | {kind: 'string'; keep?: string};
+expectTypeOf<Except<AliasedSettings, '0'>>().toBe<OmittedNumericAlias>();
+expectTypeOf<Except<AliasedSettings, 0>>().toBe<OmittedNumericAlias>();
+
+type ExactNumericOmission = Except<AliasedSettings, '0', {requireExactProps: true}>;
+expectTypeOf<{kind: 'number'; keep: boolean}>().toBeAssignableTo<ExactNumericOmission>();
+expectTypeOf<{kind: 'number'; keep: boolean; 0: number}>().not.toBeAssignableTo<ExactNumericOmission>();
+expectTypeOf<{kind: 'number'; keep: boolean; '0': undefined}>().not.toBeAssignableTo<ExactNumericOmission>();
