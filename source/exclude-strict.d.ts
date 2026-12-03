@@ -1,3 +1,5 @@
+import type {MatchingUnionFilters} from './internal/union-filter.d.ts';
+
 /**
 A stricter version of {@link Exclude<T, U>} that ensures every member of `U` can successfully exclude something from `T`.
 
@@ -39,13 +41,9 @@ type Example2 = ExcludeStrict<{x: number; y: number} | {x: string; y: string}, u
 @category Improved Built-in
 */
 export type ExcludeStrict<
-	T,
-	U extends [U] extends [
-		// Check matching members directly, because a retained structural supertype can hide a removed member.
-		U extends unknown ? (Extract<T, U> extends never ? never : U) : never,
-	]
-		? unknown
-		: never,
-> = Exclude<T, U>;
+	Union,
+	// Check matching members directly, because a retained structural supertype can hide a removed member.
+	Filter extends [Filter] extends [MatchingUnionFilters<Union, Filter>] ? unknown : never,
+> = Exclude<Union, Filter>;
 
 export {};

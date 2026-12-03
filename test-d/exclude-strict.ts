@@ -122,3 +122,10 @@ type ReadonlyBasicEntry = ExcludeStrict<{readonly id: string} | {readonly id: st
 declare const readonlyBasicEntry: ReadonlyBasicEntry;
 // @ts-expect-error A valid replacement value cannot be written to a readonly member.
 readonlyBasicEntry.id = 'replacement';
+
+// Removing a known alternative keeps the remaining generic record precise.
+type PendingRequest<Other extends {state: 'complete' | 'stopped'}> = ExcludeStrict<Other | {state: 'pending'; reference: string}, {state: 'pending'}>;
+expectTypeOf<PendingRequest<{state: 'complete'; reference: string}>>().toBe<{state: 'complete'; reference: string}>();
+
+// @ts-expect-error A valid known filter does not excuse a filter with no matching member.
+type InvalidMixedRequest<Other extends {state: 'complete' | 'stopped'}> = ExcludeStrict<Other | {state: 'pending'}, {state: 'pending'} | {state: 'missing'}>;

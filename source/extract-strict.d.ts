@@ -1,3 +1,5 @@
+import type {MatchingUnionFilters} from './internal/union-filter.d.ts';
+
 /**
 A stricter version of {@link Extract<T, U>} that ensures every member of `U` can successfully extract something from `T`.
 
@@ -39,13 +41,9 @@ type Example2 = ExtractStrict<{x: number; y: number} | {x: string; y: string}, u
 @category Improved Built-in
 */
 export type ExtractStrict<
-	T,
-	U extends [U] extends [
-		// Ensure every member of `U` extracts something from `T`
-		U extends unknown ? (Extract<T, U> extends never ? never : U) : never,
-	]
-		? unknown
-		: never,
-> = Extract<T, U>;
+	Union,
+	// Ensure every member of `Filter` extracts something from `Union`.
+	Filter extends [Filter] extends [MatchingUnionFilters<Union, Filter>] ? unknown : never,
+> = Extract<Union, Filter>;
 
 export {};

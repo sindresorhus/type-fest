@@ -93,3 +93,10 @@ expectTypeOf<ExtractStrict<string | string[] | {a: string; b: number}, never>>()
 expectTypeOf<ExtractStrict<[number, number] | {x: number; y: number}, unknown[]>>().toBe<[number, number]>();
 expectTypeOf<ExtractStrict<[number, number] | [number, number, number], {length: 2}>>().toBe<[number, number]>();
 expectTypeOf<ExtractStrict<string | string[] | {data: string | string[]}, {data: unknown}>>().toBe<{data: string | string[]}>();
+
+// A known alternative can be selected before the other alternatives are resolved.
+type PendingRequest<Other extends {state: 'complete' | 'stopped'}> = ExtractStrict<Other | {state: 'pending'; reference: string}, {state: 'pending'}>;
+expectTypeOf<PendingRequest<{state: 'complete'; reference: string}>>().toBe<{state: 'pending'; reference: string}>();
+
+// @ts-expect-error A valid known filter does not excuse a filter with no matching member.
+type InvalidMixedRequest<Other extends {state: 'complete' | 'stopped'}> = ExtractStrict<Other | {state: 'pending'}, {state: 'pending'} | {state: 'missing'}>;
