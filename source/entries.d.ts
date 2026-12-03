@@ -29,6 +29,8 @@ Create a type that describes the key-value pairs produced when calling a collect
 
 For example the {@link https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Object/entries|`Object`}, {@link https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Map/entries|`Map`}, {@link https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/entries|`Array`}, and {@link https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Set/entries|`Set`} collections all have this method. Note that `WeakMap` and `WeakSet` do not have this method since their entries are not enumerable.
 
+Typed arrays use numeric indices, as their `entries()` method does.
+
 @see `Entry` if you want to just access the type of a single entry.
 @see `ObjectEntries` for the entries of a generic object type.
 

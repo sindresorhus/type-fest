@@ -327,7 +327,23 @@ expectTypeOf<Entry<PossiblyWeakCollection>>().toBe<[object, string]>();
 expectTypeOf<Entries<PossiblyWeakCollection>>().toBe<Array<[object, string]>>();
 expectTypeOf<Entries<readonly [] | WeakSet<object>>>().toBe<never[]>();
 
+// A typed array's iterator uses numeric indices and its own element type.
+expectTypeOf<Entry<Uint8Array<ArrayBuffer>>>().toBe<[number, number]>();
+expectTypeOf<Entries<BigInt64Array<SharedArrayBuffer>>>().toBe<Array<[number, bigint]>>();
+expectTypeOf<Entry<Float32Array | BigUint64Array>>().toBe<[number, number] | [number, bigint]>();
+expectTypeOf<Entries<Uint8Array | ReadonlyMap<string, boolean>>>().toBe<Array<[number, number]> | Array<[string, boolean]>>();
+
 // A map entry keeps both generic types inferred by the separate projection utilities.
 function _createMapEntry<Key, Value>(key: MapKey<ReadonlyMap<Key, Value>>, value: MapValue<ReadonlyMap<Key, Value>>): Entry<ReadonlyMap<Key, Value>> {
 	return [key, value];
 }
+
+// A literal length alone does not give an array or typed array separate tuple positions.
+expectTypeOf<Entry<string[] & {length: 2}>>().toBe<[number, string]>();
+expectTypeOf<[1, 'second']>().toBeAssignableTo<Entry<string[] & {'0': 'first'; length: 2}>>();
+expectTypeOf<[[0, 'first'], [1, 'second']]>().toBeAssignableTo<Entries<readonly string[] & {'0': 'first'; length: 2}>>();
+expectTypeOf<Entry<string[] & {0: 'first'; '2': 'third'; length: 3}>>().toBe<[number, string]>();
+expectTypeOf<Entry<readonly [string, string] & {0: 'first'}>>().toBe<[0, 'first'] | [1, string]>();
+expectTypeOf<Entries<readonly string[] & {length: 2}>>().toBe<Array<[number, string]>>();
+expectTypeOf<Entry<Uint8Array & {length: 2}>>().toBe<[number, number]>();
+expectTypeOf<Entry<string[] & {length: 0}>>().toBe<never>();

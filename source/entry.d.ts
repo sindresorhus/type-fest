@@ -1,20 +1,39 @@
 import type {ObjectEntries} from './entries.d.ts'; // For `@link`
 import type {MapEntryTypes} from './internal/map.d.ts';
+import type {KeyToString} from './internal/string.d.ts';
 import type {IsAny} from './is-any.d.ts';
+import type {OmitIndexSignature} from './omit-index-signature.d.ts';
+import type {Subtract} from './subtract.d.ts';
+import type {TupleOf} from './tuple-of.d.ts';
+import type {TypedArray} from './typed-array.d.ts';
 
 /**
-The key-value pairs `Array.prototype.entries` yields.
+The key-value pairs that array and typed array entry iterators yield.
 
-An array of unknown length has one index type and one element type, so a single pair describes every entry. A tuple has an index per position, so it gets one pair per position instead, which keeps each index paired with its own element: `[1, 'a']` is not an entry of `['a', 1]`.
+An array without a declared key for every position gets a pair with a numeric index and the array's element type. A tuple gets one pair per position, which keeps each index paired with its own element: `[1, 'a']` is not an entry of `['a', 1]`.
 */
-export type _ArrayEntry<BaseType extends readonly unknown[]> = number extends BaseType['length']
-	? [number, BaseType[number]]
-	: keyof BaseType extends infer Key
-		// A tuple's positions are its numeric keys, spelled as strings. Anything else on `keyof` belongs to the array every tuple is, so it is not an index and has no entry.
-		? Key extends `${infer Index extends number}`
-			? [Index, BaseType[Key & keyof BaseType]]
-			: never
-		: never;
+export type _ArrayEntry<BaseType extends readonly unknown[] | TypedArray> = BaseType['length'] extends 0
+	? never
+	: number extends BaseType['length'] ? [number, BaseType[number]] : FixedArrayEntry<BaseType>;
+
+type FixedArrayEntry<
+	BaseType extends readonly unknown[] | TypedArray,
+	DeclaredPositions = KeyToString<keyof OmitIndexSignature<BaseType>> & `${number}`,
+> =
+	// A literal length does not add tuple positions to an array or typed array. Check the last position before building the full set of indices for a potentially large length.
+	[`${Subtract<Exclude<BaseType['length'], 0>, 1>}`] extends [DeclaredPositions]
+		? [ArrayEntryPositions<BaseType['length']>] extends [DeclaredPositions]
+			// A tuple's positions are its numeric keys. Only positions within the array's length have entries.
+			? EntryAtPosition<BaseType, ArrayEntryPositions<BaseType['length']>>
+			: [number, BaseType[number]]
+		: [number, BaseType[number]];
+
+type ArrayEntryPositions<Length extends number> = Length extends unknown ? keyof TupleOf<Length> & `${number}` : never;
+
+type EntryAtPosition<BaseType extends readonly unknown[] | TypedArray, Position> = Position extends `${infer Index extends number}`
+	? [Index, BaseType[Index]]
+	: never;
+
 export type _MapEntry<BaseType> = IsAny<BaseType> extends true ? [any, any] : MapEntryTypes<BaseType>;
 /**
 The key-value pairs `Object.entries` yields.
@@ -79,6 +98,8 @@ Create a type that describes a single key-value pair produced when calling a col
 
 For example the {@link https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Object/entries|`Object`}, {@link https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Map/entries|`Map`}, {@link https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/entries|`Array`}, and {@link https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Set/entries|`Set`} collections all have this method. Note that `WeakMap` and `WeakSet` do not have this method since their entries are not enumerable.
 
+Typed arrays use numeric indices, as their `entries()` method does.
+
 @see `Entries` if you want to just access the type of the array of entries (which is the return of the `.entries()` method).
 @see `ObjectEntry` for the entry of a generic object type.
 
@@ -132,7 +153,7 @@ export type Entry<BaseType> =
 		: BaseType extends ReadonlySet<unknown> ? _SetEntry<BaseType>
 			// A `WeakMap` and a `WeakSet` have no `entries` method, so there is no entry to describe. They are matched before plain objects, because they would otherwise be treated as one. They must come after `Map` and `Set`, because the methods of `WeakMap` and `WeakSet` are compared bivariantly, which makes a `Map` with object keys assignable to `WeakMap<WeakKey, unknown>`.
 			: BaseType extends WeakMap<WeakKey, unknown> | WeakSet<WeakKey> ? never
-				: BaseType extends readonly unknown[] ? _ArrayEntry<BaseType>
+				: BaseType extends readonly unknown[] | TypedArray ? _ArrayEntry<BaseType>
 					: BaseType extends object ? _ObjectEntry<BaseType>
 						: never;
 
