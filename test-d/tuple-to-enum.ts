@@ -246,3 +246,11 @@ expectTypeOf<TupleToEnum<AliasEntries, {numeric: true; startIndex: Tagged<5, 'Of
 
 // A fixed-length array contributes its literal element without a numeric index signature.
 expectTypeOf<TupleToEnum<FixedLengthArray<'home', 3>>>().toBe<{readonly home: 'home'}>();
+
+// A wide negative offset preserves positions below, at, and above zero.
+type NegativeOffsetEvents = TupleToEnum<readonly [0, ...EventNames, '0', typeof sym1], {numeric: true; startIndex: -52}>;
+expectTypeOf<NegativeOffsetEvents[0]>().toBe<-52 | 109>();
+expectTypeOf<NegativeOffsetEvents['event-50']>().toBe<-1>();
+expectTypeOf<NegativeOffsetEvents['event-51']>().toBe<0>();
+expectTypeOf<NegativeOffsetEvents['event-52']>().toBe<1>();
+expectTypeOf<NegativeOffsetEvents[typeof sym1]>().toBe<110>();

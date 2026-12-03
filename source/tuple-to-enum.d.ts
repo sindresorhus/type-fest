@@ -1,4 +1,10 @@
 import type {ArrayValues} from './array-values.d.ts';
+import type {ArrayChunk} from './array-chunk.d.ts';
+import type {ArrayFlat} from './array-flat.d.ts';
+import type {Absolute} from './absolute.d.ts';
+import type {ArrayReverse} from './array-reverse.d.ts';
+import type {IndexTuple} from './index-tuple.d.ts';
+import type {Negate} from './negate.d.ts';
 import type {ApplyDefaultOptions} from './apply-default-options.d.ts';
 import type {DigitCharacter} from './characters.d.ts';
 import type {TupleOf} from './tuple-of.d.ts';
@@ -82,7 +88,7 @@ export type TupleToEnum<Tuple extends readonly PropertyKey[], Options extends Tu
 	ifNot: Tuple extends unknown // For distributing `Tuple`
 		? ApplyDefaultOptions<TupleToEnumOptions, DefaultTupleToEnumOptions, Options> extends infer ResolvedOptions extends Required<TupleToEnumOptions>
 			? ResolvedOptions['numeric'] extends true
-				? NumericEnumEntries<Tuple, ResolvedOptions['startIndex']> extends [infer Entries extends readonly PropertyKey[], infer StartIndex extends number]
+				? NumericEnumEntries<Tuple, ResolvedOptions['startIndex']> extends [infer Entries extends readonly PropertyKey[], infer StartIndex extends number | readonly number[]]
 					// Inline, so that the result shows as an object instead of an internal alias.
 					? {
 						readonly [Index in keyof Entries as Index extends `${number}`
@@ -94,7 +100,9 @@ export type TupleToEnum<Tuple extends readonly PropertyKey[], Options extends Tu
 							// Inferred tuple indexes already have the correct value when the offset is zero.
 							? [StartIndex] extends [0]
 								? IndexNumber
-								: Sum<IndexNumber, StartIndex>
+								: StartIndex extends readonly number[]
+									? StartIndex[IndexNumber]
+									: Sum<IndexNumber, StartIndex & number>
 							: never; // Not an index
 					}
 					: never
@@ -107,20 +115,36 @@ export type TupleToEnum<Tuple extends readonly PropertyKey[], Options extends Tu
 
 type UpToThreeDigits = `${DigitCharacter}${DigitCharacter | ''}${DigitCharacter | ''}`;
 
-// Prefix filtered entries so the tuple's own indices include the offset.
+// Prefix filtered entries for a positive offset so the tuple's own indices include it.
 type NumericEnumEntries<Tuple extends readonly PropertyKey[], Offset extends number> = [Offset] extends [0]
 	? [Tuple, Offset]
 	: '31' extends keyof Tuple
 		// Bound both lengths so the padded input stays below the compiler's tuple limit.
-		? `${Tuple['length'] | Offset}` extends UpToThreeDigits
+		? `${Tuple['length'] | Offset}` extends UpToThreeDigits | `-${UpToThreeDigits}`
 			? IsUnion<Offset> extends false
 				// A tuple spread can lose extra declared keys. Preserve those inputs for the arithmetic mapping.
 				? [keyof Tuple, [...Tuple]] extends [keyof [...Tuple], Tuple]
-					? [[...TupleOf<Offset, never>, ...Tuple], 0]
+					? `${Offset}` extends UpToThreeDigits
+						? [[...TupleOf<Offset, never>, ...Tuple], 0]
+						: ['127' | `${Absolute<Offset>}`, IsLiteral<Tuple[number]>] extends [keyof Tuple, true]
+							// A dense tuple with a negative offset pays for one shared table when the magnitude fits in the tuple.
+							? [Tuple, IndicesForNegativeOffset<Offset, Tuple['length']>]
+							: [Tuple, Offset]
 					: [Tuple, Offset]
 				: [Tuple, Offset]
 			: [Tuple, Offset]
 		: [Tuple, Offset];
+
+// Read negative positions from a reversed magnitude list, then continue with the ordinary indices from zero.
+type IndicesForNegativeOffset<Offset extends number, Length extends number> = IndexTuple<[...TupleOf<Absolute<Offset>>, unknown]> extends [0, ...infer Magnitudes extends number[]]
+	? [...ReverseNegativeIndexBlocks<ArrayReverse<ArrayChunk<Magnitudes, 50>>>, ...IndexTuple<TupleOf<Length>>]
+	: never;
+
+type ReverseNegativeIndexBlocks<Chunks extends number[][]> = ArrayFlat<{
+	[Index in keyof Chunks]: ArrayReverse<NegativeIndices<Chunks[Index]>>;
+}>;
+
+type NegativeIndices<Indices extends number[]> = {[Index in keyof Indices]: Negate<Indices[Index]>};
 
 // Filter per element, because a union like `string | 'foo'` collapses to `string`
 type LiteralElements<Tuple extends readonly PropertyKey[]> = ArrayValues<{
