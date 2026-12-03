@@ -1,6 +1,6 @@
 import type {ObjectEntries} from './entries.d.ts'; // For `@link`
-import type {MapKey} from './map-key.d.ts';
-import type {MapValue} from './map-value.d.ts';
+import type {MapEntryTypes} from './internal/map.d.ts';
+import type {IsAny} from './is-any.d.ts';
 
 /**
 The key-value pairs `Array.prototype.entries` yields.
@@ -15,7 +15,7 @@ export type _ArrayEntry<BaseType extends readonly unknown[]> = number extends Ba
 			? [Index, BaseType[Key & keyof BaseType]]
 			: never
 		: never;
-export type _MapEntry<BaseType> = [MapKey<BaseType>, MapValue<BaseType>];
+export type _MapEntry<BaseType> = IsAny<BaseType> extends true ? [any, any] : MapEntryTypes<BaseType>;
 /**
 The key-value pairs `Object.entries` yields.
 

@@ -1,5 +1,5 @@
 import {expectTypeOf} from 'nz';
-import type {Entry, Entries, ObjectEntries, ObjectEntry} from '../index.d.ts';
+import type {Entry, Entries, MapKey, MapValue, ObjectEntries, ObjectEntry} from '../index.d.ts';
 
 // Objects
 const objectExample = {a: 1};
@@ -326,3 +326,8 @@ type PossiblyWeakCollection = WeakMap<object, number> | WeakSet<object> | Readon
 expectTypeOf<Entry<PossiblyWeakCollection>>().toBe<[object, string]>();
 expectTypeOf<Entries<PossiblyWeakCollection>>().toBe<Array<[object, string]>>();
 expectTypeOf<Entries<readonly [] | WeakSet<object>>>().toBe<never[]>();
+
+// A map entry keeps both generic types inferred by the separate projection utilities.
+function _createMapEntry<Key, Value>(key: MapKey<ReadonlyMap<Key, Value>>, value: MapValue<ReadonlyMap<Key, Value>>): Entry<ReadonlyMap<Key, Value>> {
+	return [key, value];
+}

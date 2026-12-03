@@ -1,3 +1,4 @@
+import type {MapEntryTypes} from './internal/map.d.ts';
 import type {IsAny} from './is-any.d.ts';
 import type {MapValue} from './map-value.d.ts'; // For `@link`
 
@@ -38,14 +39,8 @@ getLabel('middle');
 
 @category Map
 */
-export type MapKey<MapType> = IsAny<MapType> extends true
+export type MapKey<MapType> =
 	// `infer` gives `unknown` for `any`, so `any` is passed through as is.
-	? any
-	// `ReadonlyMap` also matches `Map`. It must be checked before `WeakMap`, because the methods of `WeakMap` are compared bivariantly, which makes a `Map` with object, symbol, `unknown`, `any`, or `never` keys assignable to `WeakMap` too. A key inferred from `WeakMap` is limited to `WeakKey`, so `Map<unknown, string>` would give `WeakKey`.
-	: MapType extends ReadonlyMap<infer Key, unknown>
-		? Key
-		: MapType extends WeakMap<infer Key, unknown>
-			? Key
-			: never;
+	IsAny<MapType> extends true ? any : MapEntryTypes<MapType>[0];
 
 export {};
