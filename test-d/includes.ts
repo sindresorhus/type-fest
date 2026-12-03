@@ -452,3 +452,10 @@ expectTypeOf<Includes<readonly [1, ...never[], 2], never>>().toBe<false>();
 expectTypeOf<Includes<readonly [1, ...never[], 2], never, {distributeItem: true}>>().toBe<false>();
 expectTypeOf<Includes<readonly [never, ...never[]], never>>().toBe<true>();
 expectTypeOf<Includes<readonly [...never[], never], never>>().toBe<true>();
+
+// Optional never represents a missing position, while explicit undefined can be present.
+expectTypeOf<Includes<[never?], undefined>>().toBe<false>();
+expectTypeOf<Includes<readonly [1, never?, ...string[]], undefined>>().toBe<false>();
+expectTypeOf<Includes<[never?], undefined, {distributeItem: true}>>().toBe<false>();
+expectTypeOf<Includes<[undefined?], undefined>>().toBe<boolean>();
+expectTypeOf<Includes<readonly [1, undefined?, ...string[]], undefined>>().toBe<boolean>();

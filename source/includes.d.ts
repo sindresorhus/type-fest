@@ -139,7 +139,7 @@ Keep each position's match state in a tuple, so a known match can decide the res
 */
 type IncludesFixedTupleMatches<Array_ extends UnknownArray, Item, Options extends Required<IncludesOptions>> = {
 	[Key in keyof Array_]-?: ({} extends Pick<Array_, Key>
-		? IncludesOptionalPosition<Pick<Array_, Key> extends {[Position in Key]?: infer Element} ? [Element?] : never, Item, Options>
+		? IncludesOptionalPosition<Array_, Key, Item, Options>
 		: IsEqualOrExtend<Array_[Key], Item, Options['distributeItem']>
 	) extends infer Matches
 		? [Matches] extends [true]
@@ -149,12 +149,17 @@ type IncludesFixedTupleMatches<Array_ extends UnknownArray, Item, Options extend
 };
 
 /**
-An optional position can only produce a possible match.
+Read the declared value of an optional position, preserving explicit `undefined`. It can only produce a possible match, and `never` cannot hold a value.
 */
-type IncludesOptionalPosition<Position extends UnknownArray, Item, Options extends Required<IncludesOptions>> =
-	Position extends readonly [(infer Element)?, ...unknown[]]
-		? true extends IsEqualOrExtend<Element, Item, Options['distributeItem']> ? boolean : false
-		: never;
+type IncludesOptionalPosition<
+	Array_ extends UnknownArray,
+	Key extends keyof Array_,
+	Item,
+	Options extends Required<IncludesOptions>,
+	Element = Required<Pick<Array_, Key>>[Key],
+> = IsNever<Element> extends true
+	? false
+	: true extends IsEqualOrExtend<Element, Item, Options['distributeItem']> ? boolean : false;
 
 /**
 `Found` is `boolean` once an element may be the item, so a possible match is remembered while the search continues for a certain one. Carrying it along, instead of returning `true | <rest of the search>`, keeps the recursion in tail position, so long tuples do not hit the instantiation depth limit.
@@ -182,15 +187,15 @@ type _Includes<
 					? IsNever<Array_[number]> extends true ? false : boolean // A `never` rest cannot hold a value.
 					: false)
 		// The array starts with a fixed element, which can be optional, so the elements are searched from the start.
-		: Array_ extends readonly [(infer First)?, ...infer Rest]
-			// Optional inference preserves explicitly declared `undefined` without adding the missing-position value. A required element is read with `Array_[0]`, because inference from a tuple intersection, such as a tuple with metadata, widens `First` to every element. An indexed value without `undefined` can only be a required element, so the property check, which is slow for long tuples, is only needed when it includes `undefined`.
-			? IsEqualOrExtend<undefined extends Array_[0] ? Array_ extends {0: unknown} ? Array_[0] : First : Array_[0], Item, Options['distributeItem']> extends infer Result
+		: Array_ extends readonly [unknown?, ...infer Rest]
+			// An indexed value without `undefined` can only be required. Read a required position directly, because tuple inference can widen positions when metadata is present.
+			? (undefined extends Array_[0]
+				? Array_ extends {0: unknown}
+					? IsEqualOrExtend<Array_[0], Item, Options['distributeItem']>
+					: IncludesOptionalPosition<Array_, '0' & keyof Array_, Item, Options>
+				: IsEqualOrExtend<Array_[0], Item, Options['distributeItem']>) extends infer Result
 				? [Result] extends [true]
-					// An optional element can be absent, so it is only a possible match. Its value excludes implicit `undefined`, so `Includes<[1?], undefined>` is `false`.
-					// Check the property directly because an intersection can make an optional tuple position required.
-					? Array_ extends {0: unknown}
-						? true
-						: _Includes<Rest, Item, Options, boolean, [...Steps, unknown]>
+					? true
 					: _Includes<Rest, Item, Options, Found | (true extends Result ? boolean : false), [...Steps, unknown]>
 				: never // Should never happen
 			: never; // Should never happen
