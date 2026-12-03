@@ -66,21 +66,26 @@ type NewContainer<Key extends PropertyKey> = KeyToString<Key> extends `${bigint}
 /**
 Set the property at `Key` in the object, and create the key when no member declares it and no index signature covers it.
 */
-type SetPropertyInObject<BaseType extends object, Key extends PropertyKey, Rest extends readonly PropertyKey[], Value> =
+type SetPropertyInObject<
+	BaseType extends object,
+	Key extends PropertyKey,
+	Rest extends readonly PropertyKey[],
+	Value,
+	Declared extends keyof BaseType = DeclaredKey<BaseType, Key>,
+	Covering extends PropertyKey = CoveringSignature<BaseType, Key>,
+> =
 	// Simplify only the rebuilt object, preserving untouched properties and replacement values, including class instances and arrays.
 	SimplifyObject<{
-		[Member in keyof BaseType]: Member extends KeyMatch<Key, Member>
-			// A key under an index signature unions the original value, because the signature constrains every key it covers. An undeclared entry may be missing, so it also sets into a new container.
-			? [CoveringSignature<BaseType, Key>] extends [never]
-				? SetPropertyAtPath<BaseType[Member], Rest, Value>
-				: BaseType[Member] | SetPropertyAtPath<BaseType[Member] | (IsIndexSignatureKey<Member> extends true ? undefined : never), Rest, Value>
-			: BaseType[Member]
+		[Member in keyof BaseType]: [Covering] extends [never]
+			? Member extends Declared ? SetPropertyAtPath<BaseType[Member], Rest, Value> : BaseType[Member]
+			: Member extends KeyMatch<Key, Member>
+				// A key under an index signature unions the original value, because the signature constrains every key it covers. An undeclared entry may be missing, so it also sets into a new container.
+				? BaseType[Member] | SetPropertyAtPath<BaseType[Member] | (IsIndexSignatureKey<Member> extends true ? undefined : never), Rest, Value>
+				: BaseType[Member]
 	}
-	& ([DeclaredKey<BaseType, Key>] extends [never]
-		? [CoveringSignature<BaseType, Key>] extends [never]
-			// The key is new, like `dot-prop` creating it at runtime.
-			? {[CreatedKey in KeyToString<Key>]: SetPropertyAtPath<undefined, Rest, Value>}
-			: {}
+	& ([Declared | Covering] extends [never]
+		// The key is new, like `dot-prop` creating it at runtime.
+		? {[CreatedKey in KeyToString<Key>]: SetPropertyAtPath<undefined, Rest, Value>}
 		: {})>;
 
 /**

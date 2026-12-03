@@ -1,6 +1,6 @@
 import {expectTypeOf} from 'nz';
 import type {DigitCharacter} from '../source/characters.d.ts';
-import type {ReadonlyDeep, SetProperty, Tagged} from '../index.d.ts';
+import type {IntRange, ReadonlyDeep, SetProperty, Tagged} from '../index.d.ts';
 
 // Key does not exist
 expectTypeOf<SetProperty<{}, 'foo', number>>().toBe<{foo: number}>();
@@ -368,3 +368,10 @@ expectTypeOf<UpdatedRouteSettings['route-99']>().toBe<{name: 'route-99'; timeout
 expectTypeOf<SetProperty<{other: number}, readonly ['missing', ...string[]], boolean>>().toBe<{other: number}>();
 expectTypeOf<SetProperty<readonly [number], readonly [0, ...string[]], boolean>>().toBe<readonly [number]>();
 expectTypeOf<SetProperty<{other: number}, readonly ['missing', ...string[]] | 'other', boolean>>().toBe<{other: number} | {other: boolean}>();
+
+// Reading the result across a wide union of known paths stays within the compiler limit.
+type WideRoute = `route-${IntRange<0, 430>}`;
+type WideSettings = {readonly [Route in WideRoute]: {route: Route; timeout: 30}};
+type WideUpdates = SetProperty<WideSettings, `${WideRoute}.timeout`, 0>;
+expectTypeOf<WideUpdates[WideRoute]>().toBeAssignableTo<{route: WideRoute; timeout: 0 | 30}>();
+expectTypeOf<WideUpdates['route-429']>().toBe<{route: 'route-429'; timeout: 0} | {route: 'route-429'; timeout: 30}>();
