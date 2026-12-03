@@ -1,3 +1,4 @@
+import type {ArrayValues} from './array-values.d.ts';
 import type {If} from './if.d.ts';
 import type {IsAny} from './is-any.d.ts';
 import type {IsLiteral} from './is-literal.d.ts';
@@ -63,15 +64,15 @@ Note: Every element must have the key property, and it must hold a `string` or a
 // The element's key value names its property. `UnwrapBrandedPrimitive` stops a branded value from erasing the key, and `& (string | number)` keeps the mapped key a valid property key for the compiler. Validate each element before combining its key values, so `any` cannot hide another element's invalid key type.
 export type ArrayToRecord<
 	ArrayType extends readonly object[],
-	KeyProperty extends keyof ArrayType[number] | keyof WithKeyAliases<ArrayType[number]>,
+	KeyProperty extends keyof ArrayValues<ArrayType> | keyof WithKeyAliases<ArrayValues<ArrayType>>,
 > = If<IsAny<ArrayType>, any,
 	KeyProperty extends unknown // For distributing `KeyProperty`
-		? false extends HasValidKey<ArrayType[number], KeyProperty>
+		? false extends HasValidKey<ArrayValues<ArrayType>, KeyProperty>
 			? never
-			: UnwrapBrandedPrimitive<KeyValues<ArrayType[number], KeyProperty>> & (string | number) extends infer Keys extends string | number
+			: UnwrapBrandedPrimitive<KeyValues<ArrayValues<ArrayType>, KeyProperty>> & (string | number) extends infer Keys extends string | number
 				? IsLiteral<Keys> extends true
-					? {[Item in ArrayType[number] as UnwrapBrandedPrimitive<Item[MatchingKey<Item, KeyProperty>]> & (string | number)]: Item}
-					: Record<Keys, ArrayType[number]>
+					? {[Item in ArrayValues<ArrayType> as UnwrapBrandedPrimitive<Item[MatchingKey<Item, KeyProperty>]> & (string | number)]: Item}
+					: Record<Keys, ArrayValues<ArrayType>>
 				: never
 		: never>;
 

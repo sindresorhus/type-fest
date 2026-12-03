@@ -4,6 +4,7 @@ import type {IsEqual} from '../is-equal.d.ts';
 import type {IsNever} from '../is-never.d.ts';
 import type {Not} from '../not.d.ts';
 import type {Or} from '../or.d.ts';
+import type {PropertyValue} from '../property-value.d.ts';
 import type {_SplitOnRestElement} from '../split-on-rest-element.d.ts';
 import type {TupleOf} from '../tuple-of.d.ts';
 import type {UnknownArray} from '../unknown-array.d.ts';
@@ -20,6 +21,18 @@ Infer the underlying array separately when the input has extra properties.
 export type ArrayWithoutMetadata<Array_ extends UnknownArray> = keyof ArrayMetadata<Array_> extends never
 	? Array_
 	: Array_ extends (infer Underlying extends UnknownArray) & ArrayMetadata<Array_> ? Underlying : Array_;
+
+/**
+Checks for a fixed length without a number index signature. A declared numeric key is not an index signature.
+*/
+export type IsFixedArrayWithoutIndexSignature<Array_ extends UnknownArray> = number extends keyof Array_ | Array_['length'] ? false : true;
+
+/**
+Provides a tuple shape for positional operations, including fixed-length arrays that lack a number index signature.
+*/
+export type ArrayForTupleOperations<Array_ extends UnknownArray> = IsFixedArrayWithoutIndexSignature<Array_> extends true
+	? ReadPositions<TupleOf<Array_['length']>, Array_>
+	: ArrayWithoutMetadata<Array_>;
 
 /**
 Compare the given element type and item type exactly, or by assignability in either direction when `Distribute` is `true`.
@@ -91,7 +104,10 @@ type ReadPrefixChunks<Array_ extends UnknownArray, Head extends UnknownArray = [
 Reads positions from the input while keeping the result a tuple.
 */
 export type ReadPositions<Positions extends UnknownArray, Array_ extends UnknownArray> = {
-	[Key in keyof Positions]: Key extends keyof Array_ ? Array_[Key] : never;
+	[Key in keyof Positions]: Key extends keyof Array_
+		? Array_[Key]
+		// Without a number index signature, a canonical alias can only name a declared position.
+		: number extends keyof Array_ ? never : PropertyValue<Array_, Key>;
 };
 
 /**

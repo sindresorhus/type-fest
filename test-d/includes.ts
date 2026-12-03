@@ -1,5 +1,5 @@
 import {expectTypeOf} from 'nz';
-import type {Includes, IncludesOptions, Tagged, TupleOf} from '../index.d.ts';
+import type {FixedLengthArray, Includes, IncludesOptions, Tagged, TupleOf} from '../index.d.ts';
 
 // Fixed-length tuples
 expectTypeOf<Includes<[1, 2, 3], 1>>().toBe<true>();
@@ -459,3 +459,7 @@ expectTypeOf<Includes<readonly [1, never?, ...string[]], undefined>>().toBe<fals
 expectTypeOf<Includes<[never?], undefined, {distributeItem: true}>>().toBe<false>();
 expectTypeOf<Includes<[undefined?], undefined>>().toBe<boolean>();
 expectTypeOf<Includes<readonly [1, undefined?, ...string[]], undefined>>().toBe<boolean>();
+
+// A declared fixed position is present even without a numeric index signature.
+expectTypeOf<Includes<FixedLengthArray<'name', 2>, 'name'>>().toBe<true>();
+expectTypeOf<Includes<FixedLengthArray<'name', 2>, 'other'>>().toBe<false>();

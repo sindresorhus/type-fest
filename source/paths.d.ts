@@ -1,5 +1,5 @@
 import type {UnknownCollection} from './unknown-collection.d.ts';
-import type {NonRecursiveType, KeyToString, CountExactInArray} from './internal/index.d.ts';
+import type {NonRecursiveType, KeyToString, CountExactInArray, ArrayWithoutMetadata} from './internal/index.d.ts';
 import type {IsNumberLike} from './is-number-like.d.ts';
 import type {ApplyDefaultOptions} from './apply-default-options.d.ts';
 import type {IsAny} from './is-any.d.ts';
@@ -345,7 +345,7 @@ Whether every key of the given object, or every element of the given tuple, is o
 type HasOnlyOptionalKeys<Value> = Value extends UnknownArray
 	? number extends Value['length'] // A non-tuple array or a tuple with a rest element has an index that is not optional.
 		? false
-		: [] extends Value
+		: [] extends ArrayWithoutMetadata<Value>
 			? true
 			: false
 	: Value extends object
@@ -429,11 +429,14 @@ type _Paths<T, Options extends Required<PathsOptions>, CurrentDepth extends numb
 				// Numeric enum members also accept `number`, so compare printed values to recognize finite limits.
 				? `${number}` extends `${Options['maxCircularDepth']}`
 					// No limit, so skip tracking the seen types, which would prevent TypeScript from reusing instantiations
-					? InternalPaths<T, Options, CurrentDepth, Seen, KeysToSkip<T, Options>>
+					? InternalPaths<PathSubject<T>, Options, CurrentDepth, Seen, KeysToSkip<T, Options>>
 					: GreaterThan<CountExactInArray<Seen, T>, Options['maxCircularDepth']> extends true // Limit the depth of circular references
 						? never
-						: InternalPaths<T, Options, CurrentDepth, [...Seen, T], KeysToSkip<T, Options>>
+						: InternalPaths<PathSubject<T>, Options, CurrentDepth, [...Seen, T], KeysToSkip<T, Options>>
 				: never;
+
+// Tuple metadata can turn a mapped tuple into an object and widen its numeric paths.
+type PathSubject<Type> = Type extends UnknownArray ? ArrayWithoutMetadata<Type> : Type;
 
 // The key map removes optional modifiers from the generated paths, while each value is read from its own required property.
 type InternalPaths<T, Options extends Required<PathsOptions>, CurrentDepth extends number, Seen extends unknown[], SkippedKey> =
@@ -488,7 +491,7 @@ type InternalPaths<T, Options extends Required<PathsOptions>, CurrentDepth exten
 					: never)
 			: never
 		: never
-	}[keyof T & (T extends UnknownArray ? number : unknown)];
+	}[keyof T & (T extends UnknownArray ? number | (number extends keyof T ? never : `${number}`) : unknown)];
 
 // A broad string at the root already includes every descendant path. A string index signature is never optional, and the current key map can still emit numeric indices.
 type DescendantValue<Type, Key extends keyof Type, Options extends Required<PathsOptions>, CurrentDepth extends number> =

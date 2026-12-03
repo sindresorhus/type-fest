@@ -1,6 +1,17 @@
 import {expectTypeOf} from 'nz';
 import type {Opaque, Tagged} from '../source/tagged.d.ts';
-import type {DigitCharacter, LiteralUnion, Paths, SetOptionalDeep} from '../index.d.ts';
+import type {DigitCharacter, FixedLengthArray, IsOptionalKeyOf, LiteralUnion, Paths, SetOptionalDeep} from '../index.d.ts';
+
+type OptionalFixedRows = SetOptionalDeep<FixedLengthArray<number, 2>, '1'>;
+expectTypeOf<IsOptionalKeyOf<OptionalFixedRows, '1'>>().toBe<true>();
+expectTypeOf<OptionalFixedRows[0]>().toBe<number>();
+expectTypeOf<OptionalFixedRows[1]>().toBe<number | undefined>();
+expectTypeOf<OptionalFixedRows['length']>().toBe<2>();
+expectTypeOf<Extract<keyof OptionalFixedRows, 'push'>>().toBe<never>();
+declare const optionalFixedRows: OptionalFixedRows;
+optionalFixedRows[1] = 1;
+// @ts-expect-error The length stays readonly.
+optionalFixedRows.length = 2;
 
 // Set nested key to optional
 declare const variation1: SetOptionalDeep<{a: number; b: {c: string}}, 'b.c'>;

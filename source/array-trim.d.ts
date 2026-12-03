@@ -1,7 +1,7 @@
 import type {If} from './if.d.ts';
 import type {IsReadonlyArray} from './is-readonly-array.d.ts';
 import type {ApplyDefaultOptions} from './apply-default-options.d.ts';
-import type {ArrayMetadata, ArrayWithoutMetadata, MaxLength} from './internal/array.d.ts';
+import type {ArrayMetadata, ArrayForTupleOperations, MaxLength} from './internal/array.d.ts';
 import type {IfNotAnyOrNever} from './internal/type.d.ts';
 import type {_SplitOnRestElement} from './split-on-rest-element.d.ts';
 import type {IsEqual} from './is-equal.d.ts';
@@ -154,7 +154,7 @@ type TrimMember<
 	Item,
 	Options extends Required<ArrayTrimOptions>,
 	Side extends 'start' | 'end',
-	Input extends UnknownArray = ArrayWithoutMetadata<Array_>,
+	Input extends UnknownArray = ArrayForTupleOperations<Array_>,
 > = (Side extends 'start' ? _ArrayTrimStart<Input, Item, Options> : _ArrayTrimEnd<Input, Item, Options>) extends infer Trimmed extends UnknownArray
 	// Infer positions without metadata, but retain the input when no elements were removed.
 	? (keyof ArrayMetadata<Array_> extends never ? Trimmed : IsEqual<Trimmed, Input> extends true ? Array_ : Trimmed) extends infer Result extends UnknownArray

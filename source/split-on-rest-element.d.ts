@@ -1,12 +1,11 @@
 import type {IfNotAnyOrNever} from './internal/type.d.ts';
 import type {ApplyDefaultOptions} from './apply-default-options.d.ts';
-import type {ArrayWithoutMetadata, MaxLength, ReadPositions, SplitLeadingRequiredChunks} from './internal/array.d.ts';
+import type {ArrayWithoutMetadata, IsFixedArrayWithoutIndexSignature, MaxLength, ReadPositions, SplitLeadingRequiredChunks} from './internal/array.d.ts';
 import type {TupleOf} from './tuple-of.d.ts';
 import type {IsReadonlyArray} from './is-readonly-array.d.ts';
 import type {UnknownArray} from './unknown-array.d.ts';
 import type {IsAny} from './is-any.d.ts';
 import type {If} from './if.d.ts';
-import type {IsNever} from './is-never.d.ts';
 import type {ExtractRestElement} from './extract-rest-element.d.ts'; // For `@link`
 import type {ExcludeRestElement} from './exclude-rest-element.d.ts'; // For `@link`
 
@@ -89,7 +88,7 @@ export type _SplitOnRestElement<
 	Options extends Required<SplitOnRestElementOptions>,
 > = number extends [...Array_]['length']
 	// A fixed-length array with no number index signature cannot be spread, but its declared positions still make a complete prefix.
-	? [IsNever<keyof Array_ & number>, number extends Array_['length'] ? true : false] extends [true, false]
+	? IsFixedArrayWithoutIndexSignature<Array_> extends true
 		? [ReadPositions<TupleOf<Array_['length']>, Array_>, [], []]
 		: SplitLeadingRequiredChunks<Array_> extends infer Parts
 			? Parts extends [infer Head extends UnknownArray, infer Rest extends UnknownArray]
@@ -111,8 +110,8 @@ type RequireTuplePositions<Array_ extends UnknownArray> = UnboxTuplePositions<{
 	[Key in keyof Array_]-?: [{} extends Pick<Array_, Key> ? ReadOptionalTupleValue<Required<Pick<Array_, Key>>[Key]> : Array_[Key]];
 }>;
 
-// Preserve the optional tuple inference used by the traversal for an optional `never` position.
-type ReadOptionalTupleValue<Value> = Value | ([Value] extends [never] ? undefined : never);
+// Preserve the traversal's inference for optional `never` positions. Exclude the absent value when at least one member of the declared value is known.
+type ReadOptionalTupleValue<Value> = Value | Exclude<undefined, Value extends unknown ? undefined : never>;
 
 type UnboxTuplePositions<Array_ extends UnknownArray> = {
 	[Key in keyof Array_]: Array_[Key] extends [infer Value] ? Value : never;

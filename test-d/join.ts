@@ -1,5 +1,5 @@
 import {expectTypeOf} from 'nz';
-import type {Join, Opaque, StringRepeat, Tagged, TupleOf} from '../index.d.ts';
+import type {FixedLengthArray, Join, Opaque, StringRepeat, Tagged, TupleOf} from '../index.d.ts';
 
 // General use.
 const generalTestVariantMixed: Join<['foo', 0, 'baz'], '.'> = 'foo.0.baz';
@@ -275,3 +275,8 @@ type TaggedPath = Tagged<readonly ['routes', 'home'], 'Path'>;
 expectTypeOf<Join<TaggedPath, '.'>>().toBe<'routes.home'>();
 expectTypeOf<Join<Tagged<readonly ['prefix', ...string[], 'suffix'], 'Path'>, '.'>>().toBe<'prefix.suffix' | `prefix.${string}.suffix`>();
 expectTypeOf<Join<Tagged<readonly ['prefix', 'final'?], 'Path'>, '.'>>().toBe<'prefix' | 'prefix.' | 'prefix.final'>();
+
+// The fixed array declares every position even without a number index signature.
+expectTypeOf<Join<FixedLengthArray<'field', 3>, '.'>>().toBe<'field.field.field'>();
+expectTypeOf<Join<FixedLengthArray<string, 2> & {0: 'first'}, '.'>>().toBe<`first.${string}`>();
+expectTypeOf<Join<any, '.'>>().toBe<string>();

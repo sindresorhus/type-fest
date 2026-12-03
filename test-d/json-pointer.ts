@@ -1,8 +1,16 @@
 import {expectTypeOf} from 'nz';
-import type {DigitCharacter, JsonPointer, JsonPointerOptions, StringRepeat, Tagged} from '../index.d.ts';
+import type {DigitCharacter, FixedLengthArray, JsonPointer, JsonPointerOptions, StringRepeat, Tagged} from '../index.d.ts';
 
 // Basic
 expectTypeOf<JsonPointer<{foo: string}>>().toBe<'' | '/foo'>();
+
+// Fixed arrays keep their declared positions without a numeric index signature.
+type FixedPointerRows = FixedLengthArray<{name: string}, 2> & {1: {active: true}; metadata: true};
+expectTypeOf<JsonPointer<FixedPointerRows>>().toBe<'' | '/0' | '/0/name' | '/1' | '/1/name' | '/1/active'>();
+expectTypeOf<JsonPointer<{rows: FixedPointerRows}, {maxRecursionDepth: 1}>>().toBe<'' | '/rows' | '/rows/0' | '/rows/1'>();
+expectTypeOf<JsonPointer<FixedLengthArray<number, 0>>>().toBe<''>();
+type NumericPointerRow = Omit<readonly [{name: string}, boolean], number | '0'> & {readonly 0: {name: string}};
+expectTypeOf<JsonPointer<NumericPointerRow>>().toBe<'' | '/0' | '/0/name' | '/1'>();
 
 type DeepObject = {
 	a: {

@@ -1,5 +1,5 @@
 import {expectTypeOf} from 'nz';
-import type {ArrayTail, Tagged} from '../index.d.ts';
+import type {FixedLengthArray, ArrayTail, Tagged} from '../index.d.ts';
 
 declare const getArrayTail: <T extends readonly unknown[]>(array: T) => ArrayTail<T>;
 
@@ -107,3 +107,7 @@ expectTypeOf<ArrayTail<readonly [name: string, count?: number | undefined, ...re
 function _readBrandedTail<Value>(tail: ArrayTail<Tagged<readonly [name: string, value: Value], 'Row'>>): Value {
 	return tail[0];
 }
+
+// The fixed array declares every position even without a number index signature.
+expectTypeOf<ArrayTail<FixedLengthArray<'field', 3>>>().toBe<readonly ['field', 'field']>();
+expectTypeOf<ArrayTail<FixedLengthArray<number, 0 | 2>>>().toBe<readonly [] | readonly [number]>();

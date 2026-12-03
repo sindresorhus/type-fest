@@ -1,5 +1,6 @@
 import {expectTypeOf} from 'nz';
 import type {AllExtend, AllExtendOptions} from '../source/all-extend.d.ts';
+import type {FixedLengthArray} from '../source/fixed-length-array.d.ts';
 import type {Tagged} from '../source/tagged.d.ts';
 import type {TupleOf} from '../source/tuple-of.d.ts';
 import type {UnknownArray} from '../source/unknown-array.d.ts';
@@ -285,3 +286,7 @@ type RequiredNumericRun = readonly [...TupleOf<1050, 1>];
 expectTypeOf<AllExtend<RequiredNumericRun, number>>().toBe<true>();
 expectTypeOf<AllExtend<readonly [number | 'bad', ...RequiredNumericRun, 'bad'], number>>().toBe<false>();
 expectTypeOf<AllExtend<readonly [number | 'bad', ...RequiredNumericRun], number>>().toBe<boolean>();
+
+// Inspect the declared positions of a fixed-length array.
+expectTypeOf<AllExtend<FixedLengthArray<'name', 2>, string>>().toBe<true>();
+expectTypeOf<AllExtend<FixedLengthArray<'name', 2>, number>>().toBe<false>();

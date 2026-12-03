@@ -8,7 +8,7 @@ import type {Or} from '../or.d.ts';
 import type {_SplitOnRestElement} from '../split-on-rest-element.d.ts';
 import type {TupleOf} from '../tuple-of.d.ts';
 import type {UnknownArray} from '../unknown-array.d.ts';
-import type {ArrayMetadata, CollapseRestElement} from './array.d.ts';
+import type {ArrayForTupleOperations, ArrayMetadata, CollapseRestElement} from './array.d.ts';
 import type {IfNotAnyOrNever} from './type.d.ts';
 
 type ArrayExtendOptions = {strictNever?: boolean};
@@ -25,22 +25,25 @@ export type ArrayExtend<
 > = IfNotAnyOrNever<Array_, {
 	// Infer the underlying array separately from metadata so tuple inference preserves fixed positions.
 	ifNot: Array_ extends (infer Underlying extends UnknownArray) & ArrayMetadata<Array_>
-		// Start with a declared first element. Walking short tuples costs less than preparing the indexed path.
-		? '0' | '15' extends keyof Underlying
-			? FirstElementDecision<Underlying, Target, Decisive> extends infer Initial extends FirstElementDecision<Underlying, Target, Decisive>
-				? IsNever<Initial> extends true
-					? ReconstructedRequiredTuple<Underlying> extends infer Tuple extends UnknownArray
-						? IsNever<Tuple> extends true
-							? CheckElements<Underlying, Target, ResolvedOptions, Decisive>
-							: CheckRequiredElements<Tuple, Target, ResolvedOptions, Decisive>
-						: never
-					: Initial
-				: never
-			: CheckElements<Underlying, Target, ResolvedOptions, Decisive>
+		? CheckArray<ArrayForTupleOperations<Underlying>, Target, ResolvedOptions, Decisive>
 		: never;
 	ifAny: false;
 	ifNever: false;
 }>;
+
+type CheckArray<Array_ extends UnknownArray, Target, Options extends Required<ArrayExtendOptions>, Decisive extends boolean> =
+	// Start with a declared first element. Walking short tuples costs less than preparing the indexed path.
+	'0' | '15' extends keyof Array_
+		? FirstElementDecision<Array_, Target, Decisive> extends infer Initial extends FirstElementDecision<Array_, Target, Decisive>
+			? IsNever<Initial> extends true
+				? ReconstructedRequiredTuple<Array_> extends infer Tuple extends UnknownArray
+					? IsNever<Tuple> extends true
+						? CheckElements<Array_, Target, Options, Decisive>
+						: CheckRequiredElements<Tuple, Target, Options, Decisive>
+					: never
+				: Initial
+			: never
+		: CheckElements<Array_, Target, Options, Decisive>;
 
 // A definite first result can skip reconstructing a wide tuple.
 type FirstElementDecision<Array_ extends UnknownArray, Target, Decisive extends boolean> =

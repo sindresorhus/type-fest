@@ -409,7 +409,20 @@ expectTypeOf<ArrayAt<FixedLengthArray<never, 3>, -2>>().toBe<never>();
 expectTypeOf<ArrayAt<FixedLengthArray<unknown, 3>, 0>>().toBe<unknown>();
 expectTypeOf<ArrayAt<FixedLengthArray<any, 3>, 0>>().toBe<any>();
 expectTypeOf<ArrayAt<FixedLengthArray<'item', 3>, number>>().toBe<'item' | undefined>();
+type RefinedPositions = FixedLengthArray<'first' | 'second', 2> & {0: 'first'};
+expectTypeOf<ArrayAt<RefinedPositions, 2>>().toBe<undefined>();
+expectTypeOf<ArrayAt<RefinedPositions, -2>>().toBe<'first'>();
+expectTypeOf<ArrayAt<RefinedPositions, number>>().toBe<'first' | 'second' | undefined>();
+
+type NumericPosition = Omit<readonly [2, 1], number | '0'> & {readonly 0: 2};
+expectTypeOf<ArrayAt<NumericPosition, 0 | -2>>().toBe<2>();
+expectTypeOf<ArrayAt<NumericPosition, 2 | -3>>().toBe<undefined>();
+expectTypeOf<ArrayAt<NumericPosition & {readonly [-1]: 'before'; readonly 2: 'after'}, -3 | 2>>().toBe<undefined>();
 
 function _readSecondToLastFixedArrayValue<Value>(value: ArrayAt<FixedLengthArray<Value, 3>, -2>): Value {
 	return value;
+}
+
+function _readGenericOptionalTail<Value extends string>(result: ArrayAt<[...TupleOf<24, number>, (Value | 'end')?], -1>): number | Value | 'end' {
+	return result;
 }

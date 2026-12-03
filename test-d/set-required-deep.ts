@@ -1,6 +1,15 @@
 import {expectTypeOf} from 'nz';
 import type {Opaque, Tagged} from '../source/tagged.d.ts';
-import type {DigitCharacter, LiteralUnion, Paths, SetNonNullableDeep, SetOptionalDeep, SetRequiredDeep} from '../index.d.ts';
+import type {DigitCharacter, FixedLengthArray, IsNever, LiteralUnion, Paths, SetNonNullableDeep, SetOptionalDeep, SetRequiredDeep} from '../index.d.ts';
+
+type FixedRequiredRows = FixedLengthArray<number, 2>;
+type RequiredFixedRows = SetRequiredDeep<FixedRequiredRows, Extract<Paths<FixedRequiredRows>, '0'>>;
+expectTypeOf<IsNever<RequiredFixedRows>>().toBe<false>();
+expectTypeOf<FixedRequiredRows>().toBeAssignableTo<RequiredFixedRows>();
+expectTypeOf<RequiredFixedRows>().toBeAssignableTo<FixedRequiredRows>();
+type RestoredFixedRows = SetRequiredDeep<SetOptionalDeep<FixedRequiredRows, '1'>, '1'>;
+expectTypeOf<RestoredFixedRows>().toBeAssignableTo<FixedRequiredRows>();
+expectTypeOf<FixedRequiredRows>().toBeAssignableTo<RestoredFixedRows>();
 
 // Set nested key to required
 declare const variation1: SetRequiredDeep<{a?: number; b?: {c?: string}}, 'b.c'>;

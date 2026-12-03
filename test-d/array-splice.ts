@@ -1,5 +1,5 @@
 import {expectTypeOf} from 'nz';
-import type {ArraySlice, ArraySplice, LiteralUnion, NegativeInfinity, Opaque, PositiveInfinity, Tagged, TupleOf} from '../index.d.ts';
+import type {FixedLengthArray, ArraySlice, ArraySplice, LiteralUnion, NegativeInfinity, Opaque, PositiveInfinity, Tagged, TupleOf} from '../index.d.ts';
 
 // Test fixed array
 type TestTuple = ['a', 'b', 'c', 'd'];
@@ -291,11 +291,11 @@ expectTypeOf<ArraySplice<never, Tagged<1, 'Start'>, Tagged<1, 'Count'>>>().toBe<
 // @ts-expect-error A deletion count must be numeric.
 expectTypeOf<ArraySplice<[1, 2, 3], 1, unknown>>();
 
-// Splicing tagged inputs reads the element positions of the original and inserted tuples.
+// Splicing a tagged original reads its positions. Inserted items follow tuple spread rules.
 type TaggedSpliceRow = Tagged<readonly ['key', 'old', 'last'?], 'Row'>;
 expectTypeOf<ArraySplice<TaggedSpliceRow, 1, 1>>().toBe<readonly ['key', 'last'?]>();
-expectTypeOf<ArraySplice<readonly [1, 4], 1, 0, Tagged<readonly [2, 3], 'Row'>>>().toBe<readonly [1, 2, 3, 4]>();
-expectTypeOf<ArraySplice<[1, 4], 1, 0, Tagged<readonly [2, 3], 'Row'> | readonly [5]>>().toBe<[1, 2, 3, 4] | [1, 5, 4]>();
+expectTypeOf<ArraySplice<readonly [1, 4], 1, 0, Tagged<readonly [2, 3], 'Row'>>>().toBe<readonly [1, ...Array<2 | 3>, 4]>();
+expectTypeOf<ArraySplice<[1, 4], 1, 0, Tagged<readonly [2, 3], 'Row'> | readonly [5]>>().toBe<[1, ...Array<2 | 3>, 4] | [1, 5, 4]>();
 expectTypeOf<ArraySplice<Tagged<readonly [1, ...string[]], 'Row'>, 0, 1, [9]>>().toBe<readonly [9, ...string[]]>();
 expectTypeOf<ArraySplice<TaggedSpliceRow, number, 0>>().toBe<readonly ['key', 'old', 'last'?]>();
 
@@ -387,6 +387,20 @@ expectTypeOf<ArraySplice<string[], Tagged<NegativeInfinity, 'Start'>, 0, ['inser
 expectTypeOf<ArraySplice<readonly [1, ...string[]], NegativeInfinity | PositiveInfinity, 1, [2]>>().toBe<readonly [2, ...string[]] | readonly [1, ...string[], 2]>();
 expectTypeOf<ArraySplice<readonly [1, ...string[]], 1, NegativeInfinity, [2]>>().toBe<readonly [1, 2, ...string[]]>();
 
+// A deletion can reach a fixed suffix when the preceding rest is short.
+expectTypeOf<ArraySplice<[...string[], 1], NegativeInfinity, 1>>().toBe<Array<string | 1>>();
+expectTypeOf<ArraySplice<readonly [...string[], 1], 0, 1, [2]>>().toBe<readonly [2, ...Array<string | 1>]>();
+expectTypeOf<ArraySplice<readonly [...string[], 1], NegativeInfinity, -1 | PositiveInfinity>>().toBe<readonly [...string[], 1] | readonly []>();
+expectTypeOf<ArraySplice<[1, ...string[], 2], 1, 1>>().toBe<[1, ...Array<string | 2>]>();
+
+// Keep required suffix items beyond the furthest position the deletion can reach.
+expectTypeOf<ArraySplice<[...string[], 1, 2], 0, 1>>().toBe<[...Array<string | 1>, 2]>();
+expectTypeOf<ArraySplice<[0, ...string[], 1, 2], 0, 2>>().toBe<[...Array<string | 1>, 2]>();
+expectTypeOf<ArraySplice<[...string[], 1, 2, 3], 1, 1>>().toBeAssignableTo<[unknown, ...unknown[], 3]>();
+expectTypeOf<[1]>().toBeAssignableTo<ArraySplice<[...string[], 1, 2], 1, 1>>();
+expectTypeOf<ArraySplice<[...string[], 1, 2], 0, 1 | PositiveInfinity>>().toBe<[...Array<string | 1>, 2] | []>();
+expectTypeOf<[0, 1, 2]>().toBeAssignableTo<ArraySplice<[0, ...string[], 1, 2], 0, 0 | 2>>();
+
 // With neither deletions nor insertions, an unknown position leaves fixed and variadic tuples intact.
 expectTypeOf<ArraySplice<readonly [1, 2], number, 0>>().toBe<readonly [1, 2]>();
 expectTypeOf<ArraySplice<readonly [1, ...string[], 2], number, 0>>().toBe<readonly [1, ...string[], 2]>();
@@ -418,3 +432,30 @@ expectTypeOf<ArraySplice<readonly [1, ...string[]], 3, 0>>().toBe<readonly [1, .
 expectTypeOf<ArraySplice<readonly [...string[], 'end'], 3, -2>>().toBe<readonly [...string[], 'end']>();
 expectTypeOf<ArraySplice<[1, ...number[]], 2, -2 | 0>>().toBe<[1, ...number[]]>();
 expectTypeOf<ArraySplice<[1, ...number[]], 2, 0, ['new']>>().toBe<[1, number, 'new', ...number[]]>();
+expectTypeOf<[1]>().toBeAssignableTo<ArraySplice<[1, ...Array<2>], 3, 0 | 1>>();
+expectTypeOf<[1]>().toBeAssignableTo<ArraySplice<[1, ...Array<2>], 3, 0, [3?]>>();
+expectTypeOf<[1, 2, 2, 3]>().toBeAssignableTo<ArraySplice<[1, ...Array<2>], 3, 0, [3?]>>();
+
+// Read the original fixed array by position, and read the inserted values when widening the result.
+expectTypeOf<ArraySplice<FixedLengthArray<'field', 3>, 1, 1, ['note']>>().toBe<readonly ['field', 'note', 'field']>();
+expectTypeOf<ArraySplice<readonly [1, 2], 1, 0, FixedLengthArray<'detail', 2>>>().toBe<readonly [1, ...unknown[], 2]>();
+expectTypeOf<ArraySplice<readonly [1, 2], number, 0, FixedLengthArray<'detail', 2>>>().toBe<ReadonlyArray<1 | 2 | 'detail'>>();
+expectTypeOf<ArraySplice<[1, ...Array<2>], 3, 0, [] | [3]>>().toBe<[1, ...Array<2>] | [1, 2, 2, 3, ...Array<2>]>();
+
+// Generic inserted items can be spread into and read back from a fixed tuple.
+function _writeInsertedItems<Items extends readonly unknown[]>(value: ['left', ...Items, 'right']): ArraySplice<['left', 'right'], 1, 0, Items> {
+	return value;
+}
+
+function _readInsertedItems<Items extends readonly unknown[]>(value: ArraySplice<['left', 'right'], 1, 0, Items>): ['left', ...Items, 'right'] {
+	return value;
+}
+
+function _insertIntoEmpty<Items extends readonly unknown[]>(value: [...Items]): ArraySplice<[], 0, 0, Items> {
+	return value;
+}
+
+// A variadic remainder is also compatible with generic insertion before its rest positions.
+function _insertBeforeRest<Items extends readonly unknown[]>(value: ['left', ...Items, 'right', ...number[]]): ArraySplice<['left', 'right', ...number[]], 1, 0, Items> {
+	return value;
+}

@@ -45,6 +45,7 @@ expectTypeOf<ArrayValues<readonly []>>().toBe<never>();
 expectTypeOf<ArrayValues<FixedLengthArray<'item', 2>>>().toBe<'item'>();
 expectTypeOf<ArrayValues<FixedLengthArray<'item', 0>>>().toBe<never>();
 expectTypeOf<ArrayValues<FixedLengthArray<'item', 0 | 2> | readonly [1]>>().toBe<'item' | 1>();
+expectTypeOf<ArrayValues<FixedLengthArray<'first' | 'second', 2> & {0: 'first'}>>().toBe<'first' | 'second'>();
 
 function _readIndexedValue<ArrayType extends readonly unknown[]>(value: ArrayType[number]): ArrayValues<ArrayType> {
 	return value;

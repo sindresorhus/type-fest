@@ -1,6 +1,7 @@
 import type {_UnwrapIfBranded} from './unwrap-branded-primitive.d.ts';
 import type {Absolute} from './absolute.d.ts';
-import type {ArrayWithoutMetadata, DropLeadingElementsFromFixedArray} from './internal/array.d.ts';
+import type {ArrayValues} from './array-values.d.ts';
+import type {ArrayWithoutMetadata, DropLeadingElementsFromFixedArray, IsFixedArrayWithoutIndexSignature, MaxLength} from './internal/array.d.ts';
 import type {IsNever} from './is-never.d.ts';
 import type {OptionalTupleElementFromEnd} from './internal/optional-tuple-element.d.ts';
 import type {IfNotAnyOrNever} from './internal/type.d.ts';
@@ -77,7 +78,7 @@ type ArrayAtImplementation<TArray extends UnknownArray, Index extends number> = 
 		? Index extends unknown // For distributing `Index`
 			// Numeric enum members accept `number` too, so compare their printed values to recognize constant indices.
 			? `${number}` extends `${Index}`
-				? TArray[IsNever<keyof TArray & number> extends true ? keyof TArray & `${number}` : number] | undefined
+				? ArrayValues<TArray> | undefined
 				// `at()` clamps array-like lengths to `Number.MAX_SAFE_INTEGER`, so larger offsets are always out of bounds.
 				: LessThan<9_007_199_254_740_991, Absolute<Index>> extends true
 					? undefined
@@ -95,11 +96,9 @@ type ArrayAtPositiveIndex<TArray extends UnknownArray, Index extends number> =
 	// A tuple's declared position already has the exact element type, including an optional element's `undefined`, without walking the other elements.
 	`${Index}` extends keyof TArray
 		? TArray[Index]
-		// An array without a number index signature has no elements beyond its declared positions.
-		: IsNever<keyof TArray & number> extends true
-			? undefined
+		: number extends keyof TArray
 			// Every position before the rest element is declared, so the index is at or after the rest element here.
-			: _SplitOnRestElement<TArray, {preserveOptionalModifier: true}> extends readonly [
+			? _SplitOnRestElement<TArray, {preserveOptionalModifier: true}> extends readonly [
 				infer BeforeRest extends UnknownArray,
 				infer Rest extends UnknownArray,
 				infer AfterRest extends UnknownArray,
@@ -107,7 +106,8 @@ type ArrayAtPositiveIndex<TArray extends UnknownArray, Index extends number> =
 				? Subtract<Index, Required<BeforeRest>['length']> extends infer IndexAfterBeforeRest extends number
 					? Rest[number] | ArrayAtAfterPrefix<AfterRest, IndexAfterBeforeRest, Rest[number]>
 					: never // Should never happen
-				: never; // Should never happen
+				: never // Should never happen
+			: ArrayAtRequiredTuplePosition<TArray, Index>; // Without a number index signature, only declared positions can match.
 
 type ArrayAtAfterPrefix<Suffix extends UnknownArray, Index extends number, RestValue> = IsNever<RestValue> extends true
 	? ArrayAtRequiredTuplePosition<Suffix, Index>
@@ -149,7 +149,15 @@ type ArrayAtVariadicFromEnd<TArray extends UnknownArray, Index extends number> =
 		: ArrayAtNegativeIndex<TArray, Index>;
 
 type ArrayAtRequiredTuplePosition<TArray extends UnknownArray, Position extends number> =
-	`${Position}` extends keyof TArray ? TArray[Position] : undefined;
+	`${Position}` extends keyof TArray
+		? TArray[Position]
+		// A number index signature would also match positions beyond the end of a tuple.
+		: number extends keyof TArray
+			? undefined
+			// Read a declared numeric key only when it is inside the array's bounds.
+			: [Position, IsNegative<Position>, LessThan<Position, MaxLength<TArray>>] extends [keyof TArray, false, true]
+				? TArray[Position]
+				: undefined;
 
 /**
 The examples below show the reasoning one element at a time. For a literal index, the implementation can take shortcuts with the same result: `ArrayAtBeforeRest` reads a far offset into a required prefix before a rest element, and `OptionalTupleElementFromEnd` reads an optional tail when a copy of the tuple keeps its shape. Other cases use the step-by-step walk.
@@ -203,7 +211,7 @@ type ArrayAtNegativeIndex<TArray extends UnknownArray, Index extends number, Lef
 					? Rest[number] | ArrayAtBeforeRest<TWithoutRest, Index, Result, Rest[number]>
 					: never // Should never happen
 			// A fixed-length array without a number index signature has declared positions but cannot be spread as a tuple.
-			: IsNever<keyof TArray & number> extends true
+			: IsFixedArrayWithoutIndexSignature<TArray> extends true
 				? ArrayAtRequiredTuplePosition<TArray, Sum<TArray['length'], Index>> | Result
 				// Enters this branch, if `TArray` contains no rest element.
 				: TArray extends readonly [...infer Rest, (infer Last)?]

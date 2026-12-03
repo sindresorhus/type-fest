@@ -1,5 +1,5 @@
 import {expectTypeOf} from 'nz';
-import type {LiteralUnion, Tagged, TupleOf, TupleToEnum, TupleToEnumOptions} from '../index.d.ts';
+import type {FixedLengthArray, LiteralUnion, Tagged, TupleOf, TupleToEnum, TupleToEnumOptions} from '../index.d.ts';
 
 // Tuple input
 expectTypeOf({One: 'One', Two: 'Two'} as const).toBe<TupleToEnum<['One', 'Two']>>();
@@ -243,3 +243,6 @@ expectTypeOf<TupleToEnum<EventNames, {numeric: true; startIndex: -5}>['event-159
 type AliasEntries = readonly [0, ...TupleOf<35, never>, '0'];
 expectTypeOf<TupleToEnum<AliasEntries, {numeric: true; startIndex: 5}>>().toBe<{readonly 0: 5 | 41}>();
 expectTypeOf<TupleToEnum<AliasEntries, {numeric: true; startIndex: Tagged<5, 'Offset'>}>>().toBe<{readonly 0: 5 | 41}>();
+
+// A fixed-length array contributes its literal element without a numeric index signature.
+expectTypeOf<TupleToEnum<FixedLengthArray<'home', 3>>>().toBe<{readonly home: 'home'}>();

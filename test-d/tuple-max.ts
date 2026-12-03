@@ -1,5 +1,5 @@
 import {expectTypeOf} from 'nz';
-import type {ArraySlice, Flavor, IntRange, NegativeInfinity, Opaque, PositiveInfinity, Tagged, TupleMax, TupleMin, TupleOf} from '../index.d.ts';
+import type {FixedLengthArray, ArraySlice, Flavor, IntRange, NegativeInfinity, Opaque, PositiveInfinity, Tagged, TupleMax, TupleMin, TupleOf} from '../index.d.ts';
 
 expectTypeOf<TupleMax<[1, 2, 5, 3, 7, -9, -5, 0]>>().toBe<7>();
 expectTypeOf<TupleMax<[1, 2, 5, 3, 7, -9, -5, 0, PositiveInfinity]>>().toBe<PositiveInfinity>();
@@ -335,3 +335,6 @@ expectTypeOf<{
 
 // The result still reflects the final readings after a wide tuple of uncertain values.
 expectTypeOf<TupleMax<readonly [15, ...TupleOf<1100, 3 | 11>, -4, 22]>>().toBe<22>();
+
+// The fixed array declares every position even without a number index signature.
+expectTypeOf<TupleMax<FixedLengthArray<1 | 2, 3>>>().toBe<1 | 2>();

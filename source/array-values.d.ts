@@ -1,5 +1,4 @@
 import type {ArrayIndices} from './array-indices.d.ts'; // For `@link`
-import type {IsNever} from './is-never.d.ts';
 
 /**
 Provides all values for a constant array or tuple.
@@ -29,7 +28,7 @@ export type ArrayValues<ArrayType extends readonly unknown[]> = IndexedValues<Ar
 // A fixed-length array can declare all its positions without a number index signature.
 type IndexedValues<ArrayType extends readonly unknown[]> = ArrayType[
 	| (keyof ArrayType & number)
-	| (IsNever<keyof ArrayType & number> extends true ? keyof ArrayType & `${number}` : never)
+	| (number extends keyof ArrayType ? never : keyof ArrayType & `${number}`)
 ];
 
 export {};

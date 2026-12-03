@@ -1,8 +1,9 @@
 import type {ArrayChunk} from './array-chunk.d.ts';
 import type {_UnwrapIfBranded} from './unwrap-branded-primitive.d.ts';
-import type {ArrayWithoutMetadata, SplitLeadingRequiredChunks} from './internal/array.d.ts';
+import type {ArrayForTupleOperations, SplitLeadingRequiredChunks} from './internal/array.d.ts';
 import type {NonNegativeIntegerSum} from './internal/numeric.d.ts';
 import type {JoinableItem} from './internal/string.d.ts';
+import type {IsAny} from './is-any.d.ts';
 import type {_SplitOnRestElement} from './split-on-rest-element.d.ts';
 import type {TupleOf} from './tuple-of.d.ts';
 
@@ -69,7 +70,7 @@ export type Join<
 	? _UnwrapIfBranded<Delimiter> extends infer Separator extends string
 		? Items extends unknown
 			// Infer the positions from the array itself so a tuple tag cannot widen them.
-			? ArrayWithoutMetadata<Items> extends infer Parts extends readonly JoinableItem[]
+			? ArrayForTupleOperations<Items> extends infer Parts extends readonly JoinableItem[]
 				? JoinItems<Parts, Separator>
 				: JoinItems<Items, Separator>
 			: never
@@ -92,11 +93,13 @@ type JoinItems<Items extends readonly JoinableItem[], Delimiter extends string> 
 	: never;
 
 // A wide fixed side has its own traversal budget, so split it off before joining.
-type JoinVariableLength<Items extends readonly JoinableItem[], Delimiter extends string> = '989' extends keyof Items
-	? JoinWideRest<Items, Delimiter>
-	: Items extends readonly [...JoinableItem[], ...TupleOf<990, JoinableItem>]
+type JoinVariableLength<Items extends readonly JoinableItem[], Delimiter extends string> = IsAny<Items> extends true
+	? string
+	: '989' extends keyof Items
 		? JoinWideRest<Items, Delimiter>
-		: JoinHelper<Items, Delimiter>;
+		: Items extends readonly [...JoinableItem[], ...TupleOf<990, JoinableItem>]
+			? JoinWideRest<Items, Delimiter>
+			: JoinHelper<Items, Delimiter>;
 
 type JoinWideRest<Items extends readonly JoinableItem[], Delimiter extends string> = [...Items] extends Items
 	? _SplitOnRestElement<Items, {preserveOptionalModifier: true}> extends [

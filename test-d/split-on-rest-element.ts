@@ -200,7 +200,19 @@ expectTypeOf<SplitOnRestElement<readonly [name: 'name', ...flags: boolean[], ass
 // The fixed array's declared positions do not become an unknown-length rest element.
 expectTypeOf<SplitOnRestElement<FixedLengthArray<'field', 3>>>().toBe<readonly [['field', 'field', 'field'], [], []]>();
 expectTypeOf<SplitOnRestElement<FixedLengthArray<'field', 0 | 2>>>().toBe<readonly [[], [], []] | readonly [['field', 'field'], [], []]>();
+expectTypeOf<SplitOnRestElement<FixedLengthArray<string, 2> & {0: 'first'}>>().toBe<readonly [['first', string], [], []]>();
 
 function _readFixedPrefix<Value>(value: SplitOnRestElement<FixedLengthArray<Value, 2>>[0]): [Value, Value] {
 	return value;
 }
+
+function _readGenericOptionalPosition<Value extends string>(result: SplitOnRestElement<[number, (Value | 'end')?], {preserveOptionalModifier: false}>[0][1]): Value | 'end' {
+	return result;
+}
+
+function _readGenericOptionalBlock<Value extends string>(result: SplitOnRestElement<[...Partial<TupleOf<24, number>>, (Value | 'end')?], {preserveOptionalModifier: false}>[0][24]): Value | 'end' {
+	return result;
+}
+
+expectTypeOf<SplitOnRestElement<[...Partial<TupleOf<24, 1>>, never?], {preserveOptionalModifier: false}>>()
+	.toBe<[[...TupleOf<24, 1>, undefined], [], []]>();

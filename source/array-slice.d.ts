@@ -1,17 +1,19 @@
+import type {ArrayValues} from './array-values.d.ts';
 import type {Sum} from './sum.d.ts';
 import type {IndexTuple} from './index-tuple.d.ts';
 import type {LessThanOrEqual} from './less-than-or-equal.d.ts';
 import type {GreaterThanOrEqual} from './greater-than-or-equal.d.ts';
 import type {GreaterThan} from './greater-than.d.ts';
 import type {IsNegative, NegativeInfinity, PositiveInfinity} from './numeric.d.ts';
-import type {ArrayWithoutMetadata, DropLeadingElementsFromFixedArray, HasNoStaticElements, MaxLength, SplitOptionalTuple} from './internal/index.d.ts';
+import type {ArrayForTupleOperations, DropLeadingElementsFromFixedArray, HasNoStaticElements, MaxLength, SplitOptionalTuple} from './internal/index.d.ts';
 import type {TupleMin} from './tuple-min.d.ts';
 import type {_UnwrapIfBranded} from './unwrap-branded-primitive.d.ts';
 import type {IsReadonlyArray} from './is-readonly-array.d.ts';
 import type {Not} from './not.d.ts';
 import type {IsEqual} from './is-equal.d.ts';
+import type {IsAny} from './is-any.d.ts';
 import type {And} from './and.d.ts';
-import type {ArraySplice} from './array-splice.d.ts';
+import type {_SplitArrayByIndex} from './array-splice.d.ts';
 import type {IsNever} from './is-never.d.ts';
 import type {Subtract} from './subtract.d.ts';
 import type {Absolute} from './absolute.d.ts';
@@ -109,12 +111,12 @@ type _ArraySlice<
 		? ArraySliceResult<Array_, []>
 		: number extends Array_['length']
 			// Infinite bounds clamp to the start or end even when the length is unknown.
-			? VariableLengthArraySliceHelper<ArrayWithoutMetadata<Array_>, IsNever<Start> extends true ? 0 : Start extends NegativeInfinity ? 0 : Start, End extends PositiveInfinity ? never : End>
+			? VariableLengthArraySliceHelper<ArrayForTupleOperations<Array_>, IsNever<Start> extends true ? 0 : Start extends NegativeInfinity ? 0 : Start, End extends PositiveInfinity ? never : End>
 			// A non-literal index can be any value, so the slice can start or end anywhere and its length is unknown.
 			: `${number}` extends `${Start | End}`
 				? UnknownLengthArraySlice<Array_>
 				: ArraySliceResult<Array_, ArraySliceHelper<
-					ArrayWithoutMetadata<Array_>,
+					ArrayForTupleOperations<Array_>,
 					IsEqual<Start, never> extends true ? 0 : Start,
 					IsEqual<End, never> extends true ? MaxLength<Array_> : End
 				>>;
@@ -133,13 +135,17 @@ type VariableLengthArraySliceHelper<
 > = [IsNegative<Start>, IsNegative<End>, LessThanOrEqual<End, Start>] extends [true, true, true] | [false, false, true]
 	? ArraySliceResult<Array_, []>
 	: And<Not<IsNegative<Start>>, IsEqual<End, never>> extends true
-		? ArraySplice<Array_, 0, Start>
+		? `${number}` extends `${Start}`
+			? UnknownLengthArraySlice<Array_>
+			: _SplitArrayByIndex<Array_, Start> extends [unknown, infer Suffix extends readonly unknown[]]
+				? ArraySliceResult<Array_, [...Suffix]>
+				: never
 		: And<
 			And<Not<IsNegative<Start>>, Not<IsNegative<End>>>,
 			IsEqual<GreaterThan<End, Start>, true>
 		> extends true
 			// A range wholly inside the declared prefix can retain its optional positions.
-			? ['0' | `${Subtract<End, 1>}`, [...Array_]] extends [keyof Array_, Array_]
+			? [IsAny<Array_>, '0' | `${Subtract<End, 1>}`, [...Array_]] extends [false, keyof Array_, Array_]
 				? ArraySliceByPositiveTuple<Array_, Start, End> extends infer Prefix extends readonly unknown[]
 					? ArraySliceResult<Array_, Prefix>
 					: never
@@ -151,7 +157,7 @@ type VariableLengthArraySliceHelper<
 /**
 The result of slicing an array whose length is unknown, so the result can have any length.
 */
-type UnknownLengthArraySlice<Array_ extends readonly unknown[]> = ArraySliceResult<Array_, Array<Array_[number]>>;
+type UnknownLengthArraySlice<Array_ extends readonly unknown[]> = ArraySliceResult<Array_, Array<ArrayValues<Array_>>>;
 
 type ArraySliceHelper<
 	Array_ extends readonly unknown[],

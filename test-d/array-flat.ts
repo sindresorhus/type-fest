@@ -1,5 +1,5 @@
 import {expectTypeOf} from 'nz';
-import type {ArrayFlat, IndexTuple, Opaque, PositiveInfinity, Tagged, TupleOf} from '../index.d.ts';
+import type {FixedLengthArray, ArrayFlat, IndexTuple, Opaque, PositiveInfinity, Tagged, TupleOf} from '../index.d.ts';
 
 // Fixed-length tuples
 expectTypeOf<ArrayFlat<[]>>().toBe<[]>();
@@ -281,3 +281,7 @@ expectTypeOf<ArrayFlat<TaggedRows>>().toBe<readonly [1, 2, 3]>();
 expectTypeOf<ArrayFlat<TaggedRows, 0>>().toBe<readonly [[1, 2], 3]>();
 expectTypeOf<ArrayFlat<readonly [Tagged<readonly [[1], [2]], 'Rows'>, 3], 2>>().toBe<readonly [1, 2, 3]>();
 expectTypeOf<ArrayFlat<[Tagged<readonly [1, 2], 'Row'>], 0>>().toBe<[Tagged<readonly [1, 2], 'Row'>]>();
+
+// The fixed array declares every position even without a number index signature.
+expectTypeOf<ArrayFlat<FixedLengthArray<readonly [1], 3>>>().toBe<readonly [1, 1, 1]>();
+expectTypeOf<ArrayFlat<[FixedLengthArray<readonly [1, 2], 2>], 2>>().toBe<[1, 2, 1, 2]>();

@@ -1,5 +1,5 @@
 import {expectTypeOf} from 'nz';
-import type {Tagged, ArrayTrim, ArrayTrimEnd, ArrayTrimOptions, ArrayTrimStart, TupleOf, UnknownArray} from '../index.d.ts';
+import type {Tagged, ArrayTrim, ArrayTrimEnd, ArrayTrimOptions, ArrayTrimStart, FixedLengthArray, TupleOf, UnknownArray} from '../index.d.ts';
 
 // Required elements
 expectTypeOf<ArrayTrimStart<[0, 0, 1, 0, 2, 0], 0>>().toBe<[1, 0, 2, 0]>();
@@ -303,3 +303,8 @@ expectTypeOf<ArrayTrimStart<Tagged<readonly [0, 'keep', ...string[]], 'Row'>, 0>
 expectTypeOf<ArrayTrimEnd<Tagged<readonly [...string[], 'keep', 0], 'Row'>, 0>>().toBe<readonly [...string[], 'keep']>();
 expectTypeOf<ArrayTrimStart<TaggedPadding, 'stop'>>().toBe<Readonly<TaggedPadding>>();
 expectTypeOf<ArrayTrimEnd<TaggedPadding, 'stop'>>().toBe<Readonly<TaggedPadding>>();
+
+// The declared positions of a fixed-length array can be trimmed from either side.
+expectTypeOf<ArrayTrimStart<FixedLengthArray<0, 3>, 0>>().toBe<readonly []>();
+expectTypeOf<ArrayTrimEnd<FixedLengthArray<0, 3>, 0>>().toBe<readonly []>();
+expectTypeOf<ArrayTrim<FixedLengthArray<0, 3>, 1>>().toBe<readonly [0, 0, 0]>();

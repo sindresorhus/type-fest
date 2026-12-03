@@ -1,5 +1,5 @@
 import {expectTypeOf} from 'nz';
-import type {ArraySlice, Flavor, IntRange, NegativeInfinity, Opaque, PositiveInfinity, Tagged, TupleMax, TupleMin, TupleOf} from '../index.d.ts';
+import type {FixedLengthArray, ArraySlice, Flavor, IntRange, NegativeInfinity, Opaque, PositiveInfinity, Tagged, TupleMax, TupleMin, TupleOf} from '../index.d.ts';
 
 expectTypeOf<TupleMin<[1, 2, 5, 3, 7, -9, -5, 0]>>().toBe<-9>();
 expectTypeOf<TupleMin<[1, 2, 5, 3, 7, -9, -5, 0, PositiveInfinity, NegativeInfinity]>>().toBe<NegativeInfinity>();
@@ -327,3 +327,6 @@ expectTypeOf<{
 
 // The result still reflects the final readings after a wide tuple of uncertain values.
 expectTypeOf<TupleMin<readonly [15, ...TupleOf<1100, 3 | 11>, -4, 22]>>().toBe<-4>();
+
+// The fixed array declares every position even without a number index signature.
+expectTypeOf<TupleMin<FixedLengthArray<-2, 3>>>().toBe<-2>();

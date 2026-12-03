@@ -1,3 +1,4 @@
+import type {ArrayForTupleOperations} from './internal/array.d.ts';
 import type {IfNotAnyOrNever} from './internal/type.d.ts';
 import type {IsLiteral} from './is-literal.d.ts';
 import type {IsUnion} from './is-union.d.ts';
@@ -37,13 +38,15 @@ The entry union is mapped by its first element, keeping each corresponding secon
 */
 export type FromEntries<Entries extends ReadonlyArray<readonly [PropertyKey, unknown]>> = IfNotAnyOrNever<Entries, {
 	ifNot: Entries extends unknown
-		? EntryRecord<Entries[number]> extends infer Result
-			? number extends Entries['length']
-				? Partial<Result>
-				: HasSingleLiteralKeys<Entries> extends true ? Result : Partial<Result>
-			: never
+		? ReadEntries<ArrayForTupleOperations<Entries>>
 		: never;
 }>;
+
+type ReadEntries<Entries extends ReadonlyArray<readonly [PropertyKey, unknown]>> = EntryRecord<Entries[number]> extends infer Result
+	? number extends Entries['length']
+		? Partial<Result>
+		: HasSingleLiteralKeys<Entries> extends true ? Result : Partial<Result>
+	: never;
 
 /**
 Maps literal keys to their corresponding values, or widens values when key domains can overlap.

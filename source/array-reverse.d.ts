@@ -1,7 +1,7 @@
 import type {ArrayChunk} from './array-chunk.d.ts';
 import type {If} from './if.d.ts';
 import type {IsNever} from './is-never.d.ts';
-import type {ArrayWithoutMetadata, SplitLeadingRequiredChunks} from './internal/array.d.ts';
+import type {ArrayForTupleOperations, SplitLeadingRequiredChunks} from './internal/array.d.ts';
 import type {IsReadonlyArray} from './is-readonly-array.d.ts';
 import type {IfNotAnyOrNever} from './internal/type.d.ts';
 import type {TupleOf} from './tuple-of.d.ts';
@@ -58,7 +58,7 @@ type E = ArrayReverse<[string?, number?, ...boolean[]]>;
 */
 export type ArrayReverse<TArray extends UnknownArray> = IfNotAnyOrNever<TArray, {
 	ifNot: TArray extends unknown // For distributing `TArray`
-		? ReverseArray<ArrayWithoutMetadata<TArray>> extends infer Result
+		? ReverseArray<ArrayForTupleOperations<TArray>> extends infer Result
 			? If<IsReadonlyArray<TArray>, Readonly<Result>, Result>
 			: never // Should never happen
 		: never; // Should never happen

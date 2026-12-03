@@ -178,3 +178,7 @@ expectTypeOf<LastArrayElement<Readonly<OptionalSlots>>>().toBe<'optional' | unde
 function _constructOptionalLast<Value>(value: Value): LastArrayElement<readonly [0, Value?]> {
 	return value;
 }
+
+function _readGenericOptionalTail<Value extends string>(result: LastArrayElement<[...TupleOf<24, number>, (Value | 'end')?]>): number | Value | 'end' {
+	return result;
+}

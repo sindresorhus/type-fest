@@ -1,5 +1,5 @@
 import {expectTypeOf} from 'nz';
-import type {ArrayToRecord, Opaque, Tagged} from '../index.d.ts';
+import type {ArrayToRecord, FixedLengthArray, Opaque, Tagged} from '../index.d.ts';
 
 // A `const` tuple keeps each element for its own key
 const animals = [
@@ -321,3 +321,6 @@ declare const projectKey: 'slug' | 'id';
 expectTypeOf(keyBy([project], projectKey)).toBe<{lib: typeof project} | {1: typeof project}>();
 expectTypeOf<ArrayToRecord<readonly [typeof project], 'slug' | 'id'>>().toBe<{lib: typeof project} | {1: typeof project}>();
 expectTypeOf<ArrayToRecord<readonly [{id: 'lib'; active: true}], 'id' | 'active'>>().toBe<{lib: {id: 'lib'; active: true}}>();
+
+// A fixed-length array contributes values from its declared positions.
+expectTypeOf<ArrayToRecord<FixedLengthArray<{name: 'home'}, 3>, 'name'>>().toBe<{home: {name: 'home'}}>();

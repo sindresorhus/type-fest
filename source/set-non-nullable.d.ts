@@ -1,4 +1,5 @@
 import type {KeySelector, SelectedKeys, UnwrapPathBrand} from './internal/index.d.ts';
+import type {IsFixedArrayWithoutIndexSignature} from './internal/array.d.ts';
 import type {IsSelectedKey} from './internal/keys.d.ts';
 import type {IsReadonlyArray} from './is-readonly-array.d.ts';
 import type {GreaterThanOrEqual} from './greater-than-or-equal.d.ts';
@@ -53,15 +54,23 @@ type SetNonNullableImplementation<BaseType, Keys> =
 			// `any` takes both branches of the array check, so its array branch is dropped to leave just the object branch.
 			? IsAny<BaseType> extends true
 				? never
-				: '0' extends keyof BaseType
-					? IsReadonlyArray<BaseType> extends true
-						? Readonly<SetArrayNonNullable<BaseType, Keys>>
-						: SetArrayNonNullable<BaseType, Keys>
-					: {
-						[Key in keyof BaseType]: Key extends SelectedKeys<BaseType, Keys>
+				: IsFixedArrayWithoutIndexSignature<BaseType> extends true
+					// A fixed array without a number index signature has its positions as named properties.
+					? {
+						[Key in keyof BaseType]: IsSelectedKey<Key, SelectedKeys<BaseType, Keys>, KeySelector<Keys>> extends true
 							? NonNullable<BaseType[Key]>
 							: BaseType[Key];
 					}
+					: '0' extends keyof BaseType
+						? IsReadonlyArray<BaseType> extends true
+							? Readonly<SetArrayNonNullable<BaseType, Keys>>
+							: SetArrayNonNullable<BaseType, Keys>
+						: {
+							[Key in keyof BaseType]: Key extends SelectedKeys<BaseType, Keys>
+								? NonNullable<BaseType[Key]>
+								: BaseType[Key];
+						}
+			// The mapped types are inline so that hovers and errors show the resulting properties, not a helper name.
 			: {
 				[Key in keyof BaseType]: IsSelectedKey<Key, SelectedKeys<BaseType, Keys>, KeySelector<Keys>> extends true
 					? NonNullable<BaseType[Key]>

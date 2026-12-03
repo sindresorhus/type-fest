@@ -1,9 +1,15 @@
 import {expectTypeOf} from 'nz';
+import type {FixedLengthArray} from '../source/fixed-length-array.d.ts';
 import type {Opaque, Tagged} from '../source/tagged.d.ts';
 import type {DigitCharacter} from '../source/characters.d.ts';
 import type {Paths} from '../source/paths.d.ts';
 import type {SetNonNullableDeep} from '../source/set-non-nullable-deep.d.ts';
 import type {LiteralUnion} from '../source/literal-union.d.ts';
+
+type NonNullableFixedRows = SetNonNullableDeep<FixedLengthArray<number | null, 2>, '0'>;
+expectTypeOf<NonNullableFixedRows[0]>().toBe<number>();
+expectTypeOf<NonNullableFixedRows[1]>().toBe<number | null>();
+expectTypeOf<NonNullableFixedRows['length']>().toBe<2>();
 
 expectTypeOf<SetNonNullableDeep<{a: number | null}, 'a'>>().toBe<{a: number}>();
 expectTypeOf<SetNonNullableDeep<{a: number | undefined}, 'a'>>().toBe<{a: number}>();

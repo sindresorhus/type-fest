@@ -1,5 +1,5 @@
 import type {UnknownCollection} from './unknown-collection.d.ts';
-import type {ArrayWithoutMetadata} from './internal/array.d.ts';
+import type {ArrayForTupleOperations} from './internal/array.d.ts';
 import type {NonRecursiveType, KeyToString, ReplaceLiteralMatches} from './internal/index.d.ts';
 import type {ApplyDefaultOptions} from './apply-default-options.d.ts';
 import type {GreaterThan} from './greater-than.d.ts';
@@ -131,8 +131,8 @@ type _JsonPointer<Type, Options extends Required<JsonPointerOptions>, CurrentDep
 		: IsAny<Type> extends true
 			? never
 			: Type extends object
-				// Removing array metadata keeps the mapped type homomorphic, including the fixed positions of a tuple.
-				? JsonPointerFields<Type extends UnknownArray ? ArrayWithoutMetadata<Type> : Type, Options, CurrentDepth>
+				// Map the array's positions, including declared fixed positions, without its metadata.
+				? JsonPointerFields<Type extends UnknownArray ? ArrayForTupleOperations<Type> : Type, Options, CurrentDepth>
 				: never;
 
 type JsonPointerFields<Type, Options extends Required<JsonPointerOptions>, CurrentDepth extends number> = {

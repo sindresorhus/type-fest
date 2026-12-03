@@ -1,4 +1,4 @@
-import type {ArrayWithoutMetadata, MaxLength} from './internal/array.d.ts';
+import type {ArrayForTupleOperations, MaxLength} from './internal/array.d.ts';
 import type {_SplitOnRestElement} from './split-on-rest-element.d.ts';
 import type {TupleOf} from './tuple-of.d.ts';
 import type {_UnwrapIfBranded} from './unwrap-branded-primitive.d.ts';
@@ -44,7 +44,7 @@ export type ArrayFlat<Array_ extends UnknownArray, Depth extends number = 1> = A
 
 type ArrayFlatImplementation<Array_ extends UnknownArray, Depth extends number> = IfNotAnyOrNever<Array_, {
 	ifNot: Array_ extends unknown // For distributing `Array_`
-		? FlattenArray<ArrayWithoutMetadata<Array_>, Depth> extends infer Result extends unknown[]
+		? FlattenArray<ArrayForTupleOperations<Array_>, Depth> extends infer Result extends unknown[]
 			// Only the outer array keeps its `readonly` modifier. Nested readonly arrays are spread into it.
 			? Array_ extends unknown[] ? Result : Readonly<Result>
 			: never // Should never happen
@@ -176,7 +176,7 @@ type FlattenElement<Element, Depth extends number> =
 				// The members that are not arrays are kept together, so that a union such as `boolean` does not split the result into one tuple per member.
 				: ([Exclude<Element, UnknownArray>] extends [never] ? never : [Exclude<Element, UnknownArray>])
 					| (Element extends UnknownArray // For distributing the arrays in `Element`
-						? FlattenNestedArray<ArrayWithoutMetadata<Element>, Depth>
+						? FlattenNestedArray<ArrayForTupleOperations<Element>, Depth>
 						: never);
 
 // At the final level, copy when the spread keeps every required position; optional elements still need the traversal that turns them into a rest element.

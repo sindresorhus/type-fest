@@ -1,5 +1,5 @@
 import {expectTypeOf} from 'nz';
-import type {ArrayZip, Entries, FromEntries} from '../index.d.ts';
+import type {ArrayZip, Entries, FixedLengthArray, FromEntries} from '../index.d.ts';
 
 const settings = [['theme', 'dark'], ['retries', 3]] as const;
 expectTypeOf<FromEntries<typeof settings>>().toBe<{theme: 'dark'; retries: 3}>();
@@ -92,3 +92,6 @@ declare const built: FromEntries<typeof settings>;
 expectTypeOf(built.theme).toBe<'dark'>();
 // @ts-expect-error There is no `missing` key.
 const _missing: unknown = built.missing;
+
+// Every declared entry in a fixed-length array is present.
+expectTypeOf<FromEntries<FixedLengthArray<readonly ['home', '/'], 3>>>().toBe<{home: '/'}>();

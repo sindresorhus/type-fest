@@ -1,5 +1,5 @@
 import {expectTypeOf} from 'nz';
-import type {DigitCharacter, Get, NonNullableDeep, Paths, PathsOptions, Subtract, Tagged, UnknownArray, UnknownCollection} from '../index.d.ts';
+import type {DigitCharacter, FixedLengthArray, Get, NonNullableDeep, Paths, PathsOptions, Subtract, Tagged, UnknownArray, UnknownCollection} from '../index.d.ts';
 import type {NonRecursiveType} from '../source/internal/type.d.ts';
 
 declare const normal: Paths<{foo: string}>;
@@ -1446,3 +1446,16 @@ expectTypeOf<Paths<Record<string, IndexedPathSheets>, {requiredOnly: true}>>().t
 type IndexedPathControls = {[key: string]: {name: string}; notes?: {name: string}};
 expectTypeOf<Paths<IndexedPathControls, {requiredOnly: true; depth: 1}>>().toBe<`${string}.name`>();
 expectTypeOf<Paths<IndexedPathControls, {requiredOnly: true; leavesOnly: true}>>().toBe<`${string}.name`>();
+
+// A fixed-length array without a number index signature exposes its declared indices.
+type FixedPathRows = {rows: FixedLengthArray<{value: 1}, 2>};
+expectTypeOf<Paths<FixedPathRows>>().toBe<'rows' | 'rows.0' | 'rows.1' | 'rows.0.value' | 'rows.1.value'>();
+expectTypeOf<Paths<FixedPathRows, {bracketNotation: true; leavesOnly: true}>>().toBe<'rows[0].value' | 'rows[1].value'>();
+expectTypeOf<Paths<FixedPathRows, {depth: 1; requiredOnly: true}>>().toBe<'rows.0' | 'rows.1'>();
+expectTypeOf<Paths<FixedLengthArray<{value: 1}, 0>>>().toBe<never>();
+
+// Metadata does not widen tuple paths or make an optional position required.
+type TaggedPathRows = {rows: Tagged<readonly [{id: 1}, 2], 'Rows'>};
+expectTypeOf<Paths<TaggedPathRows>>().toBe<'rows' | 'rows.0' | 'rows.0.id' | 'rows.1'>();
+expectTypeOf<Paths<TaggedPathRows, {bracketNotation: true; leavesOnly: true}>>().toBe<'rows[0].id' | 'rows[1]'>();
+expectTypeOf<Paths<{rows: Tagged<readonly [1?], 'Rows'>}, {requiredOnly: true; leavesOnly: true}>>().toBe<'rows'>();

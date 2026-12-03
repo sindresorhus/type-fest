@@ -31,8 +31,8 @@ type SetMemberKeyModifier<BaseType, Keys, Modifier extends KeyModifier> =
 				// Returned as is, since rebuilding the array would drop non-index members, such as the tag of a `Tagged` array.
 				: IsNever<Keys> extends true
 					? BaseType
-					// Only index keys are handled as tuple elements. Other keys, such as an extra property of an augmented array, take the object branch.
-					: [Keys] extends [number | `${number}`]
+					// Arrays without a number index signature have named properties. Use the object branch for those and for non-index keys.
+					: [Keys, number] extends [number | `${number}`, keyof BaseType]
 						? IsReadonlyArray<BaseType> extends true
 							? Readonly<SetArrayOptionality<BaseType, Keys, Modifier>>
 							: SetArrayOptionality<BaseType, Keys, Modifier>

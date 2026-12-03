@@ -1,3 +1,4 @@
+import type {ArrayValues} from './array-values.d.ts';
 import type {ApplyDefaultOptions} from './apply-default-options.d.ts';
 import type {DigitCharacter} from './characters.d.ts';
 import type {TupleOf} from './tuple-of.d.ts';
@@ -122,8 +123,8 @@ type NumericEnumEntries<Tuple extends readonly PropertyKey[], Offset extends num
 		: [Tuple, Offset];
 
 // Filter per element, because a union like `string | 'foo'` collapses to `string`
-type LiteralElements<Tuple extends readonly PropertyKey[]> = {
+type LiteralElements<Tuple extends readonly PropertyKey[]> = ArrayValues<{
 	[Index in keyof Tuple]: IsLiteral<Tuple[Index]> extends true ? Tuple[Index] : never;
-}[number];
+}>;
 
 export {};

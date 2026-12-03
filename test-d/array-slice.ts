@@ -1,5 +1,5 @@
 import {expectTypeOf} from 'nz';
-import type {ArraySlice, NegativeInfinity, Opaque, PositiveInfinity, StringRepeat, StringSlice, Tagged, TupleOf} from '../index.d.ts';
+import type {FixedLengthArray, ArraySlice, NegativeInfinity, Opaque, PositiveInfinity, StringRepeat, StringSlice, Tagged, TupleOf} from '../index.d.ts';
 
 expectTypeOf<ArraySlice<[0, 1, 2, 3]>>().toBe<[0, 1, 2, 3]>();
 expectTypeOf<[0, 1, 2] | [0, 1, 2, 3]>().toBe<ArraySlice<[0, 1, 2] | [0, 1, 2, 3], 0>>();
@@ -38,6 +38,8 @@ expectTypeOf<ArraySlice<[1, 2, 3, ...string[], 4, 5], 0>>().toBe<[1, 2, 3, ...st
 expectTypeOf<ArraySlice<[1, 2, 3, ...string[], 4, 5], 1>>().toBe<[2, 3, ...string[], 4, 5]>();
 expectTypeOf<ArraySlice<[1, 2, 3, ...string[], 4, 5], 3>>().toBe<[...string[], 4, 5]>();
 expectTypeOf<ArraySlice<[1, 2, 3, ...string[], 4, 5], 10>>().toBe<[...string[], 4, 5]>();
+expectTypeOf<ArraySlice<string[] & {0: 'first'}, 0>>().toBe<string[]>();
+expectTypeOf<ArraySlice<any, 0>>().toBe<any[]>();
 
 // Unions
 // Array is union
@@ -452,3 +454,8 @@ expectTypeOf<ArraySlice<readonly [tag?: string, ...flags: boolean[]], 0, 1>>().t
 expectTypeOf<ArraySlice<readonly [key: 1, tag?: string | undefined, ...flags: boolean[]], 1, 2>>().toBe<readonly [tag?: string | undefined]>();
 expectTypeOf<ArraySlice<[key: 1, tag?: string, ...flags: boolean[]], 0, 2>>().toBe<[key: 1, tag?: string]>();
 expectTypeOf<ArraySlice<[key: 1, tag?: string, ...flags: boolean[]], 0, 3>>().toBe<[1, string | undefined, boolean]>();
+
+// The fixed array declares every position even without a number index signature.
+expectTypeOf<ArraySlice<FixedLengthArray<'field', 4>, 1, -1>>().toBe<readonly ['field', 'field']>();
+expectTypeOf<ArraySlice<FixedLengthArray<'field', 4>, number>>().toBe<ReadonlyArray<'field'>>();
+expectTypeOf<ArraySlice<any, 1, 3>>().toBe<[any, any]>();
