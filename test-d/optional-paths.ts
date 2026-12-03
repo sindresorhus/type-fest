@@ -238,3 +238,10 @@ expectTypeOf<OptionalPaths<OptionalRouteTable>>().toBe<`${OptionalRouteName}.res
 
 // Optional fields named like prototype methods still contribute paths.
 expectTypeOf<OptionalPaths<{constructor?: () => void; toString?: () => string; valueOf?: () => number}>>().toBe<'constructor' | 'toString' | 'valueOf'>();
+
+// A symbol-keyed subtree cannot contribute paths, even when its own path union is too large.
+type HiddenOptionalKeys = `field${DigitCharacter}${DigitCharacter}`;
+type HiddenOptionalFields = Partial<Record<HiddenOptionalKeys, 1>>;
+type HiddenRecords = Record<HiddenOptionalKeys, Record<HiddenOptionalKeys, HiddenOptionalFields>>;
+declare const hiddenRecords: unique symbol;
+expectTypeOf<OptionalPaths<{[hiddenRecords]?: HiddenRecords; settings: {name?: string}}>>().toBe<'settings.name'>();

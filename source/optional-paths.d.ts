@@ -108,15 +108,16 @@ type _OptionalPaths<BaseType, Options extends Required<OptionalPathsOptions>, Cu
 				: never;
 
 type ComputeOptionalPaths<BaseType extends object, Options extends Required<OptionalPathsOptions>, CurrentDepth extends number> = {
-	[Key in keyof BaseType]-?:
-		// Only string paths are produced, not number keys like `Paths` does, so the result can always be passed to `PickDeep` and `OmitDeep`.
-		| (BaseType extends Record<Key, unknown>
-			? never
-			: `${Key & (string | number)}`)
-		// Add the prefix after recursion so TypeScript can reuse paths for the same type at the same depth.
-		| (GreaterThan<Options['maxRecursionDepth'], CurrentDepth> extends true // Limit the depth to prevent infinite recursion.
-			? `${Key & (string | number)}.${_OptionalPaths<BaseType[Key], Options, Sum<CurrentDepth, 1>> & string}`
-			: never)
+	// Only string paths are produced, not number keys like `Paths` does, so the result can always be passed to `PickDeep` and `OmitDeep`. Symbol keys do not contribute a path, so skip their values before recursing.
+	[Key in keyof BaseType]-?: Key extends string | number
+		? (
+			| (BaseType extends Record<Key, unknown> ? never : `${Key}`)
+			// Add the prefix after recursion so TypeScript can reuse paths for the same type at the same depth.
+			| (GreaterThan<Options['maxRecursionDepth'], CurrentDepth> extends true // Limit the depth to prevent infinite recursion.
+				? `${Key}.${_OptionalPaths<BaseType[Key], Options, Sum<CurrentDepth, 1>> & string}`
+				: never)
+		)
+		: never;
 };
 
 type RetrieveOptionalPaths<PathsObject extends object> = PathsObject extends UnknownArray
