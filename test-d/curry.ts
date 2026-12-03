@@ -1,5 +1,5 @@
 import {expectTypeOf} from 'nz';
-import type {Curry} from '../index.d.ts';
+import type {Curry, TupleOf, Uncurry} from '../index.d.ts';
 
 expectTypeOf<Curry<(path: string, retries: number) => Promise<string>>>().toBe<(argument: string) => (argument: number) => Promise<string>>();
 expectTypeOf<Curry<(first: string, second: number, third: boolean) => Date>>().toBe<(argument: string) => (argument: number) => (argument: boolean) => Date>();
@@ -109,3 +109,9 @@ nested('a')();
 nested('a')(1)('true');
 // @ts-expect-error Constructors are not functions.
 type Constructor = Curry<new (value: string) => Date>;
+
+// A wide parameter list keeps its distinct first, middle, and last argument types.
+type WideArguments = [header: 'route', ...columns: TupleOf<120, number>, end: boolean];
+type WideCallback = (...arguments_: WideArguments) => 'ready';
+expectTypeOf<Parameters<Curry<WideCallback>>>().toBe<[header: 'route']>();
+expectTypeOf<Uncurry<Curry<WideCallback>>>().toBe<WideCallback>();

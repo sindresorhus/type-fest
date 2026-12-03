@@ -4,6 +4,7 @@ import type {IfNotAnyOrNever} from './internal/type.d.ts';
 import type {IsUnion} from './is-union.d.ts';
 import type {Overloads} from './overloads.d.ts';
 import type {UnknownArray} from './unknown-array.d.ts';
+import type {TupleOf} from './tuple-of.d.ts';
 
 /**
 Convert a function into a chain of functions that each accept one argument.
@@ -52,6 +53,13 @@ type CurryOverloads<Functions extends UnknownArray> = {
 		: never;
 };
 
+// Split a wide remainder once per block so each unary function only infers a short remainder.
+type CurryWideRemainder<Arguments extends UnknownArray, Result> = Arguments extends readonly [...TupleOf<50>, ...infer Rest]
+	? Arguments extends readonly [...infer Block, ...Rest]
+		? CurryArguments<Block, CurryWideRemainder<Rest, Result>>
+		: CurryArguments<Arguments, Result>
+	: CurryArguments<Arguments, Result>;
+
 /**
 Builds one unary function for each remaining parameter.
 
@@ -59,7 +67,7 @@ The first parameter is sliced off as a tuple instead of inferred as an element, 
 */
 type CurryArguments<Arguments extends UnknownArray, Result> = Arguments extends readonly [unknown, ...infer Rest]
 	? Arguments extends readonly [...infer First, ...Rest]
-		? (...arguments_: First) => CurryArguments<Rest, Result>
+		? (...arguments_: First) => '99' extends keyof Rest ? CurryWideRemainder<Rest, Result> : CurryArguments<Rest, Result>
 		: never
 	: Result;
 
