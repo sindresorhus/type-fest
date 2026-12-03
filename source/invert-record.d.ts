@@ -41,6 +41,8 @@ export type InvertRecord<ObjectType extends object> = IfNotAnyOrNever<ObjectType
 /**
 Validates each union member before combining the results, so a broad member cannot hide invalid values.
 */
-type HasPropertyKeyValues<ObjectType extends object> = ObjectType extends Record<keyof ObjectType, PropertyKey> ? true : false;
+type HasPropertyKeyValues<ObjectType extends object> =
+	// Visit all declared properties separately from index signatures. The identity remap keeps array members in the check.
+	ObjectType extends {[Key in keyof ObjectType as Key]-?: PropertyKey} ? true : false;
 
 export {};

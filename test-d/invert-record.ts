@@ -86,3 +86,9 @@ expectTypeOf(names[200]).toBe<'ok'>();
 expectTypeOf(names['404']).toBe<'missing'>();
 // @ts-expect-error There is no `500` key.
 const _unknownStatus: unknown = names[500];
+
+// A wide index signature does not make an explicitly optional property required.
+expectTypeOf<InvertRecord<{[key: string]: 'left' | 'right'; first?: 'left'}>>().toBe<never>();
+expectTypeOf<InvertRecord<{readonly [key: number]: 'left'; readonly 0?: 'left'}>>().toBe<never>();
+expectTypeOf<InvertRecord<{valid: 'left'} | {[key: string]: 'left'; first?: 'left'}>>().toBe<never>();
+expectTypeOf<InvertRecord<{[key: string]: 'left'; first: 'left'}>>().toBe<{left: string}>();
