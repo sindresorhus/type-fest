@@ -132,3 +132,8 @@ type BooleanKey = DistributedOmit<Example2, boolean>;
 expectTypeOf<DistributedOmit<any, 'a'>>().toBe<Omit<any, 'a'>>();
 expectTypeOf<DistributedOmit<unknown, 'a'>>().toBe<{}>();
 expectTypeOf<DistributedOmit<never, 'a'>>().toBe<never>();
+
+// An omission applies to canonical numeric spellings in every member, but a padded spelling is distinct.
+type NumericRemoval = {kind: 'string'; readonly '0'?: string; '00': boolean} | {kind: 'number'; 0?: number};
+expectTypeOf<DistributedOmit<NumericRemoval, '0'>>().toBe<{kind: 'string'; '00': boolean} | {kind: 'number'}>();
+expectTypeOf<DistributedOmit<NumericRemoval, 0>>().toBe<{kind: 'string'; '00': boolean} | {kind: 'number'}>();

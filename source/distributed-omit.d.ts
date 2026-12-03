@@ -1,3 +1,4 @@
+import type {MatchingNamedNumericKeys} from './internal/keys.d.ts';
 import type {KeysOfUnion} from './keys-of-union.d.ts';
 import type {LiteralUnion} from './literal-union.d.ts';
 
@@ -95,11 +96,13 @@ if (unchangedUnion.discriminant === 'C') {
 }
 ```
 
+A numeric key and its canonical string spelling identify the same named field in each union member.
+
 @category Object
 */
 export type DistributedOmit<ObjectType, KeyType extends LiteralUnion<KeysOfUnion<ObjectType>, PropertyKey>> =
 	ObjectType extends unknown
-		? Omit<ObjectType, KeyType>
+		? Omit<ObjectType, KeyType | MatchingNamedNumericKeys<ObjectType, KeyType>>
 		: never;
 
 export {};

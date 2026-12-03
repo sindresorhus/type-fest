@@ -1,3 +1,4 @@
+import type {MatchingNamedNumericKeys} from './internal/keys.d.ts';
 import type {KeysOfUnion} from './keys-of-union.d.ts';
 
 /**
@@ -82,11 +83,13 @@ if (pickedUnion.discriminant === 'A') {
 }
 ```
 
+A numeric key and its canonical string spelling identify the same named field in each union member.
+
 @category Object
 */
 export type DistributedPick<ObjectType, KeyType extends KeysOfUnion<ObjectType>> =
 	ObjectType extends unknown
-		? Pick<ObjectType, Extract<KeyType, keyof ObjectType>>
+		? Pick<ObjectType, Extract<KeyType, keyof ObjectType> | MatchingNamedNumericKeys<ObjectType, Exclude<KeyType, keyof ObjectType>>>
 		: never;
 
 export {};

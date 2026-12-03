@@ -115,3 +115,10 @@ expectTypeOf<{kind: 'page'; 0: undefined}>().not.toBeAssignableTo<SelectedRespon
 
 declare function selectFields<Value, Key extends keyof Value>(value: Value, key: Key): DistributedPick<Value, Key>;
 expectTypeOf(selectFields({readonlyValue: 'ready'} as const, 'readonlyValue')).toBe<{readonly readonlyValue: 'ready'}>();
+
+// A numeric key and its canonical string spelling select the same field on each member.
+type NumericSelection = {kind: 'string'; readonly '0'?: string; extra: true} | {kind: 'number'; 0?: number; extra: false};
+expectTypeOf<DistributedPick<NumericSelection, 'kind' | '0'>>()
+	.toBe<{kind: 'string'; readonly '0'?: string} | {kind: 'number'; 0?: number}>();
+expectTypeOf<DistributedPick<NumericSelection, 'kind' | 0>>()
+	.toBe<{kind: 'string'; readonly '0'?: string} | {kind: 'number'; 0?: number}>();
