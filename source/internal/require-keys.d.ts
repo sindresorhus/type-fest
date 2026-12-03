@@ -4,7 +4,7 @@ import type {IsAny} from '../is-any.d.ts';
 import type {IsNever} from '../is-never.d.ts';
 import type {KeysOfUnion} from '../keys-of-union.d.ts';
 import type {RequireNone} from '../require-none.d.ts';
-import type {DeduplicatedKeys, MatchingNamedNumericKeys, RequireAll} from './keys.d.ts';
+import type {DeduplicatedKeys, KeysForPresenceCheck, RequireAll} from './keys.d.ts';
 import type {KeyAliases} from './object.d.ts';
 import type {IfNotAnyOrNever} from './type.d.ts';
 
@@ -24,7 +24,7 @@ export type RequireKeys<ObjectType, Keys extends PropertyKey, Rule extends Requi
 type RequireKeysByMember<ObjectType, Keys extends PropertyKey, Rule extends Requirement> =
 	ObjectType extends unknown
 		// Intersect the keys after distribution, because keyof a union only has its common keys.
-		? RequireMemberKeys<ObjectType, (Keys & keyof ObjectType) | MatchingNamedNumericKeys<ObjectType, Keys>, Keys, Rule>
+		? RequireMemberKeys<ObjectType, KeysForPresenceCheck<ObjectType, Keys>, Keys, Rule>
 		: never;
 
 type RequireMemberKeys<ObjectType, MemberKeys extends keyof ObjectType, AllKeys extends PropertyKey, Rule extends Requirement> =
@@ -33,7 +33,7 @@ type RequireMemberKeys<ObjectType, MemberKeys extends keyof ObjectType, AllKeys 
 		: Rule extends 'one-or-none'
 			? (ExactlyOneSelected<ObjectType, MemberKeys, MemberKeys> | RequireNone<MemberKeys>)
 			& Except<ObjectType, MemberKeys>
-			& RequireNone<Exclude<DeduplicatedKeys<AllKeys>, KeyAliases<keyof ObjectType>>>
+			& RequireNone<Exclude<DeduplicatedKeys<AllKeys>, KeyAliases<keyof ObjectType> | KeyAliases<MemberKeys>>>
 			// A member without any selected key is left alone when the requirement cannot apply to it.
 			: If<IsNever<MemberKeys>, ObjectType,
 				Rule extends 'at-least-one'

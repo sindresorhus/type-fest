@@ -124,3 +124,11 @@ type ExactNumericOmission = Except<AliasedSettings, '0', {requireExactProps: tru
 expectTypeOf<{kind: 'number'; keep: boolean}>().toBeAssignableTo<ExactNumericOmission>();
 expectTypeOf<{kind: 'number'; keep: boolean; 0: number}>().not.toBeAssignableTo<ExactNumericOmission>();
 expectTypeOf<{kind: 'number'; keep: boolean; '0': undefined}>().not.toBeAssignableTo<ExactNumericOmission>();
+
+// An exact omission forbids the canonical numeric alias even on a member with only an index signature.
+type IndexedOmissions = {[key: number]: string; kind: 'indexed'} | {kind: 'named'; '0'?: boolean};
+type OmitIndexZero = Except<IndexedOmissions, '0', {requireExactProps: true}>;
+expectTypeOf<{kind: 'indexed'; 0: string}>().not.toBeAssignableTo<OmitIndexZero>();
+expectTypeOf<{kind: 'indexed'; '0': string}>().not.toBeAssignableTo<OmitIndexZero>();
+expectTypeOf<{kind: 'indexed'; 1: string}>().toBeAssignableTo<OmitIndexZero>();
+expectTypeOf<{kind: 'indexed'; 0: string}>().toBeAssignableTo<Except<IndexedOmissions, '0'>>();

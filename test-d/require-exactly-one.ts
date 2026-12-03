@@ -247,3 +247,28 @@ expectTypeOf<{kind: 'number'; 0: number; fallback: true}>().not.toBeAssignableTo
 expectTypeOf<{kind: 'number'; 0: number; fallback: true}>().not.toBeAssignableTo<RequireExactlyOne<NumericChoice, '0' | 'fallback'>>();
 expectTypeOf<{kind: 'number'; 0: number; fallback: true}>().toBeAssignableTo<RequireAllOrNone<NumericChoice, '0' | 'fallback'>>();
 expectTypeOf<{kind: 'number'; 0: number}>().not.toBeAssignableTo<RequireAllOrNone<NumericChoice, '0' | 'fallback'>>();
+
+// A literal numeric alias selects one position in an indexed union member.
+type IndexedNumericChoices = {[key: number]: string; kind: 'indexed'; fallback?: boolean} | {kind: 'named'; '0'?: string; fallback?: boolean};
+type IndexedSelectors = '0' | 'fallback';
+type SelectedIndexOnly = {kind: 'indexed'; 0: 'first'};
+type SelectedIndexAndFallback = {kind: 'indexed'; 0: 'first'; fallback: true};
+expectTypeOf<SelectedIndexOnly>().toBeAssignableTo<RequireAtLeastOne<IndexedNumericChoices, IndexedSelectors>>();
+expectTypeOf<SelectedIndexOnly>().toBeAssignableTo<RequireExactlyOne<IndexedNumericChoices, IndexedSelectors>>();
+expectTypeOf<SelectedIndexOnly>().toBeAssignableTo<RequireOneOrNone<IndexedNumericChoices, IndexedSelectors>>();
+expectTypeOf<SelectedIndexAndFallback>().not.toBeAssignableTo<RequireOneOrNone<IndexedNumericChoices, IndexedSelectors>>();
+expectTypeOf<SelectedIndexAndFallback>().not.toBeAssignableTo<RequireExactlyOne<IndexedNumericChoices, IndexedSelectors>>();
+expectTypeOf<SelectedIndexAndFallback>().toBeAssignableTo<RequireAllOrNone<IndexedNumericChoices, IndexedSelectors>>();
+expectTypeOf<SelectedIndexOnly>().not.toBeAssignableTo<RequireAllOrNone<IndexedNumericChoices, IndexedSelectors>>();
+expectTypeOf<{kind: 'indexed'}>().toBeAssignableTo<RequireAllOrNone<IndexedNumericChoices, IndexedSelectors>>();
+
+// A noncanonical string is still distinct from a numeric index.
+type PaddedIndexedChoices = {[key: number]: string; kind: 'indexed'; fallback?: boolean} | {kind: 'named'; '00'?: string; fallback?: boolean};
+expectTypeOf<SelectedIndexOnly>().not.toBeAssignableTo<RequireExactlyOne<PaddedIndexedChoices, '00' | 'fallback'>>();
+
+// The opposite spelling of an indexed property stays selected after the cross-member check.
+type PatternIndexedChoices = {[key: `${number}0`]: string; kind: 'indexed'} | {kind: 'named'; 10?: string};
+expectTypeOf<{kind: 'indexed'; 10: 'ten'}>().toBeAssignableTo<RequireOneOrNone<PatternIndexedChoices, 10>>();
+expectTypeOf<{kind: 'indexed'; '10': 'ten'}>().toBeAssignableTo<RequireOneOrNone<PatternIndexedChoices, 10>>();
+expectTypeOf<{kind: 'indexed'}>().toBeAssignableTo<RequireOneOrNone<PatternIndexedChoices, 10>>();
+expectTypeOf<{kind: 'indexed'; 10: true}>().not.toBeAssignableTo<RequireOneOrNone<PatternIndexedChoices, 10>>();

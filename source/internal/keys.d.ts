@@ -1,5 +1,6 @@
 import type {IsNever} from '../is-never.d.ts';
 import type {OmitIndexSignature} from '../omit-index-signature.d.ts';
+import type {PickIndexSignature} from '../pick-index-signature.d.ts';
 import type {UnknownArray} from '../unknown-array.d.ts';
 import type {IsIndexSignatureKey} from './index-signature.d.ts';
 import type {KeyToString} from './string.d.ts';
@@ -105,6 +106,23 @@ export type KeysExcept<Type, Keys> = Type extends UnknownArray
 Resolves numeric selectors to a named property, including the canonical alternate spelling. A covering index signature cannot hide the declared key.
 */
 export type MatchingNamedNumericKeys<Type, Keys> = MatchingKeyOf<OmitIndexSignature<Type>, Extract<Keys, number | `${number}`>> & keyof Type;
+
+/**
+Resolves an alternate spelling of a literal numeric key covered by an index signature. Broad selectors keep their own domains.
+*/
+type MatchingIndexedNumericKeys<Type, Keys> = Keys extends number | `${number}`
+	? IsIndexSignatureKey<Keys> extends false
+		? MatchingKeyOf<PickIndexSignature<Type>, Exclude<Keys, keyof Type>> & keyof Type
+		: never
+	: never;
+
+/**
+Resolves selected properties for checks that require or forbid their presence.
+*/
+export type KeysForPresenceCheck<Type, Keys> =
+	| (Keys & keyof Type)
+	| MatchingNamedNumericKeys<Type, Keys>
+	| MatchingIndexedNumericKeys<Type, Keys>;
 
 /**
 Returns the canonical numeric spelling of the mapped `Key` when the selector `Keys` names it, or `never`.

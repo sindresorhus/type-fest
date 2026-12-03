@@ -195,3 +195,15 @@ declare const exclusiveDataChoice: MergeExclusive<{data: string}, {error: Error}
 if (_hasExclusiveData(exclusiveDataChoice)) {
 	expectTypeOf(exclusiveDataChoice.data).toBe<string>();
 }
+
+// A number index signature already covers its canonical string spelling.
+type IndexedRouteChoice = {[key: number]: string; kind: 'entries'};
+type NamedRouteChoice = {kind: 'initial'; '0': boolean; strict: true};
+expectTypeOf<{kind: 'entries'; '0': string}>().toBeAssignableTo<MergeExclusive<IndexedRouteChoice, NamedRouteChoice>>();
+expectTypeOf<{kind: 'entries'; 0: string}>().toBeAssignableTo<MergeExclusive<NamedRouteChoice, IndexedRouteChoice>>();
+expectTypeOf<{kind: 'entries'; '0': string; strict: true}>().not.toBeAssignableTo<MergeExclusive<IndexedRouteChoice, NamedRouteChoice>>();
+expectTypeOf<{kind: 'entries'; '00': boolean}>().not.toBeAssignableTo<MergeExclusive<IndexedRouteChoice, {kind: 'other'; '00': string}>>();
+
+// A wide string signature can also cover a field declared with numeric spelling.
+expectTypeOf<{kind: 'entries'; 0: string}>()
+	.toBeAssignableTo<MergeExclusive<Record<string, string> & {kind: 'entries'}, {kind: 'other'; 0: boolean}>>();

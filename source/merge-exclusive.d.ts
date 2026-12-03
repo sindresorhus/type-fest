@@ -1,5 +1,5 @@
 import type {KeysOfUnion} from './keys-of-union.d.ts';
-import type {KeyAliases} from './internal/index.d.ts';
+import type {KeyAliases, SelectedKeyAlias} from './internal/index.d.ts';
 import type {OmitIndexSignature} from './omit-index-signature.d.ts';
 import type {ExclusifyUnion} from './exclusify-union.d.ts'; // For `@link`
 
@@ -7,7 +7,11 @@ import type {ExclusifyUnion} from './exclusify-union.d.ts'; // For `@link`
 type KeysWithAliases<Type> = KeysOfUnion<Type> | KeyAliases<KeysOfUnion<OmitIndexSignature<Type>>>;
 
 // Helper type. Not useful on its own. Distribute before taking keys so `never` adds no forbidden properties, while every union member contributes its own keys. Only declared keys can be forbidden; an open index domain would also block the other alternative.
-type Without<FirstType, SecondType> = {[KeyType in FirstType extends unknown ? Exclude<keyof OmitIndexSignature<FirstType>, KeysWithAliases<SecondType>> : never]?: never};
+type Without<FirstType, SecondType, AllowedKeys = KeysWithAliases<SecondType>> = {
+	[KeyType in FirstType extends unknown ? Exclude<keyof OmitIndexSignature<FirstType>, AllowedKeys> : never
+	// A key can also be present under the canonical alternate spelling of an indexed property.
+	as [SelectedKeyAlias<AllowedKeys, KeyType>] extends [never] ? KeyType : never]?: never;
+};
 
 /**
 Create a type that has mutually exclusive keys.

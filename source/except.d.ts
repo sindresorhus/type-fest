@@ -1,4 +1,4 @@
-import type {MatchingNamedNumericKeys} from './internal/keys.d.ts';
+import type {KeysForPresenceCheck, MatchingNamedNumericKeys} from './internal/keys.d.ts';
 import type {KeysOfUnion} from './keys-of-union.d.ts';
 import type {ApplyDefaultOptions} from './apply-default-options.d.ts';
 import type {RequireNone} from './require-none.d.ts';
@@ -111,12 +111,11 @@ export type Except<ObjectType, KeysType extends KeysOfUnion<ObjectType>, Options
 type _Except<ObjectType, KeysType, Options extends Required<ExceptOptions>> =
 	Options['requireExactProps'] extends true
 		? ObjectType extends unknown
-			? ExceptProperties<ObjectType, KeysType> & RequireNone<(KeysType & keyof ObjectType) | MatchingNamedNumericKeys<ObjectType, KeysType>>
+			? {[Key in keyof ObjectType as Filter<Key, KeysType | MatchingNamedNumericKeys<ObjectType, KeysType>>]: ObjectType[Key]} & RequireNone<KeysForPresenceCheck<ObjectType, KeysType>>
 			: never
-		: ExceptProperties<ObjectType, KeysType>;
-
-type ExceptProperties<ObjectType, KeysType> = {
-	[KeyType in keyof ObjectType as Filter<KeyType, KeysType | MatchingNamedNumericKeys<ObjectType, KeysType>>]: ObjectType[KeyType];
-};
+		// The mapped type is inline so that hovers and errors show the resulting properties, not a helper name.
+		: {
+			[KeyType in keyof ObjectType as Filter<KeyType, KeysType | MatchingNamedNumericKeys<ObjectType, KeysType>>]: ObjectType[KeyType];
+		};
 
 export {};
