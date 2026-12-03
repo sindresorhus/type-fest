@@ -1,4 +1,5 @@
 import type {UnknownCollection} from './unknown-collection.d.ts';
+import type {ArrayWithoutMetadata} from './internal/array.d.ts';
 import type {NonRecursiveType, KeyToString, ReplaceLiteralMatches} from './internal/index.d.ts';
 import type {ApplyDefaultOptions} from './apply-default-options.d.ts';
 import type {GreaterThan} from './greater-than.d.ts';
@@ -130,12 +131,15 @@ type _JsonPointer<Type, Options extends Required<JsonPointerOptions>, CurrentDep
 		: IsAny<Type> extends true
 			? never
 			: Type extends object
-				? {
-					[Key in keyof Type]-?: Key extends string | number
-						? `${EscapeJsonPointerToken<KeyToString<Key>>}${_JsonPointerSuffix<PointerValue<Type, Key>, Options, CurrentDepth>}`
-						: never;
-				}[keyof Type & (Type extends UnknownArray ? number : unknown)]
+				// Removing array metadata keeps the mapped type homomorphic, including the fixed positions of a tuple.
+				? JsonPointerFields<Type extends UnknownArray ? ArrayWithoutMetadata<Type> : Type, Options, CurrentDepth>
 				: never;
+
+type JsonPointerFields<Type, Options extends Required<JsonPointerOptions>, CurrentDepth extends number> = {
+	[Key in keyof Type]-?: Key extends string | number
+		? `${EscapeJsonPointerToken<KeyToString<Key>>}${_JsonPointerSuffix<PointerValue<Type, Key>, Options, CurrentDepth>}`
+		: never;
+}[keyof Type & (Type extends UnknownArray ? number : unknown)];
 
 // A string index already covers every possible suffix at this level. Arrays only expose numeric keys.
 type PointerValue<Type, Key extends keyof Type> =

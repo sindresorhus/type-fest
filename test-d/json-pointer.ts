@@ -371,3 +371,15 @@ expectTypeOf<JsonPointer<{sheets: Record<string, LocalizedPointerSettings>; vers
 	.toBe<'' | '/sheets' | `/sheets/${string}` | '/version'>();
 expectTypeOf<JsonPointer<{documents: Array<{fields: Record<string, LocalizedPointerSettings>}>}>>()
 	.toBe<'' | '/documents' | `/documents/${number}` | `/documents/${number}/fields` | `/documents/${number}/fields/${string}`>();
+
+// Array metadata is not serialized and cannot turn a fixed tuple into an arbitrary array.
+type TaggedPointerTuple = Tagged<readonly [name: string, detail: {count: number}], 'Tuple'>;
+type NamedPointerTuple = readonly [flag: boolean, detail?: {ready: true}] & {label: string};
+expectTypeOf<JsonPointer<TaggedPointerTuple>>().toBe<'' | '/0' | '/1' | '/1/count'>();
+expectTypeOf<JsonPointer<{tuple: NamedPointerTuple}>>().toBe<'' | '/tuple' | '/tuple/0' | '/tuple/1' | '/tuple/1/ready'>();
+expectTypeOf<'/tuple/4'>().not.toBeAssignableTo<JsonPointer<{tuple: NamedPointerTuple}>>();
+expectTypeOf<'/tuple/0/ready'>().not.toBeAssignableTo<JsonPointer<{tuple: NamedPointerTuple}>>();
+
+type TaggedVariadicPointerTuple = Tagged<readonly [header: {summary: string}, ...rows: Array<{id: number}>], 'Rows'>;
+expectTypeOf<JsonPointer<TaggedVariadicPointerTuple>>().toBe<'' | '/0' | '/0/summary' | `/${number}` | `/${number}/id`>();
+expectTypeOf<'/1/summary'>().not.toBeAssignableTo<JsonPointer<TaggedVariadicPointerTuple>>();
