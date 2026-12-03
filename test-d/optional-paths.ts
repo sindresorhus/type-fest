@@ -1,5 +1,5 @@
 import {expectTypeOf} from 'nz';
-import type {DigitCharacter, OmitDeep, OptionalPaths, Paths, PickDeep, UnknownCollection} from '../index.d.ts';
+import type {FixedLengthArray, Tagged, DigitCharacter, OmitDeep, OptionalPaths, Paths, PickDeep, UnknownCollection} from '../index.d.ts';
 import type {NonRecursiveType} from '../source/internal/type.d.ts';
 import type {UnknownArray} from '../source/unknown-array.d.ts';
 
@@ -245,3 +245,9 @@ type HiddenOptionalFields = Partial<Record<HiddenOptionalKeys, 1>>;
 type HiddenRecords = Record<HiddenOptionalKeys, Record<HiddenOptionalKeys, HiddenOptionalFields>>;
 declare const hiddenRecords: unique symbol;
 expectTypeOf<OptionalPaths<{[hiddenRecords]?: HiddenRecords; settings: {name?: string}}>>().toBe<'settings.name'>();
+
+// Array metadata and index-less fixed arrays leave the declared positions visible.
+type TaggedOptionalRows = Tagged<readonly [{id?: 1}, 2?], 'Rows'>;
+expectTypeOf<OptionalPaths<{rows: TaggedOptionalRows}>>().toBe<'rows.0.id' | 'rows.1'>();
+expectTypeOf<OptionalPaths<{rows: FixedLengthArray<{id?: 1}, 2>}>>().toBe<'rows.0.id' | 'rows.1.id'>();
+expectTypeOf<OptionalPaths<{rows: FixedLengthArray<{id?: 1}, 0>}>>().toBe<never>();

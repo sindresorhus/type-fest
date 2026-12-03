@@ -1,3 +1,4 @@
+import type {ArrayWithoutMetadata} from './internal/array.d.ts';
 import type {UnknownCollection} from './unknown-collection.d.ts';
 import type {NonRecursiveType} from './internal/type.d.ts';
 import type {ApplyDefaultOptions} from './apply-default-options.d.ts';
@@ -104,7 +105,7 @@ type _OptionalPaths<BaseType, Options extends Required<OptionalPathsOptions>, Cu
 		: IsAny<BaseType> extends true
 			? never
 			: BaseType extends object
-				? RetrieveOptionalPaths<ComputeOptionalPaths<BaseType, Options, CurrentDepth>>
+				? RetrieveOptionalPaths<ComputeOptionalPaths<BaseType extends UnknownArray ? ArrayWithoutMetadata<BaseType> : BaseType, Options, CurrentDepth>, BaseType>
 				: never;
 
 type ComputeOptionalPaths<BaseType extends object, Options extends Required<OptionalPathsOptions>, CurrentDepth extends number> = {
@@ -120,8 +121,9 @@ type ComputeOptionalPaths<BaseType extends object, Options extends Required<Opti
 		: never;
 };
 
-type RetrieveOptionalPaths<PathsObject extends object> = PathsObject extends UnknownArray
-	? PathsObject[number]
+type RetrieveOptionalPaths<PathsObject extends object, BaseType> = BaseType extends UnknownArray
+	// A fixed-length array can declare all its positions without a number index signature.
+	? PathsObject[keyof PathsObject & (number | `${number}`)]
 	// Object returned from `ComputeOptionalPaths` for index signatures might look like `{[x: string]: never; a: 'a'}`,
 	// and here if we simply index with `keyof PathsObject`, we would lose the `'a'` path, and just get back `never`.
 	// So, we alias all the keys to `string` creating a union of all the value types and then retrieve the union by indexing with `string`.
