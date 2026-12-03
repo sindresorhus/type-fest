@@ -274,3 +274,10 @@ requiredRow[1] = {id: 'updated'};
 expectTypeOf<ArrayFlat<readonly [1, never?]>>().toBe<readonly [1]>();
 expectTypeOf<ArrayFlat<[1, never?, [2]?]>>().toBe<[1, ...Array<2>]>();
 expectTypeOf<ArrayFlat<readonly [1, undefined?]>>().toBe<readonly [1, ...undefined[]]>();
+
+// Array metadata does not change the outer or nested tuple positions that `flat()` copies.
+type TaggedRows = Tagged<readonly [[1, 2], 3], 'Rows'>;
+expectTypeOf<ArrayFlat<TaggedRows>>().toBe<readonly [1, 2, 3]>();
+expectTypeOf<ArrayFlat<TaggedRows, 0>>().toBe<readonly [[1, 2], 3]>();
+expectTypeOf<ArrayFlat<readonly [Tagged<readonly [[1], [2]], 'Rows'>, 3], 2>>().toBe<readonly [1, 2, 3]>();
+expectTypeOf<ArrayFlat<[Tagged<readonly [1, 2], 'Row'>], 0>>().toBe<[Tagged<readonly [1, 2], 'Row'>]>();

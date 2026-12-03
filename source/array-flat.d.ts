@@ -1,4 +1,4 @@
-import type {MaxLength} from './internal/array.d.ts';
+import type {ArrayWithoutMetadata, MaxLength} from './internal/array.d.ts';
 import type {_SplitOnRestElement} from './split-on-rest-element.d.ts';
 import type {TupleOf} from './tuple-of.d.ts';
 import type {UnwrapBrandedPrimitive} from './unwrap-branded-primitive.d.ts';
@@ -44,24 +44,24 @@ export type ArrayFlat<Array_ extends UnknownArray, Depth extends number = 1> = A
 
 type ArrayFlatImplementation<Array_ extends UnknownArray, Depth extends number> = IfNotAnyOrNever<Array_, {
 	ifNot: Array_ extends unknown // For distributing `Array_`
-		? (
-			// Numeric enum members also accept `number`, so compare printed values to recognize known depths.
-			`${number}` extends `${Depth}`
-				? Array<FlatArray<Array_, Depth>>
-				: Depth extends unknown // For distributing `Depth`
-					? LessThan<Depth, 1> extends true
-						? [...Array_]
-						// Copy when no element needs flattening and no optional position needs conversion to a rest element.
-						: [unknown extends Array_[number] ? true : false, Extract<Array_[number], UnknownArray>, [...Array_]] extends [false, never, Required<Array_>]
-							? [...Array_]
-							: SpreadArray<Array_, Subtract<Depth, 1>>
-					: never // Should never happen
-		// Only the outer array keeps its `readonly` modifier. Nested readonly arrays are spread into it.
-		) extends infer Result extends unknown[]
+		? FlattenArray<ArrayWithoutMetadata<Array_>, Depth> extends infer Result extends unknown[]
+			// Only the outer array keeps its `readonly` modifier. Nested readonly arrays are spread into it.
 			? Array_ extends unknown[] ? Result : Readonly<Result>
 			: never // Should never happen
 		: never; // Should never happen
 }>;
+
+// Numeric enum members also accept `number`, so compare printed values to recognize known depths.
+type FlattenArray<Array_ extends UnknownArray, Depth extends number> = `${number}` extends `${Depth}`
+	? Array<FlatArray<Array_, Depth>>
+	: Depth extends unknown // For distributing `Depth`
+		? LessThan<Depth, 1> extends true
+			? [...Array_]
+			// Copy when no element needs flattening and no optional position needs conversion to a rest element.
+			: [unknown extends Array_[number] ? true : false, Extract<Array_[number], UnknownArray>, [...Array_]] extends [false, never, Required<Array_>]
+				? [...Array_]
+				: SpreadArray<Array_, Subtract<Depth, 1>>
+		: never; // Should never happen
 
 /**
 Spreads wide tuples in chunks at every nesting level.
@@ -176,10 +176,12 @@ type FlattenElement<Element, Depth extends number> =
 				// The members that are not arrays are kept together, so that a union such as `boolean` does not split the result into one tuple per member.
 				: ([Exclude<Element, UnknownArray>] extends [never] ? never : [Exclude<Element, UnknownArray>])
 					| (Element extends UnknownArray // For distributing the arrays in `Element`
-						// At the final level, copy when the spread keeps every required position; optional elements still need the traversal that turns them into a rest element.
-						? [Depth, [...Element]] extends [0, Required<Element>]
-							? [...Element]
-							: SpreadArray<Element, Subtract<Depth, 1>>
+						? FlattenNestedArray<ArrayWithoutMetadata<Element>, Depth>
 						: never);
+
+// At the final level, copy when the spread keeps every required position; optional elements still need the traversal that turns them into a rest element.
+type FlattenNestedArray<Element extends UnknownArray, Depth extends number> = [Depth, [...Element]] extends [0, Required<Element>]
+	? [...Element]
+	: SpreadArray<Element, Subtract<Depth, 1>>;
 
 export {};
