@@ -269,3 +269,9 @@ expectTypeOf<Join<readonly [tag: 1, ...body: ReportBody, tail?: 'tail'], '' | '.
 // The optional position can be absent, present, or a hole before more items.
 expectTypeOf<Join<readonly [tag: 1, ...body: ReportBody, tail?: 'tail', ...details: string[]], '.'>>()
 	.toBe<DottedReport | `${DottedReport}.` | `${DottedReport}.tail` | `${DottedReport}..${string}` | `${DottedReport}.tail.${string}`>();
+
+// A tuple tag leaves the input order, optional positions, and rest boundaries unchanged.
+type TaggedPath = Tagged<readonly ['routes', 'home'], 'Path'>;
+expectTypeOf<Join<TaggedPath, '.'>>().toBe<'routes.home'>();
+expectTypeOf<Join<Tagged<readonly ['prefix', ...string[], 'suffix'], 'Path'>, '.'>>().toBe<'prefix.suffix' | `prefix.${string}.suffix`>();
+expectTypeOf<Join<Tagged<readonly ['prefix', 'final'?], 'Path'>, '.'>>().toBe<'prefix' | 'prefix.' | 'prefix.final'>();

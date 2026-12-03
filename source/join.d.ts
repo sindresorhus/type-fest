@@ -1,6 +1,6 @@
 import type {ArrayChunk} from './array-chunk.d.ts';
 import type {UnwrapBrandedPrimitive} from './unwrap-branded-primitive.d.ts';
-import type {SplitLeadingRequiredChunks} from './internal/array.d.ts';
+import type {ArrayWithoutMetadata, SplitLeadingRequiredChunks} from './internal/array.d.ts';
 import type {NonNegativeIntegerSum} from './internal/numeric.d.ts';
 import type {JoinableItem} from './internal/string.d.ts';
 import type {_SplitOnRestElement} from './split-on-rest-element.d.ts';
@@ -67,7 +67,12 @@ export type Join<
 > = Delimiter extends unknown
 	// Select one delimiter for the whole recursion, so a union cannot mix separators in the result.
 	? (Delimiter extends object ? UnwrapBrandedPrimitive<Delimiter> : Delimiter) extends infer Separator extends string
-		? JoinItems<Items, Separator>
+		? Items extends unknown
+			// Infer the positions from the array itself so a tuple tag cannot widen them.
+			? ArrayWithoutMetadata<Items> extends infer Parts extends readonly JoinableItem[]
+				? JoinItems<Parts, Separator>
+				: JoinItems<Items, Separator>
+			: never
 		: never
 	: never;
 
