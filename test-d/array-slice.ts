@@ -378,6 +378,13 @@ function readAnnotatedPrefixLength<First, Second, Third>(values: ArraySlice<[Fir
 	return values.length;
 }
 
+// A tuple label does not affect the positions selected by a slice.
+type TaggedSliceRow = Tagged<readonly ['key', 'first', 'second'?], 'Row'>;
+expectTypeOf<ArraySlice<TaggedSliceRow, 1, 3>>().toBe<readonly ['first', 'second'?]>();
+expectTypeOf<ArraySlice<TaggedSliceRow, -2>>().toBe<readonly ['first', 'second'?]>();
+expectTypeOf<ArraySlice<Tagged<readonly [0, 1?, ...string[]], 'Row'>, 1, 2>>().toBe<readonly [1?]>();
+expectTypeOf<ArraySlice<TaggedSliceRow>>().toBe<TaggedSliceRow>();
+
 // Negative starts are clamped before adding the length, including optional positions and readonly tuples.
 expectTypeOf<ArraySlice<readonly [0, 1, 2], -1 | -3 | -4>>().toBe<readonly [2] | readonly [0, 1, 2]>();
 expectTypeOf<ArraySlice<readonly [0, 1?, 2?], -2>>().toBe<readonly [1?, 2?]>();

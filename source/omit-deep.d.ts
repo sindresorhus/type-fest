@@ -82,7 +82,7 @@ type AddressInfo = OmitDeep<Info2, 'address.1.foo'>;
 
 Note: An existing path that goes through an array or tuple element drops that element's `?` modifier and its `null`.
 
-Note: A path into a tuple intersected with an object type, such as a tagged tuple, loses the object type and some or all of the tuple elements.
+Note: Editing a tuple intersected with an object type, such as a tagged tuple, drops the extra object properties when rebuilding the tuple.
 
 @category Object
 @category Array

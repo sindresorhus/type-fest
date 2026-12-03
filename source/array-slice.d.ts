@@ -4,7 +4,7 @@ import type {LessThanOrEqual} from './less-than-or-equal.d.ts';
 import type {GreaterThanOrEqual} from './greater-than-or-equal.d.ts';
 import type {GreaterThan} from './greater-than.d.ts';
 import type {IsNegative, NegativeInfinity, PositiveInfinity} from './numeric.d.ts';
-import type {DropLeadingElementsFromFixedArray, HasNoStaticElements, MaxLength, SplitOptionalTuple} from './internal/index.d.ts';
+import type {ArrayWithoutMetadata, DropLeadingElementsFromFixedArray, HasNoStaticElements, MaxLength, SplitOptionalTuple} from './internal/index.d.ts';
 import type {TupleMin} from './tuple-min.d.ts';
 import type {UnwrapBrandedPrimitive} from './unwrap-branded-primitive.d.ts';
 import type {IsReadonlyArray} from './is-readonly-array.d.ts';
@@ -109,11 +109,15 @@ type _ArraySlice<
 		? ArraySliceResult<Array_, []>
 		: number extends Array_['length']
 			// Infinite bounds clamp to the start or end even when the length is unknown.
-			? VariableLengthArraySliceHelper<Array_, IsNever<Start> extends true ? 0 : Start extends NegativeInfinity ? 0 : Start, End extends PositiveInfinity ? never : End>
+			? VariableLengthArraySliceHelper<ArrayWithoutMetadata<Array_>, IsNever<Start> extends true ? 0 : Start extends NegativeInfinity ? 0 : Start, End extends PositiveInfinity ? never : End>
 			// A non-literal index can be any value, so the slice can start or end anywhere and its length is unknown.
 			: `${number}` extends `${Start | End}`
 				? UnknownLengthArraySlice<Array_>
-				: ArraySliceResult<Array_, ArraySliceHelper<Array_, IsEqual<Start, never> extends true ? 0 : Start, IsEqual<End, never> extends true ? MaxLength<Array_> : End>>;
+				: ArraySliceResult<Array_, ArraySliceHelper<
+					ArrayWithoutMetadata<Array_>,
+					IsEqual<Start, never> extends true ? 0 : Start,
+					IsEqual<End, never> extends true ? MaxLength<Array_> : End
+				>>;
 
 /**
 `Array#slice()` returns a fresh array, but a `readonly` input keeps its `readonly` modifier, whichever branch produced the slice.

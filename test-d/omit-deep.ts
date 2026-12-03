@@ -222,8 +222,10 @@ expectTypeOf<OmitDeep<{array: number[]}, 'array.-1'>>().toBe<{array: number[]}>(
 expectTypeOf<OmitDeep<{array: Array<{x: 1}>}, 'array.-1.x'>>().toBe<{array: Array<{x: 1}>}>();
 expectTypeOf<OmitDeep<{tuple: [1, ...string[]]}, 'tuple.-1'>>().toBe<{tuple: [1, ...string[]]}>();
 
-// Known limitation: A path into a tuple intersected with an object type loses the object type and some or all of the tuple elements, because TypeScript cannot read the tuple out of the intersection.
-expectTypeOf<OmitDeep<{tuple: [1, 2] & {foo: 1}}, 'tuple.1'>>().toBe<{tuple: unknown[]}>();
+// Rebuilding a tuple drops extra properties but retains the other positions and readonly access.
+expectTypeOf<OmitDeep<{tuple: [1, 2] & {foo: 1}}, 'tuple.1'>>().toBe<{tuple: [1, unknown]}>();
+expectTypeOf<OmitDeep<{tuple: readonly [{visible: true; secret: number}, 2] & {foo: 1}}, 'tuple.0.secret'>>()
+	.toBe<{tuple: readonly [{visible: true}, 2]}>();
 
 // `Paths<T>` is a valid path for a generic `T`, even though autocomplete only lists paths up to `a.b.c`.
 type OmitDeepAllPaths<T> = OmitDeep<T, Paths<T>>;

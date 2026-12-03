@@ -1,4 +1,4 @@
-import type {MaxLength, SplitOptionalTuple} from './internal/index.d.ts';
+import type {ArrayWithoutMetadata, MaxLength, SplitOptionalTuple} from './internal/index.d.ts';
 import type {UnwrapBrandedPrimitive} from './unwrap-branded-primitive.d.ts';
 import type {IsReadonlyArray} from './is-readonly-array.d.ts';
 import type {IsEqual} from './is-equal.d.ts';
@@ -116,9 +116,10 @@ type ArraySpliceImplementation<
 	// Copy an unchanged array before resolving its rest positions.
 	[`${DeleteCount}`, IsEqual<Items['length'], 0>] extends [NonPositiveDeleteCount, true]
 		? SpliceWithoutKnownPosition<T, DeleteCount, Items>
-		: SplitArrayByIndex<T, Start> extends [infer U extends UnknownArray, infer V extends UnknownArray]
+		// Infer positions from the array itself so a tuple tag cannot widen the split or insertion.
+		: SplitArrayByIndex<ArrayWithoutMetadata<T>, Start> extends [infer U extends UnknownArray, infer V extends UnknownArray]
 			? SplitArrayByIndex<V, DeleteCount> extends [infer _Deleted extends UnknownArray, infer X extends UnknownArray]
-				? [...U, ...Items, ...X]
+				? [...U, ...(Items extends unknown ? ArrayWithoutMetadata<Items> : never), ...X]
 				: never // Should never happen
 			: never; // Should never happen
 
@@ -217,7 +218,7 @@ type NonPositiveDeleteCount = '0' | `-${number}` | `${NegativeInfinity}`;
 // An unknown position cannot change the contents if nothing is deleted or inserted.
 type SpliceWithoutKnownPosition<Values extends UnknownArray, DeleteCount extends number, Items extends UnknownArray> =
 	`${DeleteCount}` extends NonPositiveDeleteCount
-		? Items extends readonly [] ? [...Values] : Array<Values[number] | Items[number]>
+		? Items extends readonly [] ? [...ArrayWithoutMetadata<Values>] : Array<Values[number] | Items[number]>
 		: Array<Values[number] | Items[number]>;
 
 export {};

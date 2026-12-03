@@ -291,6 +291,14 @@ expectTypeOf<ArraySplice<never, Tagged<1, 'Start'>, Tagged<1, 'Count'>>>().toBe<
 // @ts-expect-error A deletion count must be numeric.
 expectTypeOf<ArraySplice<[1, 2, 3], 1, unknown>>();
 
+// Splicing tagged inputs reads the element positions of the original and inserted tuples.
+type TaggedSpliceRow = Tagged<readonly ['key', 'old', 'last'?], 'Row'>;
+expectTypeOf<ArraySplice<TaggedSpliceRow, 1, 1>>().toBe<readonly ['key', 'last'?]>();
+expectTypeOf<ArraySplice<readonly [1, 4], 1, 0, Tagged<readonly [2, 3], 'Row'>>>().toBe<readonly [1, 2, 3, 4]>();
+expectTypeOf<ArraySplice<[1, 4], 1, 0, Tagged<readonly [2, 3], 'Row'> | readonly [5]>>().toBe<[1, 2, 3, 4] | [1, 5, 4]>();
+expectTypeOf<ArraySplice<Tagged<readonly [1, ...string[]], 'Row'>, 0, 1, [9]>>().toBe<readonly [9, ...string[]]>();
+expectTypeOf<ArraySplice<TaggedSpliceRow, number, 0>>().toBe<readonly ['key', 'old', 'last'?]>();
+
 // The public boundary preserves inference when an index or count comes from a branded parameter.
 declare function spliceTuple<Array_ extends readonly unknown[], Start extends number, Count extends number>(array: Array_, start: Start, count: Count): ArraySplice<Array_, Start, Count>;
 expectTypeOf(spliceTuple([1, 2, 3] as const, 1 as Tagged<1, 'Start'>, 1 as Tagged<1, 'Count'>)).toBe<readonly [1, 3]>();
