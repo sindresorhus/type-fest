@@ -148,6 +148,22 @@ expectTypeOf(blob).toBeAssignableTo<StructuredCloneable>();
 declare const file: File;
 expectTypeOf(file).toBeAssignableTo<StructuredCloneable>();
 
+const encodedAudio = new EncodedAudioChunk({type: 'key', timestamp: 0, data: new Uint8Array([0])});
+const encodedVideo = new EncodedVideoChunk({type: 'key', timestamp: 0, data: new Uint8Array([0])});
+expectTypeOf(encodedAudio).toBeAssignableTo<StructuredCloneable>();
+expectTypeOf(encodedVideo).toBeAssignableTo<StructuredCloneable>();
+expectTypeOf<ReadonlyMap<string, EncodedAudioChunk[]>>().toBeAssignableTo<StructuredCloneable>();
+({video: encodedVideo, audio: [encodedAudio]}) satisfies StructuredCloneable;
+expectTypeOf<AudioEncoder>().not.toBeAssignableTo<StructuredCloneable>();
+expectTypeOf<VideoDecoder>().not.toBeAssignableTo<StructuredCloneable>();
+
+declare const receivedAudio: RTCEncodedAudioFrame;
+declare const receivedVideo: RTCEncodedVideoFrame;
+expectTypeOf(receivedAudio).toBeAssignableTo<StructuredCloneable>();
+expectTypeOf(receivedVideo).toBeAssignableTo<StructuredCloneable>();
+expectTypeOf<ReadonlySet<readonly [RTCEncodedAudioFrame, RTCEncodedVideoFrame]>>().toBeAssignableTo<StructuredCloneable>();
+expectTypeOf<RTCRtpSender>().not.toBeAssignableTo<StructuredCloneable>();
+
 // Shared buffers can be cloned directly or inside ordinary collections.
 expectTypeOf<SharedArrayBuffer>().toBeAssignableTo<StructuredCloneable>();
 expectTypeOf<{buffer: SharedArrayBuffer}>().toBeAssignableTo<StructuredCloneable>();

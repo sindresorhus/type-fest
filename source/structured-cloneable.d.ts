@@ -15,6 +15,12 @@ type StructuredCloneablePrimitive =
 	// The algorithm serializes a `[[BigIntData]]` platform object in the same step as the other three wrappers, so `structuredClone` hands one back rather than throwing.
 	| BigInt;
 
+// An empty platform declaration would make every object match, including functions.
+type SpecificPlatformData<Value> = Value extends unknown ? object extends Value ? never : Value : never;
+
+// Check each global before an opaque instance type can absorb the other members of the union.
+type StructuredCloneablePlatformData<Name extends string> = Name extends unknown ? SpecificPlatformData<FindGlobalInstanceType<Name>> : never;
+
 type StructuredCloneableData =
 	| ArrayBuffer
 	| SharedArrayBuffer
@@ -24,7 +30,7 @@ type StructuredCloneableData =
 	| Error
 	| RegExp
 	| TypedArray
-	| FindGlobalInstanceType<
+	| StructuredCloneablePlatformData<
 	// DOM or Node types
 		| 'Blob'
 		| 'File'
@@ -40,6 +46,8 @@ type StructuredCloneableData =
 		| 'DOMQuad'
 		| 'DOMRect'
 		| 'DOMRectReadOnly'
+		| 'EncodedAudioChunk'
+		| 'EncodedVideoChunk'
 		| 'FileList'
 		| 'FileSystemDirectoryHandle'
 		| 'FileSystemFileHandle'
@@ -49,6 +57,8 @@ type StructuredCloneableData =
 		| 'ImageBitmap'
 		| 'ImageData'
 		| 'RTCCertificate'
+		| 'RTCEncodedAudioFrame'
+		| 'RTCEncodedVideoFrame'
 		| 'VideoFrame'
 	>;
 
@@ -64,6 +74,7 @@ Matches a value that can be losslessly cloned using `structuredClone`.
 Note:
 - Custom error types will be cloned as the base `Error` type
 - A cloned `SharedArrayBuffer` shares its backing memory with the original
+- A platform type is included only if its declaration distinguishes its instances from arbitrary objects.
 
 @see https://developer.mozilla.org/en-US/docs/Web/API/Web_Workers_API/Structured_clone_algorithm
 
