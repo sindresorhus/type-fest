@@ -1,5 +1,5 @@
 import {expectTypeOf} from 'nz';
-import type {Merge, TupleOf} from '../index.d.ts';
+import type {Merge, Tagged, TupleOf} from '../index.d.ts';
 
 type Foo = {
 	a: number;
@@ -426,3 +426,10 @@ expectTypeOf<{keep: undefined}>().not.toBeAssignableTo<Merge<{readonly keep?: 'k
 expectTypeOf<Merge<readonly [1, 2] | [3, 4], readonly [5]>>().toBe<readonly [5, 2] | [5, 4]>();
 expectTypeOf<Merge<readonly [1, 2], readonly [3] | [4]>>().toBe<readonly [3, 2] | [4, 2]>();
 expectTypeOf<Merge<readonly number[], readonly [string?]>>().toBe<ReadonlyArray<number | string | undefined>>();
+
+// Read tuple positions without metadata when combining the two arrays.
+type TaggedMergeRows = Tagged<readonly [4, 5], 'Rows'>;
+expectTypeOf<Merge<readonly [1, 2, 3], TaggedMergeRows>>().toBe<readonly [4, 5, 3]>();
+expectTypeOf<Merge<Tagged<readonly [1, 2, 3], 'Rows'>, readonly [4, 5]>>().toBe<readonly [4, 5, 3]>();
+expectTypeOf<Merge<Tagged<[1, 2?, 3?], 'Rows'>, readonly [4]>>().toBe<[4, 2?, 3?]>();
+expectTypeOf<Merge<TaggedMergeRows, TaggedMergeRows>>().toBe<TaggedMergeRows>();

@@ -1,5 +1,5 @@
 import type {IsIndexSignatureKey} from './internal/index-signature.d.ts';
-import type {CallSignatureOf, DropLeadingElements, DropLeadingElementsFromFixedArray, KeyAliases, SimplifyObject} from './internal/index.d.ts';
+import type {ArrayWithoutMetadata, CallSignatureOf, DropLeadingElements, DropLeadingElementsFromFixedArray, KeyAliases, SimplifyObject} from './internal/index.d.ts';
 import type {IsReadonlyArray} from './is-readonly-array.d.ts';
 import type {OmitIndexSignature} from './omit-index-signature.d.ts';
 import type {PickIndexSignature} from './pick-index-signature.d.ts';
@@ -126,9 +126,14 @@ type CombineTwoArrays<Destination extends readonly unknown[], Source extends rea
 				: CombineFixedArrays<Destination, Source>
 			: CombineFixedArrays<Destination, Source>;
 
-type CombineFixedArrays<Destination extends readonly unknown[], Source extends readonly unknown[]> = [
-	...Source,
-	...DropOverwrittenPositions<Destination, Source>,
+type CombineFixedArrays<
+	Destination extends readonly unknown[],
+	Source extends readonly unknown[],
+	DestinationPositions extends readonly unknown[] = ArrayWithoutMetadata<Destination>,
+	SourcePositions extends readonly unknown[] = ArrayWithoutMetadata<Source>,
+> = [
+	...SourcePositions,
+	...DropOverwrittenPositions<DestinationPositions, SourcePositions>,
 ];
 
 type DropOverwrittenPositions<Destination extends readonly unknown[], Source extends readonly unknown[]> = (
