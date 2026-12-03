@@ -633,3 +633,14 @@ expectTypeOf<PickDeep<IndexedRowSelection, `${IndexedRowSelectionKey}.id`>>().to
 type IndexedSelectionWithDefault = {[key: string]: {name: string; enabled: boolean}; default: {name: 'default'; enabled: boolean}};
 expectTypeOf<PickDeep<IndexedSelectionWithDefault, 'default.name' | 'virtual.enabled'>>()
 	.toBe<{default: {name: 'default'}; virtual: {enabled: boolean}}>();
+
+// A collection member with no matching path stays intact beside a record member that matches.
+type IndexedCacheBranch = ReadonlyMap<string, number> & {readonly source: 'cache'};
+type CachedProfile = {data?: IndexedCacheBranch | {id: string; secret: boolean}; mode: 'cached'};
+expectTypeOf<PickDeep<CachedProfile, 'data.id'>>().toBe<{data?: IndexedCacheBranch | {id: string}}>();
+expectTypeOf<PickDeep<CachedProfile, 'data.id' | 'mode'>>().toBe<{data?: IndexedCacheBranch | {id: string}; mode: 'cached'}>();
+
+// Explicit matches on a collection still produce the selected property view.
+expectTypeOf<PickDeep<CachedProfile, 'data.source' | 'data.id'>>().toBe<{data?: {readonly source: 'cache'} | {id: string}}>();
+expectTypeOf<PickDeep<{data: ReadonlyMap<string, string>}, 'data.size'>>().toBe<{data: {readonly size: number}}>();
+expectTypeOf<PickDeep<{data: IndexedCacheBranch}, 'data.id'>>().toBe<never>();

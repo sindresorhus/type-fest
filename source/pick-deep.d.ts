@@ -12,6 +12,7 @@ import type {LiteralUnion} from './literal-union.d.ts';
 import type {Paths} from './paths.d.ts';
 import type {UnionToIntersection} from './union-to-intersection.d.ts';
 import type {UnknownArray} from './unknown-array.d.ts';
+import type {UnknownCollection} from './unknown-collection.d.ts';
 import type {SimplifyDeep} from './simplify-deep.d.ts';
 
 /**
@@ -20,6 +21,8 @@ Pick properties from a deeply-nested object.
 It supports recursing into arrays.
 
 Use-case: Distill complex objects down to the components you need to target.
+
+If an object property holds a union and a path matches another member, a map or set member without a match keeps its original type. Explicit paths can still pick properties on maps and sets.
 
 Known limitations:
 - A path that goes through an array or tuple element drops the element's members that the path cannot go into, like `null` or `string`, and a tuple element's `?` modifier.
@@ -169,7 +172,7 @@ type PickDeepDeclaredObject<
 		]: KeyToString<Key> extends TerminalPaths
 			? RecordType[Key]
 			: InternalPickDeep<NonNullable<RecordType[Key]>, PathsByKey[KeyToString<Key> & keyof PathsByKey] & string>
-				| Extract<Required<RecordType>[Key], NonRecursiveType>;
+				| UnpickedLeaf<Required<RecordType>[Key], PathsByKey[KeyToString<Key> & keyof PathsByKey] & string>;
 	},
 > = keyof Picked extends never ? never : Picked;
 
@@ -207,15 +210,22 @@ type PickDeepUnderKey<RecordType extends object, Key extends string | number, Ob
 The member the pick produces: the recursion drops the members that it cannot go into (and needs `NonNullable` to typecheck), so the explicitly declared ones, like `string` or `null`, are put back, because the member can still be one of them when the picked value is read. An optional member keeps the `?` that already covers absence.
 */
 type PickedDeepValue<RecordType extends object, Key extends string | number, ObjectV, SubPathUnion extends string | number> =
-	InternalPickDeep<NonNullable<ObjectV>, SubPathUnion> | NonRecursivePartOfMember<RecordType, Key>;
+	InternalPickDeep<NonNullable<ObjectV>, SubPathUnion> | NonRecursivePartOfMember<RecordType, Key, SubPathUnion>;
 
 /**
 The part of the member under the key that the path cannot go into, like `string` or `null`.
 */
-type NonRecursivePartOfMember<RecordType extends object, Key extends string | number> =
+type NonRecursivePartOfMember<RecordType extends object, Key extends string | number, Path extends string | number> =
 	PickedKey<RecordType, Key> extends infer Exact extends keyof RecordType
 		// `Required` removes implicit absence from optional members while preserving explicitly declared `undefined` with `exactOptionalPropertyTypes`.
-		? Extract<Required<RecordType>[Exact], NonRecursiveType>
+		? UnpickedLeaf<Required<RecordType>[Exact], Path>
+		: never;
+
+// Collections can have explicit paths. Only keep a whole collection when none of the requested paths match it.
+type UnpickedLeaf<Value, Path extends string | number> = Value extends NonRecursiveType
+	? Value
+	: Value extends Exclude<UnknownCollection, UnknownArray>
+		? IsNever<InternalPickDeep<Value, Path>> extends true ? Value : never
 		: never;
 
 /**
