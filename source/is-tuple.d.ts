@@ -1,3 +1,5 @@
+import type {IsArrayOfUnknownLength} from './internal/array.d.ts';
+import type {Not} from './not.d.ts';
 import type {ApplyDefaultOptions} from './apply-default-options.d.ts';
 import type {IsAny} from './is-any.d.ts';
 import type {IsNever} from './is-never.d.ts';
@@ -83,9 +85,7 @@ type _IsTuple<
 			: TArray extends unknown // For distributing `TArray`
 				? number extends TArray['length']
 					? Options['fixedLengthOnly'] extends false
-						? '0' extends keyof TArray
-							? true
-							: TArray extends readonly [...any, any] ? true : false // To handle cases where a non-rest element follows a rest element, e.g., `[...number[], number]`
+						? Not<IsArrayOfUnknownLength<TArray>> // Includes tuples with a fixed suffix after their rest element.
 						: false
 					: true
 				: false;
