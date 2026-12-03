@@ -1,3 +1,4 @@
+import type {ArrayWithoutMetadata} from './internal/array.d.ts';
 import type {OptionalTupleElementFromEnd} from './internal/optional-tuple-element.d.ts';
 import type {Subtract} from './subtract.d.ts';
 import type {IfNotAnyOrNever} from './internal/type.d.ts';
@@ -63,14 +64,16 @@ type D = LastArrayElement<[string?, number?, ...bigint[]]>;
 export type LastArrayElement<TArray extends UnknownArray> =
 	IfNotAnyOrNever<TArray, {
 		ifNot: TArray extends UnknownArray // For distributing `TArray`
-			? number extends TArray['length']
-				? LastArrayElementWithRest<TArray>
-				// A fixed-length tuple can be read directly from the end. A length refinement on an ordinary array has no tuple keys, so it still needs the array fallback.
-				: '0' extends keyof TArray
-					? BeforeRestLastElement<TArray>
-					: LastArrayElementBySplitting<TArray>
+			? LastTupleElement<ArrayWithoutMetadata<TArray>>
 			: never;
 	}>;
+
+type LastTupleElement<TArray extends UnknownArray> = number extends TArray['length']
+	? LastArrayElementWithRest<TArray>
+	// A fixed-length tuple can be read directly from the end. A length refinement on an ordinary array has no tuple keys, so it still needs the array fallback.
+	: '0' extends keyof TArray
+		? BeforeRestLastElement<TArray>
+		: LastArrayElementBySplitting<TArray>;
 
 type LastArrayElementWithRest<TArray extends UnknownArray> =
 	TArray extends readonly [...infer Prefix, infer Last]
