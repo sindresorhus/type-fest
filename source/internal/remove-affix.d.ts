@@ -4,7 +4,7 @@ import type {IsNever} from '../is-never.d.ts';
 import type {IsStringLiteral} from '../is-string-literal.d.ts';
 import type {Not} from '../not.d.ts';
 import type {Or} from '../or.d.ts';
-import type {UnwrapBrandedPrimitive} from '../unwrap-branded-primitive.d.ts';
+import type {_UnwrapIfBranded} from '../unwrap-branded-primitive.d.ts';
 import type {IfNotAnyOrNever} from './type.d.ts';
 
 type AffixOptions = {strict?: boolean};
@@ -19,12 +19,12 @@ export type RemoveAffix<
 	Side extends AffixSide,
 	Options extends AffixOptions,
 	// A brand describes the input, so it is removed even when the affix does not match.
-	Text extends string = Value extends object ? UnwrapBrandedPrimitive<Value> : Value,
+	Text extends string = _UnwrapIfBranded<Value>,
 > = IfNotAnyOrNever<Value, {
 	ifNot: If<
 		IsNever<Affix>,
 		Text,
-		RemoveNormalizedAffix<Text, Affix extends object ? UnwrapBrandedPrimitive<Affix> : Affix, Side, ApplyDefaultOptions<AffixOptions, {strict: true}, Options>>
+		RemoveNormalizedAffix<Text, _UnwrapIfBranded<Affix>, Side, ApplyDefaultOptions<AffixOptions, {strict: true}, Options>>
 	>;
 }>;
 

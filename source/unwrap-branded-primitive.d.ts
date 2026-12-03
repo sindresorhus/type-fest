@@ -57,6 +57,11 @@ Nested {@link Tagged} types follow the limits described in {@link UnwrapTagged}.
 */
 export type UnwrapBrandedPrimitive<Value> = IfNotAnyOrNever<Value, {ifNot: UnwrapBrandedPrimitiveImplementation<Value, Primitive>}>;
 
+/**
+Remove metadata from a primitive when its type includes an object intersection.
+*/
+export type _UnwrapIfBranded<Value> = Value extends object ? UnwrapBrandedPrimitive<Value> : Value;
+
 type UnwrapBrandedPrimitiveImplementation<Value, Base> = Value extends Primitive
 	// Separate tag layers do not match a single object containing all brand properties.
 	// `CollapseLiterals` removes `& {}` first, because TypeScript defers `keyof` on types like `` `on${string}` & {} ``.

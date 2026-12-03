@@ -1,5 +1,5 @@
 import type {WhitespaceCharacter} from './whitespace-character.d.ts';
-import type {UnwrapBrandedPrimitive} from './unwrap-branded-primitive.d.ts';
+import type {_UnwrapIfBranded} from './unwrap-branded-primitive.d.ts';
 
 // Spaces and tabs are common padding. Other whitespace can be mixed and is read in pairs.
 type PaddingBlock = '          ' | '\t\t\t\t\t\t\t\t\t\t';
@@ -41,6 +41,6 @@ type Example = Trim<' foo '>;
 @category String
 @category Template literal
 */
-export type Trim<V extends string> = TrimLeft<TrimRight<V extends object ? UnwrapBrandedPrimitive<V> : V>>;
+export type Trim<V extends string> = TrimLeft<TrimRight<_UnwrapIfBranded<V>>>;
 
 export {};

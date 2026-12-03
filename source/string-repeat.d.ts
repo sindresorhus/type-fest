@@ -1,4 +1,4 @@
-import type {UnwrapBrandedPrimitive} from './unwrap-branded-primitive.d.ts';
+import type {_UnwrapIfBranded} from './unwrap-branded-primitive.d.ts';
 import type {IsNumericLiteral} from './is-numeric-literal.d.ts';
 import type {IsNegative, PositiveInfinity} from './numeric.d.ts';
 import type {DigitCharacter} from './characters.d.ts';
@@ -40,7 +40,7 @@ type DecimalCount = StringRepeat<'foo', 2.5>;
 */
 export type StringRepeat<S extends string, Count extends number> = IsNever<S> extends true
 	? never
-	: _StringRepeat<S extends object ? UnwrapBrandedPrimitive<S> : S, Count extends object ? UnwrapBrandedPrimitive<Count> : Count>;
+	: _StringRepeat<_UnwrapIfBranded<S>, _UnwrapIfBranded<Count>>;
 
 // Brands describe the original values, so all count checks and interpolation operate on unwrapped primitives.
 type _StringRepeat<S extends string, Count extends number> =

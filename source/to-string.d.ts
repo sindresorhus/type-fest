@@ -1,5 +1,5 @@
 import type {IsAny} from './is-any.d.ts';
-import type {UnwrapBrandedPrimitive} from './unwrap-branded-primitive.d.ts';
+import type {_UnwrapIfBranded, UnwrapBrandedPrimitive} from './unwrap-branded-primitive.d.ts';
 
 /**
 Convert a primitive type to its string representation.
@@ -32,7 +32,7 @@ type StringKeys = ToString<keyof {name: string; 0: boolean}>;
 */
 export type ToString<Value> = IsAny<Value> extends true
 	? string
-	: ToStringHelper<Value extends object ? UnwrapBrandedPrimitive<Value> : Value>;
+	: ToStringHelper<_UnwrapIfBranded<Value>>;
 
 type ToStringHelper<Value> = Value extends string | number | bigint | boolean | null | undefined ? `${Value}` : never;
 

@@ -1,4 +1,4 @@
-import type {UnwrapBrandedPrimitive} from './unwrap-branded-primitive.d.ts';
+import type {_UnwrapIfBranded} from './unwrap-branded-primitive.d.ts';
 import type {StringLength} from './string-length.d.ts';
 import type {Sum} from './sum.d.ts';
 import type {Subtract} from './subtract.d.ts';
@@ -44,10 +44,13 @@ export type StringSlice<
 > = IsAny<S> extends true
 	? string
 	: SliceString<
-		S extends object ? UnwrapBrandedPrimitive<S> : S,
-		Start extends object ? UnwrapBrandedPrimitive<Start> : Start,
-		End extends object ? UnwrapBrandedPrimitive<End> : End
+		_UnwrapIfBranded<S>,
+		NormalizeBound<Start>,
+		NormalizeBound<End>
 	>;
+
+// An `any` offset can be anywhere, even when its string interpolation matches a literal offset.
+type NormalizeBound<Bound extends number> = IsAny<Bound> extends true ? number : _UnwrapIfBranded<Bound>;
 
 // Brands describe the input and offsets, not the sliced text or its character offsets.
 type SliceString<S extends string, Start extends number, End extends number> = CanSliceLiteral<S, Start, End> extends true

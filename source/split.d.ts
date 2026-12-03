@@ -1,6 +1,6 @@
 import type {And} from './and.d.ts';
 import type {IsAny} from './is-any.d.ts';
-import type {UnwrapBrandedPrimitive} from './unwrap-branded-primitive.d.ts';
+import type {_UnwrapIfBranded} from './unwrap-branded-primitive.d.ts';
 import type {ApplyDefaultOptions} from './apply-default-options.d.ts';
 import type {Not} from './not.d.ts';
 import type {IsStringLiteral} from './is-string-literal.d.ts';
@@ -70,7 +70,7 @@ export type Split<
 	Delimiter extends string,
 	Options extends SplitOptions = {},
 > =
-	_Split<S extends object ? UnwrapBrandedPrimitive<S> : S, Delimiter extends object ? UnwrapBrandedPrimitive<Delimiter> : Delimiter, Options>;
+	_Split<_UnwrapIfBranded<S>, _UnwrapIfBranded<Delimiter>, Options>;
 
 type _Split<
 	S extends string,
