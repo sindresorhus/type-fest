@@ -59,21 +59,26 @@ type _Overloads<
 	FunctionType extends (...arguments_: any) => any,
 	Index extends OverloadIndex = 0,
 	ResultOverloads extends Array<(...arguments_: any) => any> = [],
-> = NthLastOverload<FunctionType, Index> extends infer Extracted extends (...arguments_: any) => any
+	Original extends (...arguments_: any) => any = FunctionType,
+> = NthLastOverload<FunctionType, Index, Original> extends infer Extracted extends (...arguments_: any) => any
 	? IsEqual<Extracted, () => Unique> extends true
 		? ResultOverloads // Sentinel reached, return accumulated result.
-		: IsEqual<NthLastOverload<Extracted & FunctionType, Index>, Extracted> extends true
+		: IsEqual<NthLastOverload<Extracted & FunctionType, Index, Original>, Extracted> extends true
 			// `NthLastOverload` can’t preserve generics. So, if the last overload contains generics the extracted signature replaces them with their constraints. This means intersecting the extracted signature with the original function won’t cause the last overload to move to the first. Therefore, in such cases we increment `Index`.
 			? [1, 2, 3, 4][Index] extends infer NextIndex extends OverloadIndex
-				? _Overloads<FunctionType, NextIndex, [Extracted, ...ResultOverloads]>
+				? _Overloads<FunctionType, NextIndex, [Extracted, ...ResultOverloads], Original>
 				: [Extracted, ...ResultOverloads]
-			: _Overloads<Extracted & FunctionType, Index, [Extracted, ...ResultOverloads]>
+			: _Overloads<Extracted & FunctionType, Index, [Extracted, ...ResultOverloads], Original>
 	: never;
 
 /**
 Extract the `Index`-th-from-last (`Index` < `4`) overload of a function type as a standalone function, correctly preserving implicit `this` (omitted) vs explicit `this` (kept).
 */
-type NthLastOverload<FunctionType extends (...arguments_: any) => any, Index extends OverloadIndex> = (
+type NthLastOverload<
+	FunctionType extends (...arguments_: any) => any,
+	Index extends OverloadIndex,
+	Original extends (...arguments_: any) => any,
+> = (
 	Index extends 0
 		// A single call signature already infers the last overload, so earlier signatures need not be inferred.
 		? FunctionType extends (this: infer This, ...arguments_: infer Parameters_ extends UnknownArray) => infer Return
@@ -93,7 +98,8 @@ type NthLastOverload<FunctionType extends (...arguments_: any) => any, Index ext
 			}[Index]
 			: never
 ) extends [infer This, infer Parameters_ extends UnknownArray, infer Return]
-	? HasExplicitThis<FunctionType, This, Parameters_, Return> extends true
+	// Inspect the original overloads, before the traversal prepends signatures to rotate their order.
+	? HasExplicitThis<Original, This, Parameters_, Return> extends true
 		? (this: This, ...arguments_: Parameters_) => Return
 		: (...arguments_: Parameters_) => Return
 	: never;

@@ -1,5 +1,5 @@
 import {expectTypeOf} from 'nz';
-import type {IsEqual, Overloads, UnknownArray} from '../index.d.ts';
+import type {IntRange, IsEqual, Overloads, UnionToIntersection, UnknownArray} from '../index.d.ts';
 
 /*
 Neither `expectTypeOf().toBe()` nor `IsEqual` can distinguish implicit `this` from explicit `this: unknown`:
@@ -370,3 +370,10 @@ expectTypeOf<IsEqualStrict<Overloads<FiveGenericOverloads>, [
 	(this: unknown, value: {kind: 'fourth'}) => {kind: 'fourth'},
 	(this: unknown, value: {kind: 'fifth'}) => {kind: 'fifth'},
 ]>>().toBe<true>();
+
+// A wide overload set retains every concrete signature through rotation.
+type IndexedHandler<Index extends number> = Index extends unknown ? (index: Index) => {readonly index: Index} : never;
+type HandlerSignatures = IndexedHandler<IntRange<0, 100>>;
+type IndexedHandlers = Overloads<UnionToIntersection<HandlerSignatures>>;
+expectTypeOf<IndexedHandlers['length']>().toBe<100>();
+expectTypeOf<IndexedHandlers[number]>().toBe<HandlerSignatures>();
