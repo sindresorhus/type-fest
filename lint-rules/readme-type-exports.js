@@ -5,37 +5,43 @@ import ts from 'typescript';
 import {getModuleExports} from './module-exports.js';
 
 /**
-@type {WeakMap<import('@eslint/markdown').MarkdownSourceCode, ts.Program>}
+@typedef {Map<string, {declaration: ts.TypeAliasDeclaration | ts.InterfaceDeclaration, isDeprecated: boolean}>} ReadmeExports
+@type {WeakMap<import('@eslint/markdown').MarkdownSourceCode, {program: ts.Program, exportsByFile: Map<string, ReadmeExports>}>}
 */
-const programs = new WeakMap();
+const readmePasses = new WeakMap();
 
 /**
 Collects a file's local type declarations by their exported names, following re-exports.
 @param {import('@eslint/markdown').MarkdownSourceCode} sourceCode The README pass that owns the compiler snapshot.
 @param {string} indexPath The root module of the package.
 @param {string} [filePath] The module whose exports are listed.
+@returns {ReadmeExports} The local declarations by public name for this module.
 */
 export function getReadmeTypeExports(sourceCode, indexPath, filePath = indexPath) {
-	/**
-	@type {Map<string, {declaration: ts.TypeAliasDeclaration | ts.InterfaceDeclaration, isDeprecated: boolean}>}
-	*/
-	const declarations = new Map();
-	let program = programs.get(sourceCode);
-	if (!program) {
+	let pass = readmePasses.get(sourceCode);
+	if (!pass) {
 		if (!fs.existsSync(indexPath)) {
-			return declarations;
+			return new Map();
 		}
 
 		// Binding and module resolution are sufficient here. The README does not need to type-check the declarations.
-		program = ts.createProgram([indexPath], {
+		const program = ts.createProgram([indexPath], {
 			module: ts.ModuleKind.ESNext,
 			moduleResolution: ts.ModuleResolutionKind.Bundler,
 			noLib: true,
 			types: [],
 		});
-		programs.set(sourceCode, program);
+		pass = {program, exportsByFile: new Map()};
+		readmePasses.set(sourceCode, pass);
 	}
 
+	const {program, exportsByFile} = pass;
+	const cached = exportsByFile.get(filePath);
+	if (cached) {
+		return cached;
+	}
+
+	const declarations = new Map();
 	const checker = program.getTypeChecker();
 	const sourceFile = program.getSourceFile(filePath);
 	for (const [symbol, resolvedSymbol] of getModuleExports(checker, sourceFile)) {
@@ -50,6 +56,7 @@ export function getReadmeTypeExports(sourceCode, indexPath, filePath = indexPath
 		declarations.set(symbol.name, {declaration, isDeprecated});
 	}
 
+	exportsByFile.set(filePath, declarations);
 	return declarations;
 }
 
@@ -58,5 +65,5 @@ End the pass so reusing a parsed README still reads current declarations.
 @param {import('@eslint/markdown').MarkdownSourceCode} sourceCode The parsed README.
 */
 export function releaseReadmeTypeExports(sourceCode) {
-	programs.delete(sourceCode);
+	readmePasses.delete(sourceCode);
 }
