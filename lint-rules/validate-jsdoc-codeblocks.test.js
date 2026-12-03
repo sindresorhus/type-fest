@@ -2776,3 +2776,25 @@ test('equivalent example options keep the defaults while changed options are iso
 	const messages = linter.verify(code, configuration, {filename: 'equivalent-example-options.ts'});
 	assert.deepEqual(messages.map(({messageId, line}) => [messageId, line]), [['invalidCodeblock', 8], ['invalidCodeblock', 12]]);
 });
+
+test('validates ES2024 APIs by default and respects an explicit older library', () => {
+	const linter = new Linter();
+	const configuration = [{
+		files: ['**/*.ts'],
+		languageOptions: {parser: tsParser},
+		plugins: {test: {rules: {validate: validateJSDocCodeblocksRule}}},
+		rules: {'test/validate': 'error'},
+	}];
+	const example = dedenter`
+		const rows = Map.groupBy([1, 2, 3], value => value % 2);
+		const {resolve} = Promise.withResolvers<string>();
+		resolve(String(rows.size));
+	`;
+	const filename = 'example-platform-lib.ts';
+	const defaults = exportType(jsdoc(fence(example)));
+	assert.deepEqual(linter.verify(defaults, configuration, {filename}), []);
+	const older = exportType(jsdoc(fence(`// @lib: ["es2023"]\n${example}`)));
+	const messages = linter.verify(older, configuration, {filename});
+	assert.ok(messages.some(({messageId, message}) => messageId === 'invalidCodeblock' && message.includes('withResolvers')));
+	assert.ok(messages.some(({messageId, message}) => messageId === 'invalidCodeblock' && message.includes('groupBy')));
+});

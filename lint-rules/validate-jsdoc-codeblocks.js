@@ -10,7 +10,8 @@ const TWOSLASH_COMMENT = '//=>';
 const typePrinter = ts.createPrinter();
 
 const compilerOptions = {
-	lib: ['lib.es2023.d.ts', 'lib.dom.d.ts', 'lib.dom.iterable.d.ts'],
+	// Match the ECMAScript library used by the repository's TypeScript configuration.
+	lib: ['lib.es2024.d.ts', 'lib.dom.d.ts', 'lib.dom.iterable.d.ts'],
 	target: ts.ScriptTarget.ESNext,
 	module: ts.ModuleKind.Node20,
 	moduleResolution: ts.ModuleResolutionKind.Node16,
