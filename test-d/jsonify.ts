@@ -1314,3 +1314,23 @@ expectTypeOf<Jsonify<{value: 1; omitted: EmptyJsonHook; readonly optional?: Empt
 expectTypeOf<Jsonify<{omitted: void; readonly preserved: string | void}>>().toBe<{readonly preserved?: string}>();
 expectTypeOf<Jsonify<readonly [EmptyJsonHook, 1, void]>>().toBe<[null, 1, null]>();
 expectTypeOf<Jsonify<Array<{toJSON(): 'ready' | void}>>>().toBe<Array<'ready' | null>>();
+
+// A hook returning an array must not call that array's hook or serialize its methods as object keys.
+type ReturnedTupleWithHook = readonly [Date, undefined] & {toJSON(): 'wrong'};
+type ReturnedListWithHook = readonly Date[] & {toJSON(): 'wrong'};
+type JsonTupleWithOwnHook = readonly [1, 2] & {toJSON(): 'wrong'};
+expectTypeOf<Jsonify<{toJSON(): ReturnedTupleWithHook}>>().toBe<[string, null]>();
+expectTypeOf<Jsonify<{toJSON(): JsonTupleWithOwnHook}>>().toBe<readonly [1, 2]>();
+expectTypeOf<Jsonify<{value: {toJSON(): ReturnedTupleWithHook}}>>().toBe<{value: [string, null]}>();
+expectTypeOf<Jsonify<Array<{toJSON(): ReturnedListWithHook}>>>().toBe<string[][]>();
+expectTypeOf<Jsonify<ReturnedTupleWithHook>>().toBe<'wrong'>();
+
+declare class ReturnedArraySubclass extends Array<Date> {
+	toJSON(): 'wrong';
+}
+expectTypeOf<Jsonify<{toJSON(): ReturnedArraySubclass}>>().toBe<string[]>();
+expectTypeOf<Jsonify<[{toJSON(): ReturnedArraySubclass}]>>().toBe<[string[]]>();
+
+// A hook may be defined on a variadic tuple returned from another hook.
+expectTypeOf<Jsonify<{toJSON(): readonly [...Date[], undefined] & {toJSON(): 'wrong'}}>>().toBe<[...string[], null]>();
+expectTypeOf<Jsonify<{toJSON(): readonly [Date?, ...number[]] & {toJSON(): 'wrong'}}>>().toBe<[] | [string | null, ...number[]]>();

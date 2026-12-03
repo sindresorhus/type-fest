@@ -1,6 +1,7 @@
 import type {JsonPrimitive, JsonValue} from './json-value.d.ts';
 import type {EmptyObject} from './empty-object.d.ts';
 import type {IsArrayOfUnknownLength, JsonifyObjectProperties} from './internal/index.d.ts';
+import type {ArrayWithoutMetadata} from './internal/array.d.ts';
 import type {IsAny} from './is-any.d.ts';
 import type {IsEqual} from './is-equal.d.ts';
 import type {IsNever} from './is-never.d.ts';
@@ -135,7 +136,13 @@ type ToJsonResult<T> = T extends {toJSON(...arguments_: any[]): infer Result} ? 
 // `JSON.stringify` calls `toJSON` only once per value, so the `toJSON` method of a `toJSON` result is ignored. A `Date` returned by `toJSON` becomes `{}`, not a string. Calling it again would also recurse forever when the result can be the same type, as with `Jsonifiable`.
 type WithoutToJson<T> = T extends {toJSON(...arguments_: any[]): unknown}
 	// Removing properties from a function also removes its call signature. Keep it classified as a function so the returned value is still omitted.
-	? T extends Function ? Function : Omit<T, 'toJSON'>
+	? T extends Function ? Function
+		// `Omit` turns a tuple into an object type without tuple inference. Recover the underlying array when possible.
+		: T extends UnknownArray
+			? ArrayWithoutMetadata<T> extends infer List
+				? 'toJSON' extends keyof List ? Omit<T, 'toJSON'> : List
+				: never
+			: Omit<T, 'toJSON'>
 	: T;
 
 // Some built-ins expose non-enumerable properties. Additional properties can be inherited or non-enumerable too.
@@ -250,7 +257,7 @@ export type Jsonify<T> = IsAny<T> extends true
 			// Any object with toJSON is special case. `JSON.stringify` always passes the property key, so `toJSON` may declare parameters.
 			: T extends {toJSON(...arguments_: any[]): infer J}
 				? (() => J) extends () => JsonValue // Is J assignable to JsonValue?
-					? NormalizeJsonValue<J> // Normalize numeric leaves even when J is already JSON-compatible.
+					? NormalizeJsonValue<WithoutToJson<J>> // Normalize numeric leaves even when J is already JSON-compatible.
 					: Jsonify<WithoutToJson<J>> // Maybe if we look a level deeper we'll find a JsonValue
 				// Instanced primitives are objects
 				: T extends Number
