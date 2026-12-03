@@ -1,6 +1,5 @@
 import type {IsArrayOfUnknownLength, NonRecursiveType} from './internal/index.d.ts';
 import type {IsAny} from './is-any.d.ts';
-import type {IsEqual} from './is-equal.d.ts';
 import type {Replace} from './replace.d.ts'; // For `@link`
 import type {RequiredDeep} from './required-deep.d.ts'; // For `@link`
 import type {Schema} from './schema.d.ts'; // For `@link`
@@ -105,8 +104,8 @@ export type SubstituteDeep<Type, Find, ReplaceWith> =
 												: Type extends WeakSet<WeakKey>
 													? Type
 													: Type extends object
-														// `keyof object` is `never`, so mapping `object` itself would turn it into `{}`, which accepts a primitive.
-														? IsEqual<Type, object> extends true
+														// `keyof object` is `never`, so mapping it would create `{}`, which accepts a primitive. A class with only private properties has no public values to change either.
+														? keyof Type extends never
 															? Type
 															: {[Key in keyof Type]: SubstituteDeep<Type[Key], Find, ReplaceWith>}
 														: Type

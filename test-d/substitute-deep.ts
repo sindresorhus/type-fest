@@ -632,3 +632,11 @@ expectTypeOf<readonly string[]>().not.toBeAssignableTo<SubstituteDeep<Date[], Da
 expectTypeOf<Map<string, Date>>().not.toBeAssignableTo<SubstituteDeep<Map<Date, Date>, Date, string>>();
 expectTypeOf<Set<string>>().not.toBeAssignableTo<SubstituteDeep<Set<Date>, Date, number>>();
 expectTypeOf<{a: string | undefined}>().not.toBeAssignableTo<RequiredDeep<SubstituteDeep<{a?: string}, undefined, null>>>();
+
+// A class with no public properties cannot contribute any values to substitute.
+declare class PrivateModel {
+	protected readonly brand: Date;
+}
+expectTypeOf<SubstituteDeep<PrivateModel, Date, string>>().toBe<PrivateModel>();
+expectTypeOf<SubstituteDeep<{model: PrivateModel; createdAt: Date}, Date, string>>().toBe<{model: PrivateModel; createdAt: string}>();
+expectTypeOf<SubstituteDeep<PrivateModel, object, string>>().toBe<string>();
