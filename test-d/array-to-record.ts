@@ -314,3 +314,10 @@ expectTypeOf<ArrayToRecord<[{id: any}, {id: unknown}], 'id'>>().toBe<never>();
 expectTypeOf<ArrayToRecord<[{0: 'a'}, {'0': 'b'}], 0>>().toBe<{a: {0: 'a'}; b: {'0': 'b'}}>();
 expectTypeOf<ArrayToRecord<[{0: 'a'}, {'0': 'b'}], '0'>>().toBe<{a: {0: 'a'}; b: {'0': 'b'}}>();
 expectTypeOf<ArrayToRecord<[{0: 'a'}, {'0': string}], 0>>().toBe<Record<string, {0: 'a'} | {'0': string}>>();
+
+// One call uses one key property, even when the caller can select either property.
+const project = {slug: 'lib', id: 1} as const;
+declare const projectKey: 'slug' | 'id';
+expectTypeOf(keyBy([project], projectKey)).toBe<{lib: typeof project} | {1: typeof project}>();
+expectTypeOf<ArrayToRecord<readonly [typeof project], 'slug' | 'id'>>().toBe<{lib: typeof project} | {1: typeof project}>();
+expectTypeOf<ArrayToRecord<readonly [{id: 'lib'; active: true}], 'id' | 'active'>>().toBe<{lib: {id: 'lib'; active: true}}>();

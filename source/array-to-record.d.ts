@@ -12,6 +12,8 @@ Transforms an array of objects into a record keyed by one of their properties.
 
 When all key values are literals, each key maps to the element it comes from, so a property that only one element has stays available under that element's key. Elements that share a key value are merged into a union under that key. `Object.fromEntries` keeps only the last of them at runtime, so the union is wider than the value you get back. If any key value is not a literal, every key maps to the union of all elements, since their key domains may overlap.
 
+When the selected property is a union of keys, each key produces a separate record alternative.
+
 Use-cases:
 - Type a lookup table built from a static list, such as routes by path or commands by name.
 - Type the result of `Object.fromEntries(items.map(item => [item[key], item]))` without turning every element into the same type.
@@ -63,13 +65,15 @@ export type ArrayToRecord<
 	ArrayType extends readonly object[],
 	KeyProperty extends keyof ArrayType[number] | keyof WithKeyAliases<ArrayType[number]>,
 > = If<IsAny<ArrayType>, any,
-	false extends HasValidKey<ArrayType[number], KeyProperty>
-		? never
-		: UnwrapBrandedPrimitive<KeyValues<ArrayType[number], KeyProperty>> & (string | number) extends infer Keys extends string | number
-			? IsLiteral<Keys> extends true
-				? {[Item in ArrayType[number] as UnwrapBrandedPrimitive<Item[MatchingKey<Item, KeyProperty>]> & (string | number)]: Item}
-				: Record<Keys, ArrayType[number]>
-			: never>;
+	KeyProperty extends unknown // For distributing `KeyProperty`
+		? false extends HasValidKey<ArrayType[number], KeyProperty>
+			? never
+			: UnwrapBrandedPrimitive<KeyValues<ArrayType[number], KeyProperty>> & (string | number) extends infer Keys extends string | number
+				? IsLiteral<Keys> extends true
+					? {[Item in ArrayType[number] as UnwrapBrandedPrimitive<Item[MatchingKey<Item, KeyProperty>]> & (string | number)]: Item}
+					: Record<Keys, ArrayType[number]>
+				: never
+		: never>;
 
 /**
 Checks each element separately so an `any` key value cannot erase invalid key values on other elements.
