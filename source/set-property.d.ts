@@ -1,3 +1,4 @@
+import type {ArrayValues} from './array-values.d.ts';
 import type {IsIndexSignatureKey} from './internal/index-signature.d.ts';
 import type {MatchingKey} from './matching-key.d.ts';
 import type {ConsistsOnlyOf} from './consists-only-of.d.ts';
@@ -91,14 +92,20 @@ type SetPropertyInObject<
 /**
 Set the element at the numeric key in the array or tuple. An array of unknown length unions the deep-set element into its element type, since only one element changes, and a tuple replaces an explicitly declared position. Any other numeric position gives an array of unknown length and may create a new container for a missing element.
 */
-type SetPropertyInArray<ArrayType extends UnknownArray, Key extends PropertyKey, Rest extends readonly PropertyKey[], Value> =
+type SetPropertyInArray<
+	ArrayType extends UnknownArray,
+	Key extends PropertyKey,
+	Rest extends readonly PropertyKey[],
+	Value,
+	Element = number extends keyof ArrayType ? ArrayType[number] : ArrayValues<ArrayType>,
+> =
 	// A numeric key is matched by its round-tripped spelling, the same way `Get` reads it, so `01` does not name `1`. Any other key cannot name an element.
 	KeyToString<Key> extends `${infer Index extends number}`
 		? `${Index}` extends KeyToString<Key>
 			? `${Index}` extends keyof ArrayType
 				? {[Member in keyof ArrayType]: Member extends `${Index}` ? SetPropertyAtPath<ArrayType[Member], Rest, Value> : ArrayType[Member]}
 				// An index outside a declared tuple position, or a non-literal index, makes the element type a union in an array of unknown length.
-				: SetArrayAccess<Array<ArrayType[number] | SetPropertyAtPath<ArrayType[number] | undefined, Rest, Value>>, IsReadonlyArray<ArrayType>>
+				: SetArrayAccess<Array<Element | SetPropertyAtPath<Element | undefined, Rest, Value>>, IsReadonlyArray<ArrayType>>
 			// A non-canonical numeric spelling, like `01`, does not name an element.
 			: never
 		: never; // Any other key cannot name an element

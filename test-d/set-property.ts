@@ -1,6 +1,6 @@
 import {expectTypeOf} from 'nz';
 import type {DigitCharacter} from '../source/characters.d.ts';
-import type {IntRange, ReadonlyDeep, SetProperty, Tagged} from '../index.d.ts';
+import type {FixedLengthArray, IntRange, ReadonlyDeep, SetProperty, Tagged} from '../index.d.ts';
 
 // Key does not exist
 expectTypeOf<SetProperty<{}, 'foo', number>>().toBe<{foo: number}>();
@@ -375,3 +375,10 @@ type WideSettings = {readonly [Route in WideRoute]: {route: Route; timeout: 30}}
 type WideUpdates = SetProperty<WideSettings, `${WideRoute}.timeout`, 0>;
 expectTypeOf<WideUpdates[WideRoute]>().toBeAssignableTo<{route: WideRoute; timeout: 0 | 30}>();
 expectTypeOf<WideUpdates['route-429']>().toBe<{route: 'route-429'; timeout: 0} | {route: 'route-429'; timeout: 30}>();
+
+// A wide index retains existing elements even without a number index signature.
+type FixedPropertyRows = {rows: FixedLengthArray<{label: 1}, 2>};
+expectTypeOf<SetProperty<FixedPropertyRows, `rows.${number}.label`, 2>>()
+	.toBe<{rows: ReadonlyArray<{label: 1} | {label: 2}>}>();
+expectTypeOf<SetProperty<FixedPropertyRows, 'rows.4.label', 2>>()
+	.toBe<{rows: ReadonlyArray<{label: 1} | {label: 2}>}>();
