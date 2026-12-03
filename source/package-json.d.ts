@@ -1,7 +1,18 @@
 import type {JsonObject, JsonValue} from './json-value.d.ts';
 import type {LiteralUnion} from './literal-union.d.ts';
 
-// A value of the `libc` field. npm accepts a single one or an array of them.
+// A raw platform override can use one name or a list of names.
+type PlatformFilter<Values extends string[]> = Values[number] | Values;
+
+type EngineRequirements = PackageJson.DevEngineDependency | PackageJson.DevEngineDependency[];
+
+type EngineRequirement = string | EngineRequirements;
+
+type Engines = Partial<Record<string, EngineRequirement>> & Partial<Record<'bun' | 'deno' | 'node' | 'npm' | 'pnpm' | 'vscode' | 'yarn', string>> & {
+	runtime?: EngineRequirement;
+};
+
+// A value of the `libc` field.
 type Libc = LiteralUnion<
 	| 'glibc'
 	| 'musl'
@@ -355,6 +366,70 @@ export namespace PackageJson {
 		[Not supported](https://github.com/npm/rfcs/issues/287) by npm.
 		*/
 		nohoist?: WorkspacePattern[];
+	} & BunWorkspaceCatalogs;
+
+	type BunWorkspaceCatalogs = {
+		/**
+		Shared dependency versions referenced as `catalog:` in a Bun workspace.
+
+		@example
+		```
+		import type {PackageJson} from 'type-fest';
+
+		const manifest = {workspaces: ['packages/*'], catalog: {react: '^19.0.0'}} satisfies PackageJson;
+		```
+		*/
+		catalog?: Dependency;
+
+		/**
+		Named dependency catalogs referenced as `catalog:<name>` in a Bun workspace.
+
+		@example
+		```
+		import type {PackageJson} from 'type-fest';
+
+		const manifest = {workspaces: {packages: ['packages/*'], catalogs: {testing: {vitest: '^4.0.0'}}}} satisfies PackageJson;
+		```
+		*/
+		catalogs?: Partial<Record<string, Dependency>>;
+	};
+
+	type BunConfiguration = BunWorkspaceCatalogs & {
+		/**
+		Dependencies allowed to run install scripts in Bun. This list replaces Bun's defaults. An empty list disables all dependency install scripts. [Read more.](https://bun.com/docs/pm/lifecycle#trusteddependencies)
+
+		@example
+		```
+		import type {PackageJson} from 'type-fest';
+
+		const manifest = {trustedDependencies: ['esbuild']} satisfies PackageJson;
+		```
+		*/
+		trustedDependencies?: string[];
+
+		/**
+		Patch paths mapped by dependency specifier. Bun writes this map in the root manifest. [Read more.](https://bun.com/docs/pm/cli/patch)
+
+		@example
+		```
+		import type {PackageJson} from 'type-fest';
+
+		const manifest = {patchedDependencies: {'react@19.0.0': 'patches/react.patch'}} satisfies PackageJson;
+		```
+		*/
+		patchedDependencies?: Partial<Record<string, string>>;
+
+		/**
+		Adds missing dependency declarations to installed packages in Bun. The key is a package name with an optional version range. [Read more.](https://bun.com/docs/pm/package-extensions)
+
+		@example
+		```
+		import type {PackageJson} from 'type-fest';
+
+		const manifest = {packageExtensions: {'react-redux@7': {peerDependencies: {react: '*'}}}} satisfies PackageJson;
+		```
+		*/
+		packageExtensions?: Partial<Record<string, Pick<PackageJsonStandard, 'dependencies' | 'optionalDependencies' | 'peerDependencies' | 'peerDependenciesMeta'>>>;
 	};
 
 	/**
@@ -380,6 +455,50 @@ export namespace PackageJson {
 		Selective version resolutions. Allows the definition of custom package versions inside dependencies without manual edits in the `yarn.lock` file.
 		*/
 		resolutions?: Dependency;
+
+		/**
+		Per-dependency settings used by [Yarn](https://yarnpkg.com/configuration/manifest#dependenciesMeta) and [pnpm](https://pnpm.io/package_json#dependenciesmeta).
+
+		@example
+		```
+		import type {PackageJson} from 'type-fest';
+
+		const manifest = {dependenciesMeta: {canvas: {built: false}, button: {injected: true}}} satisfies PackageJson;
+		```
+		*/
+		dependenciesMeta?: Partial<Record<string, JsonObject & {
+			built?: boolean;
+			optional?: boolean;
+			unplugged?: boolean;
+			injected?: boolean;
+		}>>;
+
+		/**
+		Overrides for how Yarn installs this workspace with its `node-modules` linker. [Read more.](https://yarnpkg.com/configuration/manifest#installConfig)
+
+		@example
+		```
+		import type {PackageJson} from 'type-fest';
+
+		const manifest = {installConfig: {hoistingLimits: 'workspaces', selfReferences: false}} satisfies PackageJson;
+		```
+		*/
+		installConfig?: JsonObject & {
+			hoistingLimits?: 'workspaces' | 'dependencies' | 'none';
+			selfReferences?: boolean;
+		};
+
+		/**
+		Whether Yarn extracts this package from its cache archive before use. If absent, Yarn decides automatically. [Read more.](https://yarnpkg.com/configuration/manifest#preferUnplugged)
+
+		@example
+		```
+		import type {PackageJson} from 'type-fest';
+
+		const manifest = {preferUnplugged: true} satisfies PackageJson;
+		```
+		*/
+		preferUnplugged?: boolean;
 	};
 
 	type JSPMConfiguration = {
@@ -520,6 +639,20 @@ export namespace PackageJson {
 		scripts?: Scripts;
 
 		/**
+		Dependency install-script policy. Each package specifier maps to `true` to approve its install scripts or `false` to deny them.
+
+		[Read more.](https://docs.npmjs.com/cli/commands/npm-install-scripts/)
+
+		@example
+		```
+		import type {PackageJson} from 'type-fest';
+
+		const manifest = {allowScripts: {esbuild: true, canvas: false}} satisfies PackageJson;
+		```
+		*/
+		allowScripts?: Partial<Record<string, boolean>>;
+
+		/**
 		Is used to set configuration parameters used in package scripts that persist across upgrades.
 		*/
 		config?: JsonObject;
@@ -572,11 +705,18 @@ export namespace PackageJson {
 		overrides?: DependencyOverrides;
 
 		/**
-		Engines that this package runs on.
+		Engines that this package runs on, including pnpm [runtime requirements](https://pnpm.io/package_json#enginesruntime).
+
+		When reading an arbitrary engine name, check whether the value is a string before using it as a version range.
+
+		@example
+		```
+		import type {PackageJson} from 'type-fest';
+
+		const manifest = {engines: {runtime: {name: 'node', version: '^24.11.0', onFail: 'download'}}} satisfies PackageJson;
+		```
 		*/
-		engines?: {
-			[EngineName in LiteralUnion<'npm' | 'node', string>]?: string;
-		};
+		engines?: Engines;
 
 		/**
 		@deprecated
@@ -652,11 +792,11 @@ export namespace PackageJson {
 		Define the runtime and package manager for developing the current project.
 		*/
 		devEngines?: {
-			os?: DevEngineDependency | DevEngineDependency[];
-			cpu?: DevEngineDependency | DevEngineDependency[];
-			libc?: DevEngineDependency | DevEngineDependency[];
-			runtime?: DevEngineDependency | DevEngineDependency[];
-			packageManager?: DevEngineDependency | DevEngineDependency[];
+			os?: EngineRequirements;
+			cpu?: EngineRequirements;
+			libc?: EngineRequirements;
+			runtime?: EngineRequirements;
+			packageManager?: EngineRequirements;
 		};
 
 		/**
@@ -731,7 +871,25 @@ export namespace PackageJson {
 		packageManager?: string;
 	};
 
-	type PublishConfig = {
+	/**
+	Publish settings, including the fields [Yarn](https://yarnpkg.com/configuration/manifest#publishConfig) and [pnpm](https://pnpm.io/package_json#publishconfig) override in the packed manifest.
+	*/
+	type PublishConfig = Pick<PackageJsonStandard, 'bin' | 'exports' | 'main' | 'name' | 'type'> & Pick<NonStandardEntryPoints, 'browser' | 'esnext' | 'module'> & Pick<TypeScriptConfiguration, 'types' | 'typesVersions' | 'typings'> & {
+		/**
+		Engine requirements to write into the packed manifest, including one or more pnpm [runtime requirements](https://pnpm.io/package_json#enginesruntime).
+
+		@example
+		```
+		import type {PackageJson} from 'type-fest';
+
+		const manifest = {publishConfig: {engines: {runtime: {name: 'node', version: '^24.11.0', onFail: 'download'}}}} satisfies PackageJson;
+		```
+		*/
+		engines?: Engines;
+
+		os?: PlatformFilter<NonNullable<PackageJsonStandard['os']>>;
+		cpu?: PlatformFilter<NonNullable<PackageJsonStandard['cpu']>>;
+	} & {
 		/**
 		Additional, less common properties from the [npm docs on `publishConfig`](https://docs.npmjs.com/cli/v7/configuring-npm/package-json#publishconfig).
 		*/
@@ -741,6 +899,68 @@ export namespace PackageJson {
 		When publishing scoped packages, the access level defaults to restricted. If you want your scoped package to be publicly viewable (and installable) set `--access=public`. The only valid values for access are public and restricted. Unscoped packages always have an access level of public.
 		*/
 		access?: 'public' | 'restricted';
+
+		/**
+		Whether to generate a provenance statement when publishing from a supported CI environment.
+
+		@example
+		```
+		import type {PackageJson} from 'type-fest';
+
+		const manifest = {publishConfig: {access: 'public', provenance: true}} satisfies PackageJson;
+		```
+		*/
+		provenance?: boolean;
+
+		/**
+		Path to an existing provenance bundle to use when publishing with npm.
+
+		@example
+		```
+		import type {PackageJson} from 'type-fest';
+
+		const manifest = {publishConfig: {'provenance-file': 'attestations/bundle.json'}} satisfies PackageJson;
+		```
+		*/
+		'provenance-file'?: string;
+
+		/**
+		Subdirectory that pnpm publishes instead of the current package directory. The subdirectory must contain its own `package.json`.
+
+		@example
+		```
+		import type {PackageJson} from 'type-fest';
+
+		const manifest = {publishConfig: {directory: 'dist'}} satisfies PackageJson;
+		```
+		*/
+		directory?: string;
+
+		/**
+		Whether pnpm links the package from `directory` during local development.
+
+		@default true
+
+		@example
+		```
+		import type {PackageJson} from 'type-fest';
+
+		const manifest = {publishConfig: {directory: 'dist', linkDirectory: false}} satisfies PackageJson;
+		```
+		*/
+		linkDirectory?: boolean;
+
+		/**
+		Paths Yarn and pnpm mark as executable in the published tarball, in addition to the package's binaries.
+
+		@example
+		```
+		import type {PackageJson} from 'type-fest';
+
+		const manifest = {publishConfig: {executableFiles: ['./dist/helper.js']}} satisfies PackageJson;
+		```
+		*/
+		executableFiles?: string[];
 
 		/**
 		The base URL of the npm registry.
@@ -785,6 +1005,7 @@ export type PackageJson =
 	& PackageJson.NonStandardEntryPoints
 	& PackageJson.TypeScriptConfiguration
 	& PackageJson.YarnConfiguration
+	& PackageJson.BunConfiguration
 	& PackageJson.JSPMConfiguration;
 
 export {};

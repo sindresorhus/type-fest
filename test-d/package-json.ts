@@ -54,8 +54,10 @@ expectTypeOf<string>().toBe<keyof PackageJson.DependencyOverrides>();
 	version: '>= 1.0.0',
 	onFail: 'ignore',
 }) satisfies PackageJson.DevEngineDependency;
-expectTypeOf(packageJson.engines).toBe<{[EngineName in LiteralUnion<'npm' | 'node', string>]?: string} | undefined>();
-expectTypeOf(packageJson.engines).toBeAssignableTo<Partial<Record<string, string>> | undefined>();
+expectTypeOf(packageJson.engines?.node).toBe<string | undefined>();
+expectTypeOf(packageJson.engines?.npm).toBe<string | undefined>();
+expectTypeOf(packageJson.engines?.pnpm).toBe<string | undefined>();
+expectTypeOf(packageJson.engines?.yarn).toBe<string | undefined>();
 expectTypeOf(packageJson.engineStrict).toBe<boolean | undefined>();
 expectTypeOf(packageJson.os).toBeAssignableTo<
 	| undefined
@@ -159,8 +161,6 @@ expectTypeOf({scripts: {test: 'xo'} satisfies PackageJson.Scripts}).toBeAssignab
 // @ts-expect-error
 ({keywords: 'modules, stdlib, util'}) satisfies PackageJson;
 // @ts-expect-error
-({os: 'linux'}) satisfies PackageJson;
-// @ts-expect-error
 ({author: {email: 'a@example.com'}}) satisfies PackageJson;
 // @ts-expect-error
 ({repository: {url: 'git+https://github.com/npm/cli.git'}}) satisfies PackageJson;
@@ -257,3 +257,178 @@ const inferredRequiredPeer = preservePeerManifest({peerDependenciesMeta: {react:
 expectTypeOf(inferredRequiredPeer.peerDependenciesMeta.react.optional).toBe<false>();
 // @ts-expect-error The inferred flag remains readonly even when assigned its existing value.
 inferredRequiredPeer.peerDependenciesMeta.react.optional = false;
+
+({allowScripts: {esbuild: true, 'canvas': false, 'sharp@0.34.0': true}}) satisfies PackageJson;
+({allowScripts: {}}) satisfies PackageJson;
+expectTypeOf<PackageJson['allowScripts']>().toBe<Partial<Record<string, boolean>> | undefined>();
+expectTypeOf<PackageJson['allowScripts']>().not.toBe<any>();
+expectTypeOf<{allowScripts: {esbuild: 'true'}}>().not.toBeAssignableTo<PackageJson>();
+expectTypeOf<{allowScripts: {esbuild: 1}}>().not.toBeAssignableTo<PackageJson>();
+expectTypeOf<{allowScripts: string[]}>().not.toBeAssignableTo<PackageJson>();
+
+({
+	dependenciesMeta: {
+		'@scope/native': {built: false, optional: true, unplugged: true},
+		'local-button': {injected: true},
+		'workspace-plugin': {custom: {enabled: true}},
+	},
+}) satisfies PackageJson;
+expectTypeOf(packageJson.dependenciesMeta?.['@scope/native']?.built).toBe<boolean | undefined>();
+expectTypeOf(packageJson.dependenciesMeta?.['@scope/native']?.optional).toBe<boolean | undefined>();
+expectTypeOf(packageJson.dependenciesMeta?.['@scope/native']?.unplugged).toBe<boolean | undefined>();
+expectTypeOf(packageJson.dependenciesMeta?.['local-button']?.injected).toBe<boolean | undefined>();
+expectTypeOf<{dependenciesMeta: {'@scope/native': {built: 'false'}}}>().not.toBeAssignableTo<PackageJson>();
+expectTypeOf<{dependenciesMeta: {'local-button': {injected: 1}}}>().not.toBeAssignableTo<PackageJson>();
+
+({publishConfig: {access: 'public', provenance: true}}) satisfies PackageJson;
+({publishConfig: {provenance: false}}) satisfies PackageJson;
+({publishConfig: {'provenance-file': 'attestations/bundle.json'}}) satisfies PackageJson;
+expectTypeOf<PackageJson.PublishConfig['provenance']>().toBe<boolean | undefined>();
+expectTypeOf<PackageJson.PublishConfig['provenance-file']>().toBe<string | undefined>();
+expectTypeOf<{publishConfig: {provenance: 'true'}}>().not.toBeAssignableTo<PackageJson>();
+expectTypeOf<{publishConfig: {'provenance-file': false}}>().not.toBeAssignableTo<PackageJson>();
+
+// Bun accepts shared and named dependency catalogs at either place in the manifest.
+({
+	workspaces: {
+		packages: ['packages/*'],
+		catalog: {react: '^19.0.0'},
+		catalogs: {test: {vitest: '^4.0.0'}},
+	},
+}) satisfies PackageJson;
+({workspaces: ['packages/*'], catalog: {react: '^19.0.0'}, catalogs: {test: {vitest: '^4.0.0'}}}) satisfies PackageJson;
+expectTypeOf<PackageJson['catalog']>().toBe<PackageJson.Dependency | undefined>();
+expectTypeOf<PackageJson.WorkspaceConfig['catalogs']>().toBe<Partial<Record<string, PackageJson.Dependency>> | undefined>();
+expectTypeOf<{catalog: {react: 19}}>().not.toBeAssignableTo<PackageJson>();
+expectTypeOf<{workspaces: {packages: string[]; catalogs: {test: {vitest: false}}}}>().not.toBeAssignableTo<PackageJson>();
+
+({installConfig: {hoistingLimits: 'workspaces', selfReferences: false}}) satisfies PackageJson;
+({installConfig: {hoistingLimits: 'dependencies'}}) satisfies PackageJson;
+({installConfig: {hoistingLimits: 'none', selfReferences: true, extensionSetting: {enabled: true}}}) satisfies PackageJson;
+expectTypeOf(packageJson.installConfig?.hoistingLimits).toBe<'workspaces' | 'dependencies' | 'none' | undefined>();
+expectTypeOf(packageJson.installConfig?.selfReferences).toBe<boolean | undefined>();
+expectTypeOf<{installConfig: {hoistingLimits: 'packages'}}>().not.toBeAssignableTo<PackageJson>();
+expectTypeOf<{installConfig: {selfReferences: 'false'}}>().not.toBeAssignableTo<PackageJson>();
+
+// Bun distinguishes an omitted trust list from an explicit empty one.
+({trustedDependencies: ['esbuild', '@scope/native']}) satisfies PackageJson;
+({trustedDependencies: []}) satisfies PackageJson;
+expectTypeOf<PackageJson['trustedDependencies']>().toBe<string[] | undefined>();
+expectTypeOf<{trustedDependencies: ['esbuild', 1]}>().not.toBeAssignableTo<PackageJson>();
+expectTypeOf<{trustedDependencies: {esbuild: true}}>().not.toBeAssignableTo<PackageJson>();
+expectTypeOf<{trustedDependencies: null}>().not.toBeAssignableTo<PackageJson>();
+
+// A Yarn tarball can replace entry points and mark additional files executable.
+({
+	publishConfig: {
+		bin: {tool: './dist/cli.js'},
+		browser: {'./server.js': false},
+		main: './dist/index.cjs',
+		module: './dist/index.js',
+		type: 'module',
+		types: './dist/index.d.ts',
+		typings: './dist/index.d.ts',
+		executableFiles: ['./dist/helper.js'],
+		customRegistryOption: {enabled: true},
+	},
+}) satisfies PackageJson;
+expectTypeOf<PackageJson.PublishConfig['bin']>().toBe<PackageJson['bin']>();
+expectTypeOf<PackageJson.PublishConfig['browser']>().toBe<PackageJson['browser']>();
+expectTypeOf<PackageJson.PublishConfig['type']>().toBe<'module' | 'commonjs' | undefined>();
+expectTypeOf<PackageJson.PublishConfig['executableFiles']>().toBe<string[] | undefined>();
+expectTypeOf<{publishConfig: {main: false}}>().not.toBeAssignableTo<PackageJson>();
+expectTypeOf<{publishConfig: {types: ['./dist/index.d.ts']}}>().not.toBeAssignableTo<PackageJson>();
+expectTypeOf<{publishConfig: {executableFiles: './dist/helper.js'}}>().not.toBeAssignableTo<PackageJson>();
+
+({patchedDependencies: {'react@19.0.0': 'patches/react.patch', '@scope/tool@2.0.0': 'patches/tool.patch'}}) satisfies PackageJson;
+({patchedDependencies: {}}) satisfies PackageJson;
+expectTypeOf(packageJson.patchedDependencies?.['react@19.0.0']).toBe<string | undefined>();
+expectTypeOf<{patchedDependencies: {'react@19.0.0': false}}>().not.toBeAssignableTo<PackageJson>();
+expectTypeOf<{patchedDependencies: {'react@19.0.0': ['patches/react.patch']}}>().not.toBeAssignableTo<PackageJson>();
+expectTypeOf<{patchedDependencies: string[]}>().not.toBeAssignableTo<PackageJson>();
+
+// Bun adds dependency declarations without editing the dependency's manifest.
+({
+	packageExtensions: {
+		'react-redux@7': {peerDependencies: {react: '*'}},
+		'@scope/legacy-plugin@^2': {
+			dependencies: {lodash: '^4.17.21'},
+			optionalDependencies: {fsevents: '^2.3.3'},
+			peerDependenciesMeta: {webpack: {optional: true}},
+		},
+	},
+}) satisfies PackageJson;
+expectTypeOf(packageJson.packageExtensions?.['react-redux@7']?.peerDependencies?.['react']).toBe<string | undefined>();
+expectTypeOf(packageJson.packageExtensions?.['@scope/legacy-plugin@^2']?.peerDependenciesMeta?.['webpack']?.optional).toBe<boolean | undefined>();
+expectTypeOf<{packageExtensions: string[]}>().not.toBeAssignableTo<PackageJson>();
+expectTypeOf<{packageExtensions: {'@scope/legacy-plugin': {dependencies: {lodash: true}}}}>().not.toBeAssignableTo<PackageJson>();
+expectTypeOf<{packageExtensions: {'react-redux': {peerDependenciesMeta: {react: {optional: 'true'}}}}}>().not.toBeAssignableTo<PackageJson>();
+
+// A pnpm publish can use a generated manifest and override its entry points and supported engines.
+({
+	publishConfig: {
+		directory: 'dist',
+		linkDirectory: false,
+		name: '@scope/release',
+		exports: {'.': {types: './index.d.ts', default: './index.js'}},
+		esnext: './modern.js',
+		typesVersions: {'>=6': {'*': ['./index.d.ts']}},
+		engines: {node: '>=22'},
+		cpu: ['arm64'],
+		os: ['darwin', 'linux'],
+	},
+}) satisfies PackageJson;
+expectTypeOf(packageJson.publishConfig?.directory).toBe<string | undefined>();
+expectTypeOf(packageJson.publishConfig?.linkDirectory).toBe<boolean | undefined>();
+expectTypeOf<PackageJson.PublishConfig['exports']>().toBe<PackageJson['exports']>();
+expectTypeOf<PackageJson.PublishConfig['typesVersions']>().toBe<PackageJson['typesVersions']>();
+expectTypeOf<PackageJson['engines']>().toBe<PackageJson.PublishConfig['engines']>();
+expectTypeOf<NonNullable<PackageJson.PublishConfig['engines']>['node']>().toBe<string | undefined>();
+expectTypeOf<NonNullable<PackageJson['engines']>['vscode']>().toBe<string | undefined>();
+expectTypeOf<NonNullable<PackageJson.PublishConfig['engines']>['vscode']>().toBe<string | undefined>();
+expectTypeOf<NonNullable<PackageJson.PublishConfig['engines']>['runtime']>().toBe<string | PackageJson.DevEngineDependency | PackageJson.DevEngineDependency[] | undefined>();
+expectTypeOf<PackageJson.PublishConfig['name']>().toBe<string | undefined>();
+expectTypeOf<PackageJson['cpu']>().toBeAssignableTo<PackageJson.PublishConfig['cpu']>();
+expectTypeOf<PackageJson['os']>().toBeAssignableTo<PackageJson.PublishConfig['os']>();
+expectTypeOf<{publishConfig: {directory: true}}>().not.toBeAssignableTo<PackageJson>();
+expectTypeOf<{publishConfig: {linkDirectory: 'false'}}>().not.toBeAssignableTo<PackageJson>();
+expectTypeOf<{publishConfig: {exports: {'.': false}}}>().not.toBeAssignableTo<PackageJson>();
+expectTypeOf<{publishConfig: {typesVersions: {'>=6': {'*': './index.d.ts'}}}}>().not.toBeAssignableTo<PackageJson>();
+expectTypeOf<{publishConfig: {engines: {node: 22}}}>().not.toBeAssignableTo<PackageJson>();
+expectTypeOf<{publishConfig: {engines: {pnpm: 10}}}>().not.toBeAssignableTo<PackageJson>();
+expectTypeOf<{publishConfig: {engines: {yarn: false}}}>().not.toBeAssignableTo<PackageJson>();
+({
+	publishConfig: {engines: {runtime: {name: 'node', version: '^24.11.0', onFail: 'download'}}},
+}) satisfies PackageJson;
+({
+	publishConfig: {
+		engines: {
+			runtime: [
+				{name: 'node', version: '^24.11.0', onFail: 'download'},
+				{name: 'deno', version: '^2.4.3', onFail: 'download'},
+			],
+		},
+	},
+}) satisfies PackageJson;
+
+// The packed manifest accepts the same runtime requirements as the publish override.
+({engines: {runtime: {name: 'node', version: '^24.11.0', onFail: 'download'}}}) satisfies PackageJson;
+expectTypeOf<{engines: {runtime: {name: 'node'; version: 24}}}>().not.toBeAssignableTo<PackageJson>();
+expectTypeOf<{engines: {yarn: {name: 'yarn'}}}>().not.toBeAssignableTo<PackageJson>();
+expectTypeOf<{engines: {vscode: {name: 'node'}}}>().not.toBeAssignableTo<PackageJson>();
+
+// Published platform fields keep their array type. A publish override can use a raw scalar value.
+expectTypeOf<{os: 'linux'}>().not.toBeAssignableTo<PackageJson>();
+expectTypeOf<{cpu: 'x64'}>().not.toBeAssignableTo<PackageJson>();
+({os: ['darwin', 'linux'], cpu: ['arm64', 'x64']}) satisfies PackageJson;
+({publishConfig: {os: 'linux', cpu: 'arm64'}}) satisfies PackageJson;
+expectTypeOf<{os: true}>().not.toBeAssignableTo<PackageJson>();
+expectTypeOf<{cpu: [true]}>().not.toBeAssignableTo<PackageJson>();
+
+// Package authors can opt in to or out of Yarn's archive extraction heuristic.
+({preferUnplugged: true}) satisfies PackageJson;
+({preferUnplugged: false}) satisfies PackageJson;
+expectTypeOf(packageJson.preferUnplugged).toBe<boolean | undefined>();
+expectTypeOf<{preferUnplugged: 'false'}>().not.toBeAssignableTo<PackageJson>();
+expectTypeOf<{preferUnplugged: 1}>().not.toBeAssignableTo<PackageJson>();
+expectTypeOf<{preferUnplugged: null}>().not.toBeAssignableTo<PackageJson>();
