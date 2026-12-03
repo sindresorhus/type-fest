@@ -1,5 +1,5 @@
 import {expectTypeOf} from 'nz';
-import type {ArrayAt, Opaque, PositiveInfinity, NegativeInfinity, Tagged, TupleOf} from '../index.d.ts';
+import type {ArrayAt, FixedLengthArray, Opaque, PositiveInfinity, NegativeInfinity, Tagged, TupleOf} from '../index.d.ts';
 
 expectTypeOf<ArrayAt<[string], 0>>().toBe<string>();
 expectTypeOf<ArrayAt<[string], -1>>().toBe<string>();
@@ -400,3 +400,16 @@ type ExtendedSuffix = readonly [0, ...number[], 'begin', ...TupleOf<1200, 'colum
 expectTypeOf<ArrayAt<ExtendedSuffix, 1>>().toBe<number | 'begin'>();
 expectTypeOf<ArrayAt<ExtendedSuffix, 1001>>().toBe<number | 'begin' | 'column'>();
 expectTypeOf<ArrayAt<ExtendedSuffix, 1203>>().toBe<number | 'begin' | 'column' | 'end' | undefined>();
+
+// FixedLengthArray declares its positions even though TypeScript cannot spread it as a tuple.
+expectTypeOf<ArrayAt<FixedLengthArray<string, 3>, -1>>().toBe<string>();
+expectTypeOf<ArrayAt<Readonly<FixedLengthArray<'item', 3>>, -2 | -4>>().toBe<'item' | undefined>();
+expectTypeOf<ArrayAt<FixedLengthArray<string, 3>, 3>>().toBe<undefined>();
+expectTypeOf<ArrayAt<FixedLengthArray<never, 3>, -2>>().toBe<never>();
+expectTypeOf<ArrayAt<FixedLengthArray<unknown, 3>, 0>>().toBe<unknown>();
+expectTypeOf<ArrayAt<FixedLengthArray<any, 3>, 0>>().toBe<any>();
+expectTypeOf<ArrayAt<FixedLengthArray<'item', 3>, number>>().toBe<'item' | undefined>();
+
+function _readSecondToLastFixedArrayValue<Value>(value: ArrayAt<FixedLengthArray<Value, 3>, -2>): Value {
+	return value;
+}

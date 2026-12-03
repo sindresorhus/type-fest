@@ -77,7 +77,7 @@ type ArrayAtImplementation<TArray extends UnknownArray, Index extends number> = 
 		? Index extends unknown // For distributing `Index`
 			// Numeric enum members accept `number` too, so compare their printed values to recognize constant indices.
 			? `${number}` extends `${Index}`
-				? TArray[number] | undefined
+				? TArray[IsNever<keyof TArray & number> extends true ? keyof TArray & `${number}` : number] | undefined
 				// `at()` clamps array-like lengths to `Number.MAX_SAFE_INTEGER`, so larger offsets are always out of bounds.
 				: LessThan<9_007_199_254_740_991, Absolute<Index>> extends true
 					? undefined
@@ -95,12 +95,19 @@ type ArrayAtPositiveIndex<TArray extends UnknownArray, Index extends number> =
 	// A tuple's declared position already has the exact element type, including an optional element's `undefined`, without walking the other elements.
 	`${Index}` extends keyof TArray
 		? TArray[Index]
-		// Every position before the rest element is declared, so the index is at or after the rest element here.
-		: _SplitOnRestElement<TArray, {preserveOptionalModifier: true}> extends readonly [infer BeforeRest extends UnknownArray, infer Rest extends UnknownArray, infer AfterRest extends UnknownArray]
-			? Subtract<Index, Required<BeforeRest>['length']> extends infer IndexAfterBeforeRest extends number
-				? Rest[number] | ArrayAtAfterPrefix<AfterRest, IndexAfterBeforeRest, Rest[number]>
-				: never // Should never happen
-			: never; // Should never happen
+		// An array without a number index signature has no elements beyond its declared positions.
+		: IsNever<keyof TArray & number> extends true
+			? undefined
+			// Every position before the rest element is declared, so the index is at or after the rest element here.
+			: _SplitOnRestElement<TArray, {preserveOptionalModifier: true}> extends readonly [
+				infer BeforeRest extends UnknownArray,
+				infer Rest extends UnknownArray,
+				infer AfterRest extends UnknownArray,
+			]
+				? Subtract<Index, Required<BeforeRest>['length']> extends infer IndexAfterBeforeRest extends number
+					? Rest[number] | ArrayAtAfterPrefix<AfterRest, IndexAfterBeforeRest, Rest[number]>
+					: never // Should never happen
+				: never; // Should never happen
 
 type ArrayAtAfterPrefix<Suffix extends UnknownArray, Index extends number, RestValue> = IsNever<RestValue> extends true
 	? ArrayAtRequiredTuplePosition<Suffix, Index>
@@ -145,6 +152,8 @@ type ArrayAtRequiredTuplePosition<TArray extends UnknownArray, Position extends 
 	`${Position}` extends keyof TArray ? TArray[Position] : undefined;
 
 /**
+The examples below show the reasoning one element at a time. For a literal index, the implementation can take shortcuts with the same result: `ArrayAtBeforeRest` reads a far offset into a required prefix before a rest element, and `OptionalTupleElementFromEnd` reads an optional tail when a copy of the tuple keeps its shape. Other cases use the step-by-step walk.
+
 Fallback recursion order for `ArrayAtNegativeIndex<['a', 'b', 'c', ...number[], 'd', 'e'], -5>`:
 
 1. `ArrayAtNegativeIndex<['a', 'b', 'c', ...number[], 'd', 'e'], -5, 0, never>` // No match, increment `Index`.
@@ -193,21 +202,24 @@ type ArrayAtNegativeIndex<TArray extends UnknownArray, Index extends number, Lef
 					// Set `Index` to `-1` & `Left` to `Sum<Index, 1>`, so that elements keep getting matched until `Left` reaches `0`.
 					? Rest[number] | ArrayAtBeforeRest<TWithoutRest, Index, Result, Rest[number]>
 					: never // Should never happen
-			// Enters this branch, if `TArray` contains no rest element.
-			: TArray extends readonly [...infer Rest, (infer Last)?]
-				? TArray extends readonly [...unknown[], unknown] // If `Last` is not optional
-					? Index extends -1
-						? Left extends 0
-							? Last | Result // If there's a match, and `Left` is `0`, return `Result` with `Last`.
-							: ArrayAtNegativeIndex<Rest, Index, Sum<Left, 1>, Last | Result> // If there's a match, and `Left` is not `0`, increment `Left` and add `Last` to `Result`.
-						: ArrayAtNegativeIndex<Rest, Sum<Index, 1>, Left, Result> // If `Last` is not optional, just increment `Index`.
-					// Collect the reachable range from the possible tuple lengths.
-					: [[...TArray], `${Index}`] extends [TArray, `${bigint}`]
-						? Result | OptionalTupleElementFromEnd<TArray, Index, Sum<Index, Left>>
-						: Index extends -1
-							? ArrayAtNegativeIndex<Rest, Index, Left, Last | Result> // If `Last` is optional, just add it to `Result` without changing anything else.
-							: ArrayAtNegativeIndex<Rest, Sum<Index, 1>, Subtract<Left, 1>, Result> // If `Last` is optional, increment `Index` and decrement `Left`.
-				: never; // Should never happen
+			// A fixed-length array without a number index signature has declared positions but cannot be spread as a tuple.
+			: IsNever<keyof TArray & number> extends true
+				? ArrayAtRequiredTuplePosition<TArray, Sum<TArray['length'], Index>> | Result
+				// Enters this branch, if `TArray` contains no rest element.
+				: TArray extends readonly [...infer Rest, (infer Last)?]
+					? TArray extends readonly [...unknown[], unknown] // If `Last` is not optional
+						? Index extends -1
+							? Left extends 0
+								? Last | Result // If there's a match, and `Left` is `0`, return `Result` with `Last`.
+								: ArrayAtNegativeIndex<Rest, Index, Sum<Left, 1>, Last | Result> // If there's a match, and `Left` is not `0`, increment `Left` and add `Last` to `Result`.
+							: ArrayAtNegativeIndex<Rest, Sum<Index, 1>, Left, Result> // If `Last` is not optional, just increment `Index`.
+						// Collect the reachable range from the possible tuple lengths.
+						: [[...TArray], `${Index}`] extends [TArray, `${bigint}`]
+							? Result | OptionalTupleElementFromEnd<TArray, Index, Sum<Index, Left>>
+							: Index extends -1
+								? ArrayAtNegativeIndex<Rest, Index, Left, Last | Result> // If `Last` is optional, just add it to `Result` without changing anything else.
+								: ArrayAtNegativeIndex<Rest, Sum<Index, 1>, Subtract<Left, 1>, Result> // If `Last` is optional, increment `Index` and decrement `Left`.
+					: never; // Should never happen
 
 /**
 When the offset reaches far into a required prefix, collect its possible positions in one slice.
