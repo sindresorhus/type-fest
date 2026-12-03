@@ -197,3 +197,12 @@ declare const widenedEntries: UndefinedOnPartialDeep<Map<OptionalEntryKey, Optio
 widenedEntries.set({id: undefined}, {count: undefined});
 // @ts-expect-error Optional map-key fields do not gain explicit undefined.
 widenedEntries.get({id: 'row', label: undefined});
+
+// Adding undefined to options keeps an opaque object stored beside them.
+declare class OpaqueOptionsToken {
+	protected readonly marker: string;
+}
+expectTypeOf<UndefinedOnPartialDeep<{token: OpaqueOptionsToken; settings: {enabled?: true}}>>()
+	.toBe<{token: OpaqueOptionsToken; settings: {enabled?: true | undefined}}>();
+expectTypeOf<UndefinedOnPartialDeep<Map<string, OpaqueOptionsToken | {enabled?: true}>>>()
+	.toBe<Map<string, OpaqueOptionsToken | {enabled?: true | undefined}>>();

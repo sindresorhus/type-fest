@@ -51,7 +51,7 @@ export type UndefinedOnPartial<Type> =
 	Type extends NonRecursiveType | UnknownCollection
 		? Type
 		: Type extends object
-			? UndefinedOnPartialObject<Type>
+			? keyof Type extends never ? Type : UndefinedOnPartialObject<Type>
 			: Type;
 
 /**

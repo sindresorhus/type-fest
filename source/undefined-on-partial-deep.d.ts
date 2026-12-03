@@ -69,7 +69,7 @@ export type UndefinedOnPartialDeep<T> =
 									? WeakSet<UndefinedOnPartialDeep<K>>
 									// Handle object
 									: T extends Record<any, any>
-										? UndefinedOnPartialProperties<T>
+										? keyof T extends never ? T : UndefinedOnPartialProperties<T>
 										: T; // If T is not builtins / function / array / map / set / object, return T
 
 // Handle tuples and arrays

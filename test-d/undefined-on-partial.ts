@@ -238,3 +238,10 @@ expectTypeOf(makeConstSettings({required: 'x', optional: undefined as number | u
 type AnnotatedWeakSet = WeakSet<symbol> & {readonly label?: string};
 expectTypeOf<UndefinedOnPartial<AnnotatedWeakSet>>().toBe<AnnotatedWeakSet>();
 expectTypeOf<UndefinedOnPartial<AnnotatedWeakSet | {value?: string}>>().toBe<AnnotatedWeakSet | {value?: string | undefined}>();
+
+// An opaque instance has no optional public keys to change.
+declare class OpaqueOptions {
+	protected readonly marker: string;
+}
+expectTypeOf<UndefinedOnPartial<OpaqueOptions>>().toBe<OpaqueOptions>();
+expectTypeOf<UndefinedOnPartial<OpaqueOptions | {enabled?: true}>>().toBe<OpaqueOptions | {enabled?: true | undefined}>();
