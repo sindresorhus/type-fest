@@ -1,5 +1,5 @@
 import {expectTypeOf} from 'nz';
-import type {DigitCharacter, JsonValue, ValueOfDeep} from '../index.d.ts';
+import type {DigitCharacter, FixedLengthArray, JsonValue, ValueOfDeep} from '../index.d.ts';
 
 // The example from the issue.
 type Config = {
@@ -192,3 +192,8 @@ expectTypeOf<ValueOfDeep<IndexedTemplateLeaves>>().toBe<string | number | undefi
 declare const countField: unique symbol;
 type IndexedSymbolLeaves = {readonly [key: symbol]: {value: 'entry'}; readonly [countField]?: {value: 'entry'; count: number}};
 expectTypeOf<ValueOfDeep<IndexedSymbolLeaves>>().toBe<'entry' | number | undefined>();
+
+// FixedLengthArray has declared positions in place of a number index signature.
+expectTypeOf<ValueOfDeep<{values: FixedLengthArray<{value: 1}, 2>; status: 'ready'}>>().toBe<1 | 'ready'>();
+expectTypeOf<ValueOfDeep<FixedLengthArray<{value: 1}, 0>>>().toBe<never>();
+expectTypeOf<ValueOfDeep<FixedLengthArray<{value: 1}, 0 | 2> | readonly [{value: 2}]>>().toBe<1 | 2>();

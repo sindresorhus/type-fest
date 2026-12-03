@@ -1,4 +1,5 @@
 import type {UnknownCollection} from './unknown-collection.d.ts';
+import type {ArrayValues} from './array-values.d.ts';
 import type {IsAny} from './is-any.d.ts';
 import type {IsEqual} from './is-equal.d.ts';
 import type {NonRecursiveType} from './internal/type.d.ts';
@@ -90,7 +91,7 @@ type ValueOfDeepRecursive<ObjectType, Seen extends unknown[], OriginalType = Obj
 				: true extends IsSeen<ObjectType, Seen>
 					? never
 					: ObjectType extends readonly unknown[]
-						? ValueOfDeepRecursive<ObjectType[number], [...Seen, OriginalType]>
+						? ValueOfDeepRecursive<number extends keyof ObjectType ? ObjectType[number] : ArrayValues<ObjectType>, [...Seen, OriginalType]>
 						: ObjectType extends object
 							? ValueOfDeepRecursive<ObjectType[keyof ObjectType] | IndexCoveredNamedValues<ObjectType, keyof ObjectType>, [...Seen, OriginalType]>
 							: ObjectType;
