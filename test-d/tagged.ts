@@ -1,5 +1,5 @@
 import {expectTypeOf} from 'nz';
-import type {Tag, Tagged, UnwrapTagged, GetTagMetadata, Opaque} from '../index.d.ts';
+import type {Tag, Tagged, UnwrapTagged, GetTagMetadata, Opaque, IntRange} from '../index.d.ts';
 
 // Unwrapping a single tag returns the underlying type.
 type Url = Tagged<string, 'URL'>;
@@ -66,3 +66,10 @@ expectTypeOf<UnwrapTagged<CheckedUserId>>().toBe<string>();
 expectTypeOf<UnwrapTagged<StoredUserId>>().toBe<string>();
 expectTypeOf<GetTagMetadata<StoredUserId, 'Checked'>>().toBe<{parsed: true; validated: true}>();
 expectTypeOf<GetTagMetadata<StoredUserId, 'Stored'>>().toBe<{table: 'users'}>();
+
+// One layer can represent a group of validation names with shared metadata.
+type ValidationNames = `validator-${IntRange<0, 40>}`;
+type ValidatedRecord = Tagged<{readonly identity: string; updatedAt?: Date}, ValidationNames, {source: 'schema'}>;
+expectTypeOf<UnwrapTagged<ValidatedRecord>>().toBe<{readonly identity: string; updatedAt?: Date}>();
+expectTypeOf<UnwrapTagged<Tagged<ValidatedRecord, 'Saved'>>>().toBe<{readonly identity: string; updatedAt?: Date}>();
+expectTypeOf<GetTagMetadata<ValidatedRecord, 'validator-14'>>().toBe<{source: 'schema'}>();

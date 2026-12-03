@@ -187,19 +187,19 @@ type RemoveAllTags<T> = T extends TagContainer<any>
 	: T;
 
 /**
-Removes a single tag from `T`, returning every possible result.
+Removes a single tag layer. Try the entire tag container before searching individual names.
 
 A tag can be applied one tag-name at a time (each application contributes its own layer to the intersection) or as a union of tag names in a single application (one layer holding a multi-key tag object). Because the intersection is only stripped when a layer matches a target tag object exactly, both shapes are peeled here, and only strictly smaller results are kept so that the recursion always makes progress and terminates.
 */
-type RemoveTag<T extends TagContainer<unknown>> =
-	| {
-		[ThisTag in keyof T[typeof tag]]: T extends infer Underlying & Tag<ThisTag, T[typeof tag][ThisTag]>
-			? [Underlying] extends [T] ? never : Underlying
-			: never
-	}[keyof T[typeof tag]]
-	| (T extends infer Underlying & TagContainer<T[typeof tag]>
-		? [Underlying] extends [T] ? never : Underlying
-		: never);
+type RemoveTag<Value extends TagContainer<unknown>> = Value extends infer Underlying & TagContainer<Value[typeof tag]>
+	? [Underlying] extends [Value] ? RemoveNamedTag<Value> : Underlying
+	: RemoveNamedTag<Value>;
+
+type RemoveNamedTag<Value extends TagContainer<unknown>> = {
+	[Name in keyof Value[typeof tag]]: Value extends infer Underlying & Tag<Name, Value[typeof tag][Name]>
+		? [Underlying] extends [Value] ? never : Underlying
+		: never
+}[keyof Value[typeof tag]];
 
 /**
 Note: The `Opaque` type is deprecated and will be removed in v7. Use `Tagged` instead.
