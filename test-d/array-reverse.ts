@@ -431,3 +431,9 @@ expectTypeOf<ArrayReverse<['prefix', ...boolean[]] & {label: string}>>().toBe<[.
 // The fixed array declares every position even without a number index signature.
 expectTypeOf<ArrayReverse<FixedLengthArray<'field', 3>>>().toBe<readonly ['field', 'field', 'field']>();
 expectTypeOf<ArrayReverse<Omit<readonly [2, 1], number | '0'> & {readonly 0: 2}>>().toBe<readonly [1, 2]>();
+
+// A wide fixed tuple can use chunks below 1000 positions, including a partial final chunk.
+type ColumnRun = TupleOf<521, 'column'>;
+expectTypeOf<ArrayReverse<readonly ['first', ...ColumnRun, 'last']>>().toBe<readonly ['last', ...ColumnRun, 'first']>();
+expectTypeOf<ArrayReverse<readonly ['first', ...ColumnRun, (undefined | 'last')?]>>()
+	.toBe<readonly [...ColumnRun, 'first'] | readonly [undefined | 'last', ...ColumnRun, 'first']>();

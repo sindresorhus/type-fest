@@ -64,8 +64,8 @@ export type ArrayReverse<TArray extends UnknownArray> = IfNotAnyOrNever<TArray, 
 		: never; // Should never happen
 }>;
 
-// Chunking a fixed tuple pays off once there are at least 1000 declared positions.
-type ReverseArray<Items extends UnknownArray> = '999' extends keyof Items ? ReverseWideArray<Items> : _ArrayReverse<Items>;
+// Chunking a fixed tuple pays off once there are at least 500 declared positions.
+type ReverseArray<Items extends UnknownArray> = '499' extends keyof Items ? ReverseWideArray<Items> : _ArrayReverse<Items>;
 
 /**
 Use chunks for wide required tuples when the inferred elements can reconstruct the input.
