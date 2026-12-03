@@ -7,7 +7,7 @@ Create a type that makes all keys required except the given keys, which are kept
 
 Use-case: You want a type where almost every key is required, such as options after defaults are applied, where some options have no default.
 
-For an object, this is the same as `SetRequired<BaseType, Exclude<keyof BaseType, Keys>>`, but the given keys are checked against the type, so a typo is a type error instead of making every key required.
+For an object, this is the same as `SetRequired<BaseType, Exclude<keyof BaseType, Keys>>`, but the given keys are checked against the type, so a typo is a type error instead of making every key required. A numeric key and its canonical string spelling identify the same exception.
 
 Note: Like `SetRequired`, this only removes the optional modifier. It does not remove `undefined` from the value type. Use `SetNonNullable` for that.
 

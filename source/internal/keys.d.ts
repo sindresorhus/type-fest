@@ -98,7 +98,7 @@ type Tuple = KeysExcept<[string, number, boolean], 0>;
 export type KeysExcept<Type, Keys> = Type extends UnknownArray
 	? Exclude<keyof Type & `${number}`, `${Keys & (string | number)}`>
 	// Normalize numeric enum keys to their literal values, because `number` is assignable to an enum and must not remove the entire index signature.
-	: Exclude<keyof Type, KeySelector<Keys>>;
+	: Exclude<keyof Type, KeySelector<Keys> | MatchingNamedNumericKeys<Type, KeySelector<Keys>>>;
 
 /**
 Resolves numeric selectors to a named property, including the canonical alternate spelling. A covering index signature cannot hide the declared key.

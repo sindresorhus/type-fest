@@ -7,7 +7,7 @@ Create a type that makes all keys optional except the given keys, which are kept
 
 Use-case: You want a type where almost every key is optional, such as an update payload where only the ID is required.
 
-For an object, this is the same as `SetOptional<BaseType, Exclude<keyof BaseType, Keys>>`, but the given keys are checked against the type, so a typo is a type error instead of making every key optional.
+For an object, this is the same as `SetOptional<BaseType, Exclude<keyof BaseType, Keys>>`, but the given keys are checked against the type, so a typo is a type error instead of making every key optional. A numeric key and its canonical string spelling identify the same exception.
 
 @example
 ```

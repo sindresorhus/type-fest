@@ -127,3 +127,9 @@ expectTypeOf<SetOptionalExcept<readonly [string, number, boolean], OptionalExcep
 expectTypeOf<SetOptionalExcept<{readonly [OptionalExceptIndexField.One]: string; other: number}, OptionalExceptIndexField.One>>()
 	.toBe<{readonly [OptionalExceptIndexField.One]: string; other?: number}>();
 expectTypeOf<SetOptionalExcept<{1: string; other: number}, OptionalExceptIndexField.One>>().toBe<{1: string; other?: number}>();
+
+// The specified key remains required under either spelling, while unrelated keys become optional.
+type OptionalExceptNumericSpelling = {kind: 'string'; '0': string; '00': boolean} | {kind: 'number'; readonly 0: number};
+expectTypeOf<SetOptionalExcept<OptionalExceptNumericSpelling, '0'>>().toBe<
+	{kind?: 'string'; '0': string; '00'?: boolean} | {kind?: 'number'; readonly 0: number}
+>();

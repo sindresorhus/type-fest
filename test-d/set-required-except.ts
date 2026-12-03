@@ -132,3 +132,9 @@ expectTypeOf<SetRequiredExcept<readonly [string?, number?, boolean?], RequiredEx
 expectTypeOf<SetRequiredExcept<{readonly [RequiredExceptIndexField.One]?: string; other?: number}, RequiredExceptIndexField.One>>()
 	.toBe<{readonly [RequiredExceptIndexField.One]?: string; other: number}>();
 expectTypeOf<SetRequiredExcept<{1?: string; other?: number}, RequiredExceptIndexField.One>>().toBe<{1?: string; other: number}>();
+
+// A canonical numeric property is excepted in both members, even when its spelling differs.
+type RequiredExceptNumericSpelling = {kind: 'string'; readonly '0'?: string; extra?: boolean} | {kind: 'number'; 0?: number; extra?: boolean};
+expectTypeOf<SetRequiredExcept<RequiredExceptNumericSpelling, '0'>>().toBe<
+	{kind: 'string'; readonly '0'?: string; extra: boolean} | {kind: 'number'; 0?: number; extra: boolean}
+>();
