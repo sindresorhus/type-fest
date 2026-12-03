@@ -17,7 +17,7 @@ Collects a file's local type declarations by their exported names, following re-
 */
 export function getReadmeTypeExports(sourceCode, indexPath, filePath = indexPath) {
 	/**
-	@type {Map<string, ts.TypeAliasDeclaration | ts.InterfaceDeclaration>}
+	@type {Map<string, {declaration: ts.TypeAliasDeclaration | ts.InterfaceDeclaration, isDeprecated: boolean}>}
 	*/
 	const declarations = new Map();
 	let program = programs.get(sourceCode);
@@ -40,9 +40,14 @@ export function getReadmeTypeExports(sourceCode, indexPath, filePath = indexPath
 	const sourceFile = program.getSourceFile(filePath);
 	for (const [symbol, resolvedSymbol] of getModuleExports(checker, sourceFile)) {
 		const declaration = resolvedSymbol.declarations?.find(node => ts.isTypeAliasDeclaration(node) || ts.isInterfaceDeclaration(node));
-		if (declaration && !program.isSourceFileFromExternalLibrary(declaration.getSourceFile())) {
-			declarations.set(symbol.name, declaration);
+		if (!declaration || program.isSourceFileFromExternalLibrary(declaration.getSourceFile())) {
+			continue;
 		}
+
+		// An export alias can be deprecated while its original declaration remains public.
+		const isDeprecated = ts.getJSDocTags(declaration).some(tag => tag.tagName.text === 'deprecated')
+			|| (symbol !== resolvedSymbol && symbol.getJsDocTags(checker).some(tag => tag.name === 'deprecated'));
+		declarations.set(symbol.name, {declaration, isDeprecated});
 	}
 
 	return declarations;

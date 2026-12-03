@@ -1,5 +1,6 @@
-import {after} from 'node:test';
+import {after, test as runTest} from 'node:test';
 import markdown from '@eslint/markdown';
+import {Linter} from 'eslint';
 import {createRuleTester, createFixtures, dedenter, errorAt} from './testing-utilities.js';
 import {readmeApiTypesRule} from './readme-api-types.js';
 
@@ -101,6 +102,30 @@ const entries = [
 ];
 
 const apiList = list => `## API\n\n${list.join('\n')}`;
+
+runTest('requires a current type without requiring its deprecated public alias', t => {
+	const {fixtureRoot: aliasRoot, fixturePath: aliasPath} = createFixtures(cleanup => t.after(cleanup), {
+		'index.d.ts': 'export type {Current, /** @deprecated Use Current. */ Current as Legacy} from \'./source/current.d.ts\';\n',
+		'source/current.d.ts': 'export type Current = string;\n',
+	});
+	const configuration = [{
+		files: ['**/*.md'],
+		language: 'markdown/commonmark',
+		plugins: {markdown, test: {rules: {'require-api-types': readmeApiTypesRule}}},
+		rules: {'test/require-api-types': 'error'},
+	}];
+	const linter = new Linter({cwd: aliasRoot});
+	const options = {filename: aliasPath('readme.md')};
+	const current = '- [`Current`](source/current.d.ts) - Current.';
+	const legacy = '- [`Legacy`](source/current.d.ts) - Legacy.';
+
+	t.assert.deepStrictEqual(linter.verify(apiList([current]), configuration, options), []);
+	t.assert.deepStrictEqual(linter.verify(apiList([current, legacy]), configuration, options), []);
+	const messages = linter.verify(apiList([legacy]), configuration, options);
+	t.assert.deepStrictEqual(messages.map(({messageId, message}) => [messageId, message]), [
+		['missingType', 'Type `Current` is exported from `index.d.ts` but has no entry in the readme API section.'],
+	]);
+});
 
 const without = (...typeNames) => entries.filter(entry => typeNames.every(typeName => !entry.startsWith(`- [\`${typeName}\`]`)));
 

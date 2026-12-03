@@ -64,6 +64,10 @@ const {fixturePath} = createFixtures(after, {
 		*/
 		export type LinkTag = string;
 	`,
+	'source/short-description.d.ts': '/** Similar to {@link Exclude<T, U>}. */\nexport type Short = string;\n',
+	'source/inline-tag.d.ts': '/** Similar to {@link Exclude<T, U>}. @deprecated Use New instead. */\nexport type InlineTag = string;\n',
+	'source/blank-first-line.d.ts': '/**\n\nThe actual description.\n@category Test\n*/\nexport type BlankFirstLine = string;\n',
+	'source/tags-only.d.ts': '/**\n@category Test\n*/\nexport type TagsOnly = string;\n',
 	'source/noDoc.d.ts': dedenter`
 		export type NoDoc = string;
 	`,
@@ -81,6 +85,15 @@ const testCase = test => ({
 
 ruleTester.run('readme-jsdoc-sync', readmeJSDocSyncRule, {
 	valid: [
+		testCase({
+			code: '- [`Short`](source/short-description.d.ts) - Similar to `Exclude<T, U>`.',
+		}),
+		testCase({
+			code: '- [`InlineTag`](source/inline-tag.d.ts) - Similar to `Exclude<T, U>`.',
+		}),
+		testCase({
+			code: '- [`BlankFirstLine`](source/blank-first-line.d.ts) - The actual description.',
+		}),
 		// Adjacent author notes do not change a matching description's visible text.
 		testCase({
 			code: '- [`MyAlias`](source/some-type-alias.d.ts) - Some description for `MyAlias` type. <!-- Keep this migration note. --> <!-- Follow-up. -->',
@@ -189,6 +202,20 @@ ruleTester.run('readme-jsdoc-sync', readmeJSDocSyncRule, {
 		}),
 	],
 	invalid: [
+		testCase({
+			code: '- [`Short`](source/short-description.d.ts) - Incorrect description.',
+			errors: [{messageId: 'mismatch'}],
+			output: '- [`Short`](source/short-description.d.ts) - Similar to `Exclude<T, U>`.',
+		}),
+		testCase({
+			code: '- [`InlineTag`](source/inline-tag.d.ts) - Incorrect description.',
+			errors: [{messageId: 'mismatch'}],
+			output: '- [`InlineTag`](source/inline-tag.d.ts) - Similar to `Exclude<T, U>`.',
+		}),
+		testCase({
+			code: '- [`TagsOnly`](source/tags-only.d.ts) - @category Test',
+			errors: [{messageId: 'missingTypeOrJSDoc'}],
+		}),
 		testCase({
 			code: '- [`MyAlias`](source/some-type-alias.d.ts#L4) - Wrong description.',
 			errors: [{messageId: 'mismatch'}],

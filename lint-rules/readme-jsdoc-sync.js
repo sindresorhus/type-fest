@@ -56,11 +56,11 @@ export const readmeJSDocSyncRule = {
 				const absolutePath = path.resolve(path.dirname(context.filename), filePath);
 
 				// A public alias can link to its original declaration or to a re-export in the package's export graph.
-				const publicType = publicTypes.get(typeName);
+				const publicType = publicTypes.get(typeName)?.declaration;
 				let declaration;
 				if (publicType && (
 					path.normalize(publicType.getSourceFile().fileName) === absolutePath
-					|| getReadmeTypeExports(context.sourceCode, indexPath, absolutePath).values().toArray().includes(publicType)
+					|| getReadmeTypeExports(context.sourceCode, indexPath, absolutePath).values().some(exportedType => exportedType.declaration === publicType)
 				)) {
 					declaration = publicType;
 				} else {
@@ -90,7 +90,11 @@ export const readmeJSDocSyncRule = {
 					}
 				}
 
-				let jsdocDescription = declaration && ts.getJSDocCommentsAndTags(declaration)[0]?.getText().split(/\r?\n/v, 2)[1];
+				const jsdoc = declaration && ts.getJSDocCommentsAndTags(declaration).find(comment => ts.isJSDoc(comment));
+				// Read the first description line before any block tags, keeping the original spelling of inline links.
+				let jsdocDescription = jsdoc?.comment && jsdoc.getSourceFile().text
+					.slice(jsdoc.getStart() + 3, jsdoc.tags?.[0]?.getStart() ?? (jsdoc.getEnd() - 2))
+					.trim().split(/\r?\n/v, 1)[0]?.trimEnd();
 
 				if (!jsdocDescription) {
 					return context.report({

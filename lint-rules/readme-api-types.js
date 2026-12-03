@@ -1,7 +1,6 @@
 // @ts-check
 /// <reference types="node" />
 import path from 'node:path';
-import ts from 'typescript';
 import {getTypeEntry} from './readme-type-entry.js';
 import {getReadmeTypeExports, releaseReadmeTypeExports} from './readme-type-exports.js';
 
@@ -24,21 +23,14 @@ const getHeadingText = children => children.map(child => {
 }).join('');
 
 /**
-Checks whether a declaration has a `@deprecated` tag.
-@param {ts.Node} node The declaration to check.
-@returns {boolean} Whether the declaration is deprecated.
-*/
-const isDeprecated = node => ts.getJSDocTags(node).some(tag => tag.tagName.text === 'deprecated');
-
-/**
 Checks whether a public type is excluded from the readme API section. `*Options` types, deprecated types, and `Tag` are excluded. `Tag` is exported only so declaration emit can name it.
 @param {string} typeName The exported type name.
-@param {ts.TypeAliasDeclaration | ts.InterfaceDeclaration} declaration The original declaration, which may have a different name from the export.
+@param {boolean} isDeprecated Whether the declaration or its public alias is deprecated.
 @returns {boolean} Whether the type is excluded.
 */
-const isExcludedType = (typeName, declaration) => typeName.endsWith('Options')
+const isExcludedType = (typeName, isDeprecated) => typeName.endsWith('Options')
 	|| typeName === 'Tag'
-	|| isDeprecated(declaration);
+	|| isDeprecated;
 
 /**
 @type {import('@eslint/markdown').MarkdownRuleDefinition}
@@ -76,8 +68,8 @@ export const readmeApiTypesRule = {
 		const indexPath = path.join(path.dirname(context.filename), 'index.d.ts');
 
 		const requiredTypes = new Set();
-		for (const [typeName, declaration] of getReadmeTypeExports(context.sourceCode, indexPath)) {
-			if (!isExcludedType(typeName, declaration)) {
+		for (const [typeName, {isDeprecated}] of getReadmeTypeExports(context.sourceCode, indexPath)) {
+			if (!isExcludedType(typeName, isDeprecated)) {
 				requiredTypes.add(typeName);
 			}
 		}
