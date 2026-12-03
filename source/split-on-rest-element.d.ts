@@ -1,11 +1,12 @@
 import type {IfNotAnyOrNever} from './internal/type.d.ts';
 import type {ApplyDefaultOptions} from './apply-default-options.d.ts';
-import type {MaxLength, SplitLeadingRequiredChunks} from './internal/array.d.ts';
+import type {ArrayWithoutMetadata, MaxLength, ReadPositions, SplitLeadingRequiredChunks} from './internal/array.d.ts';
 import type {TupleOf} from './tuple-of.d.ts';
 import type {IsReadonlyArray} from './is-readonly-array.d.ts';
 import type {UnknownArray} from './unknown-array.d.ts';
 import type {IsAny} from './is-any.d.ts';
 import type {If} from './if.d.ts';
+import type {IsNever} from './is-never.d.ts';
 import type {ExtractRestElement} from './extract-rest-element.d.ts'; // For `@link`
 import type {ExcludeRestElement} from './exclude-rest-element.d.ts'; // For `@link`
 
@@ -70,7 +71,7 @@ export type SplitOnRestElement<
 	Array_ extends unknown // For distributing `Array_`
 		? IfNotAnyOrNever<Array_, {
 			ifNot: _SplitOnRestElement<
-				Array_,
+				ArrayWithoutMetadata<Array_>,
 				ApplyDefaultOptions<SplitOnRestElementOptions, DefaultSplitOnRestElementOptions, Options>
 			>;
 		}> extends infer Result extends UnknownArray
@@ -87,11 +88,14 @@ export type _SplitOnRestElement<
 	Array_ extends UnknownArray,
 	Options extends Required<SplitOnRestElementOptions>,
 > = number extends [...Array_]['length']
-	? SplitLeadingRequiredChunks<Array_> extends infer Parts
-		? Parts extends [infer Head extends UnknownArray, infer Rest extends UnknownArray]
-			? SplitOnRestElementImplementation<Rest, Options, Head> & {}
+	// A fixed-length array with no number index signature cannot be spread, but its declared positions still make a complete prefix.
+	? [IsNever<keyof Array_ & number>, number extends Array_['length'] ? true : false] extends [true, false]
+		? [ReadPositions<TupleOf<Array_['length']>, Array_>, [], []]
+		: SplitLeadingRequiredChunks<Array_> extends infer Parts
+			? Parts extends [infer Head extends UnknownArray, infer Rest extends UnknownArray]
+				? SplitOnRestElementImplementation<Rest, Options, Head> & {}
+				: never
 			: never
-		: never
 	// A required fixed tuple has no rest or optional modifier to resolve, so copy it without traversal. Inspect a copy so an array length refinement does not look like a fixed tuple.
 	: [...Array_]['length'] extends MaxLength<[...Array_]>
 		? [[...Array_], [], []]

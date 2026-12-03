@@ -1,4 +1,5 @@
 import type {SplitOnRestElement} from './split-on-rest-element.d.ts'; // For `@link`
+import type {ArrayWithoutMetadata} from './internal/array.d.ts';
 import type {IfNotAnyOrNever} from './internal/type.d.ts';
 import type {TupleOf} from './tuple-of.d.ts';
 import type {UnknownArray} from './unknown-array.d.ts';
@@ -28,7 +29,9 @@ type T4 = ExtractRestElement<[number, string]>;
 @see {@link SplitOnRestElement}
 @category Array
 */
-export type ExtractRestElement<Array_ extends UnknownArray> = IfNotAnyOrNever<Array_, {ifNot: ExtractRestElementImplementation<Array_>}>;
+export type ExtractRestElement<Array_ extends UnknownArray> = IfNotAnyOrNever<Array_, {
+	ifNot: Array_ extends unknown ? ExtractRestElementImplementation<ArrayWithoutMetadata<Array_>> : never;
+}>;
 
 // Peel this many declared positions at once when a fixed side is wide enough.
 type FixedChunk = TupleOf<50>;

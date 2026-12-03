@@ -3,7 +3,7 @@ import type {ApplyDefaultOptions} from './apply-default-options.d.ts';
 import type {IsAnyOrNever} from './internal/type.d.ts';
 import type {Not} from './not.d.ts';
 import type {IsNever} from './is-never.d.ts';
-import type {_SplitOnRestElement, SplitOnRestElement} from './split-on-rest-element.d.ts';
+import type {_SplitOnRestElement} from './split-on-rest-element.d.ts';
 import type {UnknownArray} from './unknown-array.d.ts';
 import type {Includes} from './includes.d.ts'; // For `@link`
 
@@ -51,7 +51,7 @@ Elements are compared exactly by default, so `IndexOf<[boolean], true>` is `neve
 
 A match at or after a rest element, or in an array that is not a tuple, gives `number`, which over-approximates: `IndexOf<[1, ...Array<2>], 2>` is `number`, which includes `0` even though position `0` always holds `1`.
 
-A tuple intersected with an object type, such as `readonly [1, ...string[]] & {readonly description: string}`, widens its rest element to `unknown[]`, so the rest element is not searched precisely: an exact comparison can miss a match, and `distributeItem` can report one that cannot happen. Fixed positions are not affected. The same widening affects {@link SplitOnRestElement}.
+A tuple intersected with an object type, such as `readonly [1, ...string[]] & {readonly description: string}`, widens its rest element to `unknown[]`, so the rest element is not searched precisely: an exact comparison can miss a match, and `distributeItem` can report one that cannot happen. Fixed positions are not affected.
 
 Use concrete option values before relying on a definite answer: a non-literal option, such as `boolean` or a generic, resolves like the default.
 

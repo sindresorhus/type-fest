@@ -1,5 +1,5 @@
 import {expectTypeOf} from 'nz';
-import type {ExcludeRestElement, TupleOf, UnknownArray} from '../index.d.ts';
+import type {FixedLengthArray, ExcludeRestElement, TupleOf, UnknownArray, Tagged} from '../index.d.ts';
 
 // Basic static tuples (No rest element)
 expectTypeOf<[]>().toBe<ExcludeRestElement<[]>>();
@@ -153,3 +153,10 @@ shallowReadonlyFixed[0].id = 'updated';
 shallowReadonlyFixed[1].push('updated');
 // @ts-expect-error Only the outer tuple is readonly.
 shallowReadonlyFixed[1] = ['replacement'];
+
+// Remove the rest element from the original tuple shape, including when a brand is present.
+expectTypeOf<ExcludeRestElement<Tagged<readonly [...flags: boolean[], name: 'name', assertion: 2], 'Row'>>>().toBe<readonly ['name', 2]>();
+
+// A fixed array has no rest, but its declared positions still need to form a tuple.
+expectTypeOf<ExcludeRestElement<FixedLengthArray<'field', 3>>>().toBe<readonly ['field', 'field', 'field']>();
+expectTypeOf<ExcludeRestElement<FixedLengthArray<'field', 0>>>().toBe<readonly []>();

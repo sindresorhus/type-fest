@@ -132,3 +132,6 @@ expectTypeOf<ExtractRestElement<readonly [...TupleOf<5, 'before'>, ...number[], 
 function _readRestBetweenGroups<Value>(value: ExtractRestElement<readonly [1, 2, 3, 4, 5, ...Value[], 6, 7, 8, 9, 10]>): Value {
 	return value;
 }
+
+// A tuple brand does not widen its declared rest element.
+expectTypeOf<ExtractRestElement<Tagged<readonly [...flags: boolean[], name: 'name', assertion: 2], 'Row'>>>().toBe<boolean>();

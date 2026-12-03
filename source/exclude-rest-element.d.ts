@@ -1,4 +1,5 @@
 import type {_SplitOnRestElement, SplitOnRestElement} from './split-on-rest-element.d.ts';
+import type {ArrayWithoutMetadata} from './internal/array.d.ts';
 import type {IsReadonlyArray} from './is-readonly-array.d.ts';
 import type {UnknownArray} from './unknown-array.d.ts';
 import type {IfNotAnyOrNever} from './internal/type.d.ts';
@@ -34,9 +35,9 @@ export type ExcludeRestElement<Array_ extends UnknownArray> = IfNotAnyOrNever<Ar
 		// The public splitter would repeat the input guards, distribution and readonly restoration already handled here.
 		? (
 			// A fixed-length copy has no rest to remove; copying first keeps array length refinements on the splitter path.
-			number extends [...Array_]['length']
-				? _SplitOnRestElement<Array_, {preserveOptionalModifier: true}>
-				: [Array_, [], []]
+			number extends [...ArrayWithoutMetadata<Array_>]['length']
+				? _SplitOnRestElement<ArrayWithoutMetadata<Array_>, {preserveOptionalModifier: true}>
+				: [ArrayWithoutMetadata<Array_>, [], []]
 		) extends infer Result
 			? Result extends readonly UnknownArray[]
 				? IsReadonlyArray<Array_> extends true

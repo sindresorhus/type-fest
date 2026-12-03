@@ -1,5 +1,5 @@
 import {expectTypeOf} from 'nz';
-import type {SplitOnRestElement, TupleOf, UnknownArray} from '../index.d.ts';
+import type {FixedLengthArray, SplitOnRestElement, TupleOf, UnknownArray, Tagged} from '../index.d.ts';
 
 // Fixed tuples (No rest element)
 expectTypeOf<[[], [], []]>().toBe<SplitOnRestElement<[]>>();
@@ -189,3 +189,17 @@ shallowReadonlyParts[1] = [1];
 // Nested readonly values stay readonly inside the mutable parts.
 expectTypeOf<SplitOnRestElement<[readonly string[], ...Array<readonly number[]>, {readonly id: string}]>>().toBe<[[readonly string[]], Array<readonly number[]>, [{readonly id: string}]]>();
 expectTypeOf<SplitOnRestElement<[readonly string[], ...Array<readonly number[]>, {readonly id: string}]>>().not.toBeAssignableTo<[[string[]], number[][], [{readonly id: string}]]>();
+
+// A tuple's metadata does not change the order of its fixed and rest positions.
+expectTypeOf<SplitOnRestElement<Tagged<readonly [...flags: boolean[], name: 'name', assertion: 2], 'Row'>>>()
+	.toBe<readonly [[], boolean[], ['name', 2]]>();
+expectTypeOf<SplitOnRestElement<readonly [name: 'name', ...flags: boolean[], assertion: 2] & {label: string}>>()
+	.toBe<readonly [['name'], boolean[], [2]]>();
+
+// The fixed array's declared positions do not become an unknown-length rest element.
+expectTypeOf<SplitOnRestElement<FixedLengthArray<'field', 3>>>().toBe<readonly [['field', 'field', 'field'], [], []]>();
+expectTypeOf<SplitOnRestElement<FixedLengthArray<'field', 0 | 2>>>().toBe<readonly [[], [], []] | readonly [['field', 'field'], [], []]>();
+
+function _readFixedPrefix<Value>(value: SplitOnRestElement<FixedLengthArray<Value, 2>>[0]): [Value, Value] {
+	return value;
+}
