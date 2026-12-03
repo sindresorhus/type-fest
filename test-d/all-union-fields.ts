@@ -209,8 +209,8 @@ expectTypeOf<AllUnionFields<{a: string; b: number} | {}>>().toBe<{a?: string; b?
 expectTypeOf<AllUnionFields<{a: string} | {a: never}>>().toBe<{a: string}>();
 expectTypeOf<AllUnionFields<{a: string} | {a: unknown}>>().toBe<{a: unknown}>();
 
-// Index signature member
-expectTypeOf<AllUnionFields<Record<string, number> | {a: string}>>().toBe<Simplify<{a: string | number} & {[key: string]: number | undefined}>>();
+// An index signature supplies a value type without requiring the named field.
+expectTypeOf<AllUnionFields<Record<string, number> | {a: string}>>().toBe<Simplify<{a?: string | number} & {[key: string]: number | undefined}>>();
 
 // Merge the values of an object with `ValueOf`
 type Retry = () => void;
@@ -391,13 +391,13 @@ expectTypeOf<{kind: 'text'; id: boolean}>().not.toBeAssignableTo<typeof collecte
 
 // A numeric template index signature covers a numeric key of another member, like a `number` index signature does.
 type TemplateIndexedFields = AllUnionFields<{[key: `${number}`]: string; label: true} | {0: number}>;
-expectTypeOf<TemplateIndexedFields[0]>().toBe<string | number>();
-expectTypeOf<{label: true}>().not.toBeAssignableTo<TemplateIndexedFields>();
+expectTypeOf<TemplateIndexedFields[0]>().toBe<string | number | undefined>();
+expectTypeOf<{label: true}>().toBeAssignableTo<TemplateIndexedFields>();
 
 // A `number` index signature covers the canonical string spelling of a numeric key of another member.
 type NumberIndexedFields = AllUnionFields<{[key: number]: string; label: true} | {'0': number}>;
-expectTypeOf<NumberIndexedFields[0]>().toBe<string | number>();
-expectTypeOf<{label: true}>().not.toBeAssignableTo<NumberIndexedFields>();
+expectTypeOf<NumberIndexedFields[0]>().toBe<string | number | undefined>();
+expectTypeOf<{label: true}>().toBeAssignableTo<NumberIndexedFields>();
 expectTypeOf<{0: 'zero'}>().toBeAssignableTo<NumberIndexedFields>();
 
 // Separate index domains keep their own values in the non-shared fields.
@@ -436,9 +436,9 @@ mixedReadonlyIndexFields[indexedSymbol] = true;
 // Declared fields retain their narrower values alongside an optional index signature.
 type ReadonlyNamedIndexFields = AllUnionFields<{readonly [key: number]: string; readonly label: 'indexed'} | {0: number; label: 'named'}>;
 expectTypeOf<ReadonlyNamedIndexFields[number]>().toBe<string | undefined>();
-expectTypeOf<ReadonlyNamedIndexFields[0]>().toBe<string | number>();
+expectTypeOf<ReadonlyNamedIndexFields[0]>().toBe<string | number | undefined>();
 expectTypeOf<ReadonlyNamedIndexFields['label']>().toBe<'indexed' | 'named'>();
-expectTypeOf<{label: 'indexed'}>().not.toBeAssignableTo<ReadonlyNamedIndexFields>();
+expectTypeOf<{label: 'indexed'}>().toBeAssignableTo<ReadonlyNamedIndexFields>();
 declare const readonlyNamedIndexFields: ReadonlyNamedIndexFields;
 // @ts-expect-error A readonly index contributor keeps the shared numeric field readonly.
 readonlyNamedIndexFields[0] = 'changed';
@@ -490,3 +490,24 @@ type ReadonlyTitleFields = AllUnionFields<{title: 'alpha'} | {readonly [key: str
 declare const readonlyTitleFields: ReadonlyTitleFields;
 // @ts-expect-error The readonly index is the contributor in a different member.
 readonlyTitleFields.title = 'alpha';
+
+// A wide string signature must not hide either spelling or the readonly contributor.
+type IndexedNumericAliases = {readonly '0': 'readonly'} | {0: 'writable'} | {[key: string]: 'fallback'} | {other: true};
+declare const mergedNumericAliases: AllUnionFields<IndexedNumericAliases>;
+expectTypeOf(mergedNumericAliases[0]).toBe<'readonly' | 'writable' | 'fallback' | undefined>();
+// @ts-expect-error The same declared key is readonly in one member.
+mergedNumericAliases[0] = 'fallback';
+
+type MappedIndexNumericAliases = Record<string, 'fallback'> | {readonly '0': 'readonly'} | {0: 'writable'} | {other: true};
+expectTypeOf<AllUnionFields<MappedIndexNumericAliases>[0]>().toBe<'readonly' | 'writable' | 'fallback' | undefined>();
+
+// A named property covered by a shared index signature is optional if one member does not declare it.
+type SharedIndexWithNamedField = AllUnionFields<{[key: string]: string | boolean; readonly mode: 'left'} | {[key: string]: number}>;
+expectTypeOf<{}>().toBeAssignableTo<SharedIndexWithNamedField>();
+expectTypeOf<SharedIndexWithNamedField['mode']>().toBe<'left' | number | undefined>();
+
+type SharedIndexWithNumericAliases = AllUnionFields<{readonly '0': 'readonly'} | {0: 'writable'} | {[key: string]: 'fallback'}>;
+expectTypeOf<{}>().toBeAssignableTo<SharedIndexWithNumericAliases>();
+expectTypeOf<SharedIndexWithNumericAliases[0]>().toBe<'readonly' | 'writable' | 'fallback' | undefined>();
+
+expectTypeOf<Record<string, number>>().toBeAssignableTo<AllUnionFields<Record<string, number> | {mode: 1}>>();

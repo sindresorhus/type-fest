@@ -1,3 +1,5 @@
+import type {IsIndexSignatureKey} from './internal/index-signature.d.ts';
+import type {MatchingKeyOf} from './internal/keys.d.ts';
 import type {UnknownCollection} from './unknown-collection.d.ts';
 import type {OmitIndexSignature} from './omit-index-signature.d.ts';
 import type {PickIndexSignature} from './pick-index-signature.d.ts';
@@ -95,25 +97,22 @@ Note: If one union member has a string enum key and another member has a plain s
 */
 export type AllUnionFields<Union> =
 	Extract<Union, NonRecursiveType | UnknownCollection> extends infer SkippedMembers
-		? NormalizeNumericKeys<Exclude<Union, SkippedMembers>> extends infer RelevantMembers
-			? // eslint-disable-line @stylistic/operator-linebreak
-			| SkippedMembers
-			| IncludeObjectFields<RelevantMembers>
-			: never
+		? SkippedMembers | IncludeObjectFields<Exclude<Union, SkippedMembers>>
 		: never;
 
 // Shared fields already carry the combined modifiers. Only fields that some members lack need another pass.
 type IncludeObjectFields<
-	Union,
+	OriginalUnion,
+	Union = NormalizeNumericKeys<OriginalUnion>,
 	Keys = KeysOfUnion<Union>,
 	IndexKeys = KeysOfUnion<PickIndexSignature<Union>>,
 	ReadonlyKeys = ReadonlyKeysOf<Extract<Union, object>>,
 > =
 	[Keys, IndexKeys] extends [keyof Union, never]
-		? SharedUnionFields<Union>
+		? SharedUnionFields<OriginalUnion>
 		: SimplifyObject<
 			// Include fields that are common in all union members.
-			SharedUnionFields<Union>
+			SharedUnionFields<OriginalUnion>
 			// Include readonly fields present in any union member.
 			& {readonly [Key in ReadonlyKeys & PropertyKey]?: FieldValue<Union, Key>}
 			// Include remaining fields that are neither common nor readonly.
@@ -130,20 +129,30 @@ type NonSharedDeclaredFields<Union, Keys extends PropertyKey = Exclude<KeysOfUni
 
 // Read the actual modifier of each contributor before an index signature can absorb a named key.
 type ReadonlyFieldInUnion<Union, Key extends PropertyKey> = Union extends unknown
-	? Key extends keyof Union ? IsReadonlyProperty<Union, Key> : false
+	? IsReadonlyAtKey<Union, FieldKey<Union, Key>>
 	: never;
+
+type IsReadonlyAtKey<Type, Key extends keyof Type> = Key extends unknown ? IsReadonlyProperty<Type, Key> : never;
 
 // Read declared values so an optional contributor does not make an explicit `undefined` valid by itself.
 type DeclaredFieldValue<Union, Key extends PropertyKey> = Union extends unknown
-	? Key extends keyof Union ? Required<Union>[Key] : never
+	? ReadField<Required<Union>, FieldKey<Union, Key>>
 	: never;
 
 /**
 Get the values of the members that have the given key. Unlike `ValueOf`, a broad key, like `string`, reads only the members whose index signatures cover it and not the named properties it covers, so each index signature of the result keeps the values of its own index domain.
 */
-type FieldValue<Union, Key extends PropertyKey> =
-	Union extends unknown
-		? Key extends keyof Union ? Union[Key] : never
+type FieldValue<Union, Key extends PropertyKey> = Union extends unknown
+	? ReadField<Union, FieldKey<Union, Key>>
+	: never;
+
+type ReadField<Type, Key extends keyof Type> = Key extends unknown ? Type[Key] : never;
+
+// A named numeric key can also read a contributor through its other spelling. Broad domains keep their own index values.
+type FieldKey<Type, Key extends PropertyKey> = Key extends keyof Type
+	? Key
+	: Key extends number | `${number}`
+		? IsIndexSignatureKey<Key> extends true ? never : MatchingKeyOf<Type, Key>
 		: never;
 
 export {};

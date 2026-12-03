@@ -188,12 +188,30 @@ expectTypeOf<SharedUnionFields<{0: 'left'; extra: 1} | {'0': 'right'; other: 2}>
 expectTypeOf<SharedUnionFields<{readonly 0?: 'left' | undefined} | {'0': 'right'}>>().toBe<{readonly 0?: 'left' | 'right' | undefined}>();
 expectTypeOf<SharedUnionFields<{0: 'left'} | {'00': 'right'}>>().toBe<{}>();
 
-// A named property stays precise when another member supplies it through a shared index signature.
+// An index signature supplies a value type without guaranteeing that the property exists.
 type IndexedWithNarrowMode = SharedUnionFields<
 	{[key: string]: string | boolean; readonly mode: 'left'} | {[key: string]: number}
 >;
-expectTypeOf<IndexedWithNarrowMode['mode']>().toBe<'left' | number>();
+expectTypeOf<{}>().toBeAssignableTo<IndexedWithNarrowMode>();
+expectTypeOf<IndexedWithNarrowMode['mode']>().toBe<'left' | number | undefined>();
+expectTypeOf<{mode: undefined}>().not.toBeAssignableTo<IndexedWithNarrowMode>();
 expectTypeOf<IndexedWithNarrowMode['other']>().toBe<string | number | boolean>();
 declare const indexedWithNarrowMode: IndexedWithNarrowMode;
 // @ts-expect-error The named property is readonly in one member.
 indexedWithNarrowMode.mode = 'left';
+
+type IndexedWithOptionalPosition = SharedUnionFields<{[key: number]: string | undefined; 0: 'first' | undefined} | {[key: number]: number}>;
+expectTypeOf<{}>().toBeAssignableTo<IndexedWithOptionalPosition>();
+expectTypeOf<{0: undefined}>().toBeAssignableTo<IndexedWithOptionalPosition>();
+expectTypeOf<Required<IndexedWithOptionalPosition>[0]>().toBe<'first' | number | undefined>();
+
+// Normalizing a shared numeric template index keeps covered positions optional.
+type SharedNumericPattern = SharedUnionFields<{[key: `${number}`]: string; 0: 'first'} | {[key: `${number}`]: number}>;
+expectTypeOf<{}>().toBeAssignableTo<SharedNumericPattern>();
+expectTypeOf<SharedNumericPattern[0]>().toBe<string | number | undefined>();
+
+// A wide string index cannot obscure the canonical spelling of a shared numeric field.
+type IndexedNumericField = {readonly '0': 'readonly'} | {0: 'writable'} | {[key: string]: 'fallback'};
+expectTypeOf<SharedUnionFields<IndexedNumericField>>().toBe<{readonly 0?: 'readonly' | 'writable' | 'fallback'}>();
+
+expectTypeOf<Record<string, number>>().toBeAssignableTo<SharedUnionFields<Record<string, number> | {mode: 1}>>();

@@ -209,6 +209,8 @@ Click the type names for complete docs.
 - [`OptionalPaths`](source/optional-paths.d.ts) - Get a union of all paths to optional properties in the given object.
 - [`ParsePath`](source/parse-path.d.ts) - Convert a property path into a tuple of keys, with numeric indices.
 - [`SharedUnionFields`](source/shared-union-fields.d.ts) - Create a type with shared fields from a union of object types.
+
+  A field covered by an index signature is optional if only some union members declare it.
 - [`SharedUnionFieldsDeep`](source/shared-union-fields-deep.d.ts) - Create a type with shared fields from a union of object types, deeply traversing nested structures.
 - [`AllUnionFields`](source/all-union-fields.d.ts) - Create a type with all fields from a union of object types.
 

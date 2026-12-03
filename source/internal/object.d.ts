@@ -10,7 +10,7 @@ import type {IsUnion} from '../is-union.d.ts';
 import type {StringToNumber} from '../string-to-number.d.ts';
 import type {OmitIndexSignature} from '../omit-index-signature.d.ts';
 import type {PickIndexSignature} from '../pick-index-signature.d.ts';
-import type {DefinedKeyFilter, OptionalKeyFilter} from './keys.d.ts';
+import type {DefinedKeyFilter, OptionalKeyFilter, WithKeyAliases} from './keys.d.ts';
 import type {KeyToString, ObjectSubPaths} from './string.d.ts';
 
 /**
@@ -213,16 +213,33 @@ type MatchDeepSubPaths<KeyPaths, Key, BaseType> = KeyPaths extends `${infer Prop
 	: never;
 
 /**
-Builds the non-distributive view of fields shared by all union members, preserving declared properties beside shared index signatures.
+Builds the non-distributive view of fields shared by all union members. When an index signature supplies a named field without declaring it, the field stays optional.
 */
-export type SharedFieldShape<OriginalUnion, Union = NormalizeNumericKeys<OriginalUnion>> = [keyof PickIndexSignature<Union>] extends [never]
+export type SharedFieldShape<OriginalUnion, Union = NormalizeNumericKeys<OriginalUnion>> = [KeysOfUnion<PickIndexSignature<OriginalUnion>>] extends [never]
 	? Pick<Union, keyof Union>
-	: Pick<Union, keyof Union> & Pick<Union, KeysOfUnion<OmitIndexSignature<Union>> & keyof Union>;
+	: SharedIndexedFieldShape<OriginalUnion, Union, KeysOfUnion<OmitIndexSignature<Union>> & keyof Union>;
+
+type SharedIndexedFieldShape<
+	OriginalUnion,
+	Union,
+	RevealedKeys extends keyof Union,
+	// Check original declarations because normalizing a numeric template index can synthesize a named position.
+	OptionalKeys extends keyof Union = Exclude<RevealedKeys, keyof WithKeyAliases<OmitIndexSignature<OriginalUnion>>>,
+> =
+	// An index signature can supply a value for a named field without guaranteeing its presence.
+	Pick<Union, Exclude<keyof Union, OptionalKeys>>
+	& Pick<Union, Exclude<RevealedKeys, OptionalKeys>>
+	& Partial<Pick<Union, OptionalKeys>>;
 
 /**
 Use an existing numeric key for its exact canonical string spelling, so merging cannot drop duplicate aliases. Leave other unions as is to preserve index signatures.
 */
-export type NormalizeNumericKeys<Union, AllKeys extends PropertyKey = KeysOfUnion<Union>> =
+export type NormalizeNumericKeys<
+	Union,
+	Keys extends PropertyKey = KeysOfUnion<Union>,
+	// Look at the declared keys when a broad string index can hide a literal alias.
+	AllKeys extends PropertyKey = string extends Keys ? KeysOfUnion<OmitIndexSignature<Union>> : Keys,
+> =
 	IsNumericLiteral<ExistingNumericKey<AllKeys, AllKeys>> extends true
 		? Union extends unknown
 			? {[Key in keyof Union as

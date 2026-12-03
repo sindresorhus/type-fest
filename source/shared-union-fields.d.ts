@@ -8,6 +8,8 @@ import type {AllUnionFields} from './all-union-fields.d.ts'; // For `@link`
 /**
 Create a type with shared fields from a union of object types.
 
+A field covered by an index signature is optional if only some union members declare it.
+
 Use-cases:
 - You want a safe object type where each key exists in the union object.
 - You want to focus on the common fields of the union type and don't want to have to care about the other fields.
