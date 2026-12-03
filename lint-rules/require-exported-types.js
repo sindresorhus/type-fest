@@ -1,4 +1,5 @@
 import ts from 'typescript';
+import {getModuleExports} from './module-exports.js';
 import {getProjectIndexPath} from './project-index-path.js';
 
 // TypeScript replaces the Program when files change, so cached symbols stay within their project snapshot.
@@ -60,9 +61,7 @@ export const requireExportedTypesRule = /** @type {const} */ ({
 		const {program} = parserServices;
 		const checker = program.getTypeChecker();
 		// Several export names can refer to the same symbol. Distinct symbols may share a declaration name.
-		const getExportedSymbols = module => new Set(checker.getExportsOfModule(module).map(symbol =>
-			symbol.flags === ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol,
-		));
+		const getExportedSymbols = sourceFile => new Set(getModuleExports(checker, sourceFile).map(([, symbol]) => symbol));
 
 		const indexPath = getProjectIndexPath(filename, options.indexFile);
 
@@ -76,9 +75,7 @@ export const requireExportedTypesRule = /** @type {const} */ ({
 		let indexExports = indexExportsByPath.get(indexPath);
 		if (!indexExports) {
 			// Get the source file for index.d.ts
-			const indexSourceFile = program.getSourceFile(indexPath);
-			const indexSymbol = indexSourceFile && checker.getSymbolAtLocation(indexSourceFile);
-			indexExports = indexSymbol ? getExportedSymbols(indexSymbol) : new Set();
+			indexExports = getExportedSymbols(program.getSourceFile(indexPath));
 			indexExportsByPath.set(indexPath, indexExports);
 		}
 
@@ -110,12 +107,7 @@ export const requireExportedTypesRule = /** @type {const} */ ({
 			// Handle type aliases and interfaces from the module's exports, including separate export lists.
 			'Program:exit'(node) {
 				const sourceFile = parserServices.esTreeNodeToTSNodeMap.get(node);
-				const sourceSymbol = checker.getSymbolAtLocation(sourceFile);
-				if (!sourceSymbol) {
-					return;
-				}
-
-				for (const symbol of getExportedSymbols(sourceSymbol)) {
+				for (const symbol of getExportedSymbols(sourceFile)) {
 					checkExportedSymbol(symbol, sourceFile);
 				}
 			},

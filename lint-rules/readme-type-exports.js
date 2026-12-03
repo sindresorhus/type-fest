@@ -2,6 +2,7 @@
 /// <reference types="node" />
 import fs from 'node:fs';
 import ts from 'typescript';
+import {getModuleExports} from './module-exports.js';
 
 /**
 @type {WeakMap<import('@eslint/markdown').MarkdownSourceCode, ts.Program>}
@@ -37,14 +38,10 @@ export function getReadmeTypeExports(sourceCode, indexPath, filePath = indexPath
 
 	const checker = program.getTypeChecker();
 	const sourceFile = program.getSourceFile(filePath);
-	const moduleSymbol = sourceFile && checker.getSymbolAtLocation(sourceFile);
-	if (moduleSymbol) {
-		for (const symbol of checker.getExportsOfModule(moduleSymbol)) {
-			const resolvedSymbol = symbol.flags === ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol;
-			const declaration = resolvedSymbol.declarations?.find(node => ts.isTypeAliasDeclaration(node) || ts.isInterfaceDeclaration(node));
-			if (declaration && !program.isSourceFileFromExternalLibrary(declaration.getSourceFile())) {
-				declarations.set(symbol.name, declaration);
-			}
+	for (const [symbol, resolvedSymbol] of getModuleExports(checker, sourceFile)) {
+		const declaration = resolvedSymbol.declarations?.find(node => ts.isTypeAliasDeclaration(node) || ts.isInterfaceDeclaration(node));
+		if (declaration && !program.isSourceFileFromExternalLibrary(declaration.getSourceFile())) {
+			declarations.set(symbol.name, declaration);
 		}
 	}
 
