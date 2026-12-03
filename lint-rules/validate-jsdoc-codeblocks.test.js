@@ -2758,3 +2758,21 @@ test('malformed twoslash expectations preserve explanations and compiler directi
 	assert.deepEqual(results.map(({repeated}) => repeated.output), results.map(({result}) => result.output));
 	assert.ok(results.every(({repeated}) => !repeated.fixed));
 });
+
+test('equivalent example options keep the defaults while changed options are isolated', () => {
+	const linter = new Linter();
+	const configuration = [{
+		files: ['**/*.ts'],
+		languageOptions: {parser: tsParser},
+		plugins: {test: {rules: {validate: validateJSDocCodeblocksRule}}},
+		rules: {'test/validate': 'error'},
+	}];
+	const partialReturn = 'function read(ok: boolean) { if (ok) { return 1; } }';
+	const code = exportType(jsdoc(
+		fence(`// @noImplicitReturns: false\n${partialReturn}`),
+		fence(`// @noImplicitReturns: true\n${partialReturn}`),
+		fence('// @exactOptionalPropertyTypes: true\nconst options: {name?: string} = {name: undefined};'),
+	));
+	const messages = linter.verify(code, configuration, {filename: 'equivalent-example-options.ts'});
+	assert.deepEqual(messages.map(({messageId, line}) => [messageId, line]), [['invalidCodeblock', 8], ['invalidCodeblock', 12]]);
+});

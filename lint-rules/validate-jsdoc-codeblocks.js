@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import {isDeepStrictEqual} from 'node:util';
 import ts from 'typescript';
 import {createFSBackedSystem, createVirtualTypeScriptEnvironment} from '@typescript/vfs';
 import {getTypeScriptCodeblocks} from './codeblocks.js';
@@ -273,11 +274,12 @@ function getExampleEnvironment(code, sourceFiles, environment) {
 	const overrides = parseCompilerOptions(code);
 	if (Object.keys(overrides).length > 0) {
 		const {options, errors} = ts.convertCompilerOptionsFromJson(overrides, rootDir);
+		const resolvedOptions = {...compilerOptions, ...options};
 
-		if (errors.length === 0) {
+		if (errors.length === 0 && !isDeepStrictEqual(compilerOptions, resolvedOptions)) {
 			try {
-				// Create a new environment with overridden options and its own file snapshot.
-				return createExampleEnvironment(code, sourceFiles, {...compilerOptions, ...options});
+				// Only changed options need a new environment with its own file snapshot.
+				return createExampleEnvironment(code, sourceFiles, resolvedOptions);
 			} catch {
 				// Invalid option combinations use the default environment, like invalid option values.
 			}
