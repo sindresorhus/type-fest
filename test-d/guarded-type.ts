@@ -233,3 +233,8 @@ expectTypeOf(useText).returns.toBe<string>();
 declare const values: Array<string | number>;
 const strings = values.filter(isString);
 expectTypeOf(strings).toBe<string[]>();
+
+// A predicate still narrows its first parameter when later parameters reject arbitrary arguments.
+expectTypeOf<GuardedType<(value: string | number, context: never) => value is string>>().toBe<string>();
+expectTypeOf<GuardedType<(value: unknown, ...extra: readonly never[]) => value is number>>().toBe<number>();
+expectTypeOf<GuardedType<(value: unknown, ...extra: readonly string[]) => value is number>>().toBe<number>();

@@ -54,7 +54,7 @@ Note: The narrowed type of an overloaded function is inferred from the last sign
 @category Function
 */
 // `any` instead of `unknown` because a guard with a narrower parameter is not assignable to `(value: unknown) => ...` under `strictFunctionTypes`.
-// The rest parameter is needed because a guard that takes more parameters, like `(value: unknown, key: string) => ...`, is not assignable to a signature that takes only one.
-export type GuardedType<FunctionType> = FunctionType extends (value: any, ...arguments_: any[]) => value is infer Guarded ? Guarded : never;
+// A rest parameter accepts guards with additional parameters. `never[]` lets their parameters keep narrower types, including `never` itself.
+export type GuardedType<FunctionType> = FunctionType extends (value: any, ...arguments_: never[]) => value is infer Guarded ? Guarded : never;
 
 export {};
