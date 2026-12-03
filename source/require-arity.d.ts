@@ -1,3 +1,4 @@
+import type {IsNever} from './is-never.d.ts';
 import type {IsAny} from './is-any.d.ts';
 import type {ExcludeRestElement} from './exclude-rest-element.d.ts';
 import type {TupleOf} from './tuple-of.d.ts';
@@ -15,7 +16,7 @@ Use-cases:
 
 The result is the given function if it has at least `Count` (default: `1`) required parameters, and `never` if not. It must wrap a type parameter that is inferred from the argument and whose constraint has at least `Count` required parameters, like `callback: RequireArity<Callback>`, because a plain function type cannot reject a function with fewer parameters. With a weaker constraint, an inline callback gets no parameter types and is rejected.
 
-Optional parameters and rest parameters with an array type are not counted. A parameter with a default value is optional, so it is not counted either, unless a required parameter comes after it.
+Optional parameters and rest parameters with an array type are not counted. A rest parameter of type `never` has no parameter list and gives `never`. A parameter with a default value is optional, so it is not counted either, unless a required parameter comes after it.
 
 @example
 ```
@@ -62,11 +63,16 @@ Note:
 export type RequireArity<Function_ extends AnyFunction, Count extends number = 1> =
 	IsAny<Function_> extends true
 		? Function_
-		: FunctionParameters<Function_> extends readonly [...TupleOf<Count>, ...unknown[]]
-			? Function_
-			// Required tuple parameters after a rest element do not match a required prefix, but still contribute to the arity.
-			: ExcludeRestElement<FunctionParameters<Function_>> extends readonly [...TupleOf<Count>, ...unknown[]]
+		: true extends MissingParameterList<Function_>
+			? never
+			: FunctionParameters<Function_> extends readonly [...TupleOf<Count>, ...unknown[]]
 				? Function_
-				: never;
+				// Required tuple parameters after a rest element do not match a required prefix, but still contribute to the arity.
+				: ExcludeRestElement<FunctionParameters<Function_>> extends readonly [...TupleOf<Count>, ...unknown[]]
+					? Function_
+					: never;
+
+// Keep a missing list visible even when another member of the union has parameters.
+type MissingParameterList<Function_ extends AnyFunction> = Function_ extends unknown ? IsNever<FunctionParameters<Function_>> : never;
 
 export {};

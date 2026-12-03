@@ -312,3 +312,14 @@ expectTypeOf<RequireArity<OrdinaryTrailingVoid>>().toBe<OrdinaryTrailingVoid>();
 expectTypeOf<RequireArity<OrdinaryTrailingVoid, 2>>().toBe<never>();
 expectTypeOf<RequireArity<OrdinaryTrailingVoid | VoidAfterRest>>().toBe<OrdinaryTrailingVoid | VoidAfterRest>();
 expectTypeOf<RequireArity<OrdinaryTrailingVoid | RequiredParametersAroundRest, 2>>().toBe<never>();
+
+// A `never` rest type has no parameter list. A declared `never` parameter still counts.
+expectTypeOf<RequireArity<(...arguments_: never) => void, 2>>().toBe<never>();
+expectTypeOf<RequireArity<(value: never) => void>>().toBe<(value: never) => void>();
+expectTypeOf<RequireArity<(...arguments_: readonly never[]) => void, 0>>().toBe<(...arguments_: readonly never[]) => void>();
+
+// An impossible signature remains invalid when another union member supplies a parameter list.
+type NoParameterList = (...arguments_: never) => 0;
+type UnaryHandler = (value: string) => 1;
+expectTypeOf<RequireArity<NoParameterList | UnaryHandler>>().toBe<never>();
+expectTypeOf<RequireArity<NoParameterList | UnaryHandler, 0>>().toBe<never>();
