@@ -1,5 +1,5 @@
 import type {ArrayChunk} from './array-chunk.d.ts';
-import type {UnwrapBrandedPrimitive} from './unwrap-branded-primitive.d.ts';
+import type {_UnwrapIfBranded} from './unwrap-branded-primitive.d.ts';
 import type {ArrayWithoutMetadata, SplitLeadingRequiredChunks} from './internal/array.d.ts';
 import type {NonNegativeIntegerSum} from './internal/numeric.d.ts';
 import type {JoinableItem} from './internal/string.d.ts';
@@ -8,7 +8,7 @@ import type {TupleOf} from './tuple-of.d.ts';
 
 // `null` and `undefined` are treated uniquely in the built-in join method, in a way that differs from the default `toString` that would result in the type `${undefined}`. That's why we need to handle it specifically with this helper.
 // @see https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/join#description
-type JoinPart<Value extends JoinableItem> = Value extends undefined | null ? '' : Value extends object ? UnwrapBrandedPrimitive<Value> : Value;
+type JoinPart<Value extends JoinableItem> = Value extends undefined | null ? '' : _UnwrapIfBranded<Value>;
 
 /**
 Join an array of strings and/or numbers using the given string as a delimiter.
@@ -66,7 +66,7 @@ export type Join<
 	Delimiter extends string,
 > = Delimiter extends unknown
 	// Select one delimiter for the whole recursion, so a union cannot mix separators in the result.
-	? (Delimiter extends object ? UnwrapBrandedPrimitive<Delimiter> : Delimiter) extends infer Separator extends string
+	? _UnwrapIfBranded<Delimiter> extends infer Separator extends string
 		? Items extends unknown
 			// Infer the positions from the array itself so a tuple tag cannot widen them.
 			? ArrayWithoutMetadata<Items> extends infer Parts extends readonly JoinableItem[]

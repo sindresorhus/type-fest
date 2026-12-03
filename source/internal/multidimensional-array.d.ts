@@ -1,4 +1,4 @@
-import type {UnwrapBrandedPrimitive} from '../unwrap-branded-primitive.d.ts';
+import type {_UnwrapIfBranded} from '../unwrap-branded-primitive.d.ts';
 
 // Two plain recursive aliases, not one conditional alias, so that hovers show the alias name instead of an expansion of many levels.
 type RecursiveArray<Element> = Array<Element | RecursiveArray<Element>>;
@@ -9,7 +9,7 @@ Builds a multidimensional array with the same access at every level.
 */
 export type BuildMultidimensionalArray<Element, Dimensions extends number, IsReadonly extends boolean> =
 	Dimensions extends unknown // For distributing `Dimensions` before a wide branded number can erase a zero-dimension alternative.
-		? BuildLayers<Element, Dimensions extends object ? UnwrapBrandedPrimitive<Dimensions> : Dimensions, IsReadonly>
+		? BuildLayers<Element, _UnwrapIfBranded<Dimensions>, IsReadonly>
 		: never;
 
 // Classify the primitive dimension once so a branded runtime number keeps every nesting depth.

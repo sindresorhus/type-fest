@@ -1,7 +1,7 @@
 import type {IsAny} from '../is-any.d.ts';
 import type {IsNever} from '../is-never.d.ts';
 import type {CollapseLiterals} from '../collapse-literals.d.ts';
-import type {UnwrapBrandedPrimitive} from '../unwrap-branded-primitive.d.ts';
+import type {_UnwrapIfBranded} from '../unwrap-branded-primitive.d.ts';
 
 /**
 Normalize the input of a literal predicate. A sentinel becomes `unknown`, which every literal predicate rejects.
@@ -12,6 +12,6 @@ export type LiteralPredicateInput<Value> = IsAny<Value> extends true
 	: IsNever<Value> extends true
 		? unknown
 		// Plain primitives need no brand normalization.
-		: CollapseLiterals<Value extends object ? UnwrapBrandedPrimitive<Value> : Value>;
+		: CollapseLiterals<_UnwrapIfBranded<Value>>;
 
 export {};

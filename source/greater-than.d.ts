@@ -2,7 +2,7 @@ import type {Not} from './not.d.ts';
 import type {PositiveNumericStringGt} from './internal/index.d.ts';
 import type {PositiveInfinity, NegativeInfinity, IsNegative, _Numeric} from './numeric.d.ts';
 import type {Absolute} from './absolute.d.ts';
-import type {UnwrapBrandedPrimitive} from './unwrap-branded-primitive.d.ts';
+import type {_UnwrapIfBranded} from './unwrap-branded-primitive.d.ts';
 import type {IsAny} from './is-any.d.ts';
 
 /**
@@ -77,7 +77,7 @@ export type _CompareNumeric<Left extends _Numeric, Right extends _Numeric, Inclu
 	IsAny<Left | Right> extends true
 		? [Left, Right] extends [never, unknown] | [unknown, never] ? false : boolean
 		: [Left, Right] extends [never, unknown] | [unknown, never] ? false
-			: CompareResolvedNumbers<Left extends object ? UnwrapBrandedPrimitive<Left> : Left, Right extends object ? UnwrapBrandedPrimitive<Right> : Right, Inclusive>;
+			: CompareResolvedNumbers<_UnwrapIfBranded<Left>, _UnwrapIfBranded<Right>, Inclusive>;
 
 // Inclusive ordering is the inverse of strict ordering with the operands reversed. The printed values also let equal `bigint` and `number` operands compare equal.
 type CompareResolvedNumbers<Left extends _Numeric, Right extends _Numeric, Inclusive extends boolean> = Inclusive extends true

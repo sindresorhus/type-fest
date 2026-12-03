@@ -1,5 +1,5 @@
 import type {ArrayWithoutMetadata, MaxLength, SplitOptionalTuple} from './internal/index.d.ts';
-import type {UnwrapBrandedPrimitive} from './unwrap-branded-primitive.d.ts';
+import type {_UnwrapIfBranded} from './unwrap-branded-primitive.d.ts';
 import type {IsReadonlyArray} from './is-readonly-array.d.ts';
 import type {IsEqual} from './is-equal.d.ts';
 import type {GreaterThanOrEqual} from './greater-than-or-equal.d.ts';
@@ -175,7 +175,7 @@ export type ArraySplice<
 	Start extends number,
 	DeleteCount extends number,
 	Items extends UnknownArray = [],
-> = ArraySpliceWithValues<T, Start extends object ? UnwrapBrandedPrimitive<Start> : Start, DeleteCount extends object ? UnwrapBrandedPrimitive<DeleteCount> : DeleteCount, Items>;
+> = ArraySpliceWithValues<T, _UnwrapIfBranded<Start>, _UnwrapIfBranded<DeleteCount>, Items>;
 
 // Strip numeric metadata before testing width, counting optional elements, or splitting the tuple.
 type ArraySpliceWithValues<T extends UnknownArray, Start extends number, DeleteCount extends number, Items extends UnknownArray> =

@@ -1,4 +1,4 @@
-import type {UnwrapBrandedPrimitive} from './unwrap-branded-primitive.d.ts';
+import type {_UnwrapIfBranded} from './unwrap-branded-primitive.d.ts';
 import type {Absolute} from './absolute.d.ts';
 import type {ArrayWithoutMetadata, DropLeadingElementsFromFixedArray} from './internal/array.d.ts';
 import type {IsNever} from './is-never.d.ts';
@@ -69,7 +69,7 @@ Note: A non-integer index is not supported, even though `Array#at()` truncates i
 @category Array
 */
 export type ArrayAt<TArray extends UnknownArray, Index extends number> =
-	ArrayAtImplementation<TArray, Index extends object ? UnwrapBrandedPrimitive<Index> : Index>;
+	ArrayAtImplementation<TArray, _UnwrapIfBranded<Index>>;
 
 // Normalize the index once before its printed value or tuple position is checked.
 type ArrayAtImplementation<TArray extends UnknownArray, Index extends number> = IfNotAnyOrNever<TArray, {

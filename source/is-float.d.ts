@@ -1,6 +1,6 @@
 import type {IsAny} from './is-any.d.ts';
 import type {IsNever} from './is-never.d.ts';
-import type {UnwrapBrandedPrimitive} from './unwrap-branded-primitive.d.ts';
+import type {_UnwrapIfBranded} from './unwrap-branded-primitive.d.ts';
 
 /**
 Returns a boolean for whether the given number is a float, like `1.5` or `-1.5`.
@@ -44,7 +44,7 @@ export type IsFloat<T> =
 		? boolean
 		: IsNever<T> extends true
 			? false
-			: _IsFloat<T extends object ? UnwrapBrandedPrimitive<T> : T>;
+			: _IsFloat<_UnwrapIfBranded<T>>;
 
 type _IsFloat<T> = T extends number
 	? `${T}` extends `${number}e+${number}`

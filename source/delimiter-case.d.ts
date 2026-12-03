@@ -1,5 +1,5 @@
 import type {AsciiPunctuationCharacter} from './ascii-punctuation-character.d.ts';
-import type {UnwrapBrandedPrimitive} from './unwrap-branded-primitive.d.ts';
+import type {_UnwrapIfBranded, UnwrapBrandedPrimitive} from './unwrap-branded-primitive.d.ts';
 import type {ApplyDefaultOptions} from './apply-default-options.d.ts';
 import type {IsStringLiteral} from './is-string-literal.d.ts';
 import type {Join} from './join.d.ts';
@@ -81,7 +81,7 @@ export type DelimiterCase<
 			? Value
 			: DelimiterCaseFromArray<
 				_Words<UnwrapBrandedPrimitive<Value>, ApplyDefaultOptions<WordsOptions, _DefaultDelimiterCaseOptions, Options>>,
-				Delimiter extends object ? UnwrapBrandedPrimitive<Delimiter> : Delimiter
+				_UnwrapIfBranded<Delimiter>
 			>
 		: never
 	: Value;

@@ -1,7 +1,7 @@
 import type {ArrayWithoutMetadata, MaxLength} from './internal/array.d.ts';
 import type {_SplitOnRestElement} from './split-on-rest-element.d.ts';
 import type {TupleOf} from './tuple-of.d.ts';
-import type {UnwrapBrandedPrimitive} from './unwrap-branded-primitive.d.ts';
+import type {_UnwrapIfBranded} from './unwrap-branded-primitive.d.ts';
 import type {IfNotAnyOrNever} from './internal/type.d.ts';
 import type {LessThan} from './less-than.d.ts';
 import type {Subtract} from './subtract.d.ts';
@@ -40,7 +40,7 @@ Note: An `object` or `{}` element is kept as one element even though it could be
 
 @category Array
 */
-export type ArrayFlat<Array_ extends UnknownArray, Depth extends number = 1> = ArrayFlatImplementation<Array_, Depth extends object ? UnwrapBrandedPrimitive<Depth> : Depth>;
+export type ArrayFlat<Array_ extends UnknownArray, Depth extends number = 1> = ArrayFlatImplementation<Array_, _UnwrapIfBranded<Depth>>;
 
 type ArrayFlatImplementation<Array_ extends UnknownArray, Depth extends number> = IfNotAnyOrNever<Array_, {
 	ifNot: Array_ extends unknown // For distributing `Array_`

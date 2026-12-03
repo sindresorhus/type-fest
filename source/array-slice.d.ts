@@ -6,7 +6,7 @@ import type {GreaterThan} from './greater-than.d.ts';
 import type {IsNegative, NegativeInfinity, PositiveInfinity} from './numeric.d.ts';
 import type {ArrayWithoutMetadata, DropLeadingElementsFromFixedArray, HasNoStaticElements, MaxLength, SplitOptionalTuple} from './internal/index.d.ts';
 import type {TupleMin} from './tuple-min.d.ts';
-import type {UnwrapBrandedPrimitive} from './unwrap-branded-primitive.d.ts';
+import type {_UnwrapIfBranded} from './unwrap-branded-primitive.d.ts';
 import type {IsReadonlyArray} from './is-readonly-array.d.ts';
 import type {Not} from './not.d.ts';
 import type {IsEqual} from './is-equal.d.ts';
@@ -73,7 +73,7 @@ export type ArraySlice<
 	Array_ extends readonly unknown[],
 	Start extends number = never,
 	End extends number = never,
-> = ArraySliceImplementation<Array_, Start extends object ? UnwrapBrandedPrimitive<Start> : Start, End extends object ? UnwrapBrandedPrimitive<End> : End>;
+> = ArraySliceImplementation<Array_, _UnwrapIfBranded<Start>, _UnwrapIfBranded<End>>;
 
 // Normalize offsets once so tuple counters compare their underlying numeric values.
 type ArraySliceImplementation<

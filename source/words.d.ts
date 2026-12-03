@@ -2,7 +2,7 @@ import type {AsciiPunctuationCharacter} from './ascii-punctuation-character.d.ts
 import type {WordSeparators} from './internal/index.d.ts';
 import type {DigitCharacter} from './characters.d.ts';
 import type {ApplyDefaultOptions} from './apply-default-options.d.ts';
-import type {UnwrapBrandedPrimitive} from './unwrap-branded-primitive.d.ts';
+import type {_UnwrapIfBranded} from './unwrap-branded-primitive.d.ts';
 import type {IsStringLiteral} from './is-string-literal.d.ts';
 
 type SkipEmptyWord<Word extends string> = Word extends '' ? [] : [Word];
@@ -99,7 +99,7 @@ type Words8 = Words<'hello::world'>;
 */
 export type Words<Sentence extends string, Options extends WordsOptions = {}> = Sentence extends unknown // For distributing `Sentence`
 	// A branded or tagged string can be a literal, so remove the brand once before classification and walking; an intersection with a non-empty object type does not match a template literal pattern.
-	? (Sentence extends object ? UnwrapBrandedPrimitive<Sentence> : Sentence) extends infer Input extends string
+	? _UnwrapIfBranded<Sentence> extends infer Input extends string
 		? IsStringLiteral<Input> extends true // A string type with an infinite set of possible values cannot be walked character by character, so only the element type survives.
 			// Option objects are not distributed, so for a union of option objects, an option that differs between the members reads as `boolean`, which is unsupported.
 			? _Words<Input, ApplyDefaultOptions<WordsOptions, _DefaultWordsOptions, Options>>
