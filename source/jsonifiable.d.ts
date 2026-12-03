@@ -1,3 +1,4 @@
+import type {FunctionValue} from './internal/function.d.ts';
 import type {IsEqual} from './is-equal.d.ts';
 import type {Jsonify} from './jsonify.d.ts'; // For `@link`
 import type {JsonPrimitive} from './json-value.d.ts';
@@ -148,7 +149,7 @@ type JsonifiableValueCheck<Value> =
 		// `JSON.stringify` calls `toJSON` on functions and arrays too, so this comes before both. An array whose `toJSON` result is not JSON-able falls through to the array branch, which checks only its elements, the same as `Jsonifiable`.
 		: Value extends {toJSON(...arguments_: any[]): Jsonifiable}
 			? Value
-			: Value extends Function
+			: Value extends FunctionValue
 				? never
 				: Value extends ReadonlyArray<infer Element>
 					? ReadonlyArray<JsonifiableValueCheck<Element>>

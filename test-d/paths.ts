@@ -1459,3 +1459,12 @@ type TaggedPathRows = {rows: Tagged<readonly [{id: 1}, 2], 'Rows'>};
 expectTypeOf<Paths<TaggedPathRows>>().toBe<'rows' | 'rows.0' | 'rows.0.id' | 'rows.1'>();
 expectTypeOf<Paths<TaggedPathRows, {bracketNotation: true; leavesOnly: true}>>().toBe<'rows[0].id' | 'rows[1]'>();
 expectTypeOf<Paths<{rows: Tagged<readonly [1?], 'Rows'>}, {requiredOnly: true; leavesOnly: true}>>().toBe<'rows'>();
+
+// A callable can shadow a Function member and still be a leaf.
+type FormatHandler = {
+	(input: number): string;
+	readonly toString: 'formatter';
+	metadata?: {id: 1};
+};
+expectTypeOf<Paths<{handler: FormatHandler; enabled: boolean}>>().toBe<'handler' | 'enabled'>();
+expectTypeOf<Paths<{handler: FormatHandler}, {leavesOnly: true}>>().toBe<'handler'>();

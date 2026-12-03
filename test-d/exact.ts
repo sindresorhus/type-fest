@@ -1254,3 +1254,22 @@ expectTypeOf<{entry: {name: 'Ada'; extra: true}}>().not.toBeAssignableTo<Exact<P
 type ReverseAliasParameter = {readonly '0'?: {name: string}};
 expectTypeOf<{0?: {name: 'Ada'}}>().toBeAssignableTo<Exact<ReverseAliasParameter, {0?: {name: 'Ada'}}>>();
 expectTypeOf<{0?: {name: 'Ada'; extra: true}}>().not.toBeAssignableTo<Exact<ReverseAliasParameter, {0?: {name: 'Ada'; extra: true}}>>();
+
+// A function signature stays a function even when an own member shadows Function.
+type ExactCallback = {
+	(input: number): string;
+	readonly toString: 'callback';
+};
+type ExactConstructor = {
+	new (): {active: true};
+	readonly toString: 'constructor';
+};
+expectTypeOf<Exact<ExactCallback, ExactCallback & {metadata: true}>>().toBe<ExactCallback>();
+expectTypeOf<Exact<ExactConstructor, ExactConstructor & {metadata: true}>>().toBe<ExactConstructor>();
+declare function acceptCallback<Input extends Exact<{readonly callback: ExactCallback}, Input>>(input: Input): Input;
+declare const callbackMetadata: ExactCallback & {readonly metadata: true};
+expectTypeOf(acceptCallback({callback: callbackMetadata}).callback).toBe<typeof callbackMetadata>();
+
+// A record-only parameter still rejects extra properties on an input with its own call signature.
+type CallbackRecordInput = (ExactCallback & {name: 'callback'; metadata: true}) | {name: 'plain'};
+expectTypeOf<CallbackRecordInput>().not.toBeAssignableTo<Exact<{name: string}, CallbackRecordInput>>();

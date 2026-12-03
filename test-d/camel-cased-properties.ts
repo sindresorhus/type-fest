@@ -11,6 +11,10 @@ expectTypeOf(bar).toBe<Array<{helloWorld: string}>>();
 declare const fooBar: CamelCasedProperties<() => {a: string}>;
 expectTypeOf(fooBar).toBe<() => {a: string}>();
 
+// A function signature passes through even when an own member shadows `Function`.
+type ShadowingCallback = {(): void; apply: number};
+expectTypeOf<CamelCasedProperties<ShadowingCallback>>().toBe<ShadowingCallback>();
+
 // `null` and `undefined` pass through.
 expectTypeOf<CamelCasedProperties<null>>().toBe<null>();
 expectTypeOf<CamelCasedProperties<undefined>>().toBe<undefined>();

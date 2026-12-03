@@ -1,4 +1,5 @@
 import type {IsArrayOfUnknownLength, NonRecursiveLeaf} from './internal/index.d.ts';
+import type {FunctionValue} from './internal/function.d.ts';
 import type {ApplyDefaultOptions} from './apply-default-options.d.ts';
 import type {IsNever} from './is-never.d.ts';
 import type {PartialDeep} from './partial-deep.d.ts'; // For `@link`
@@ -116,7 +117,7 @@ type _UndefinableDeep<Type, Keep> = unknown extends Type
 		: Type extends Keep
 			? Type
 			// Functions are leaves, unlike in `PartialDeep` and `ReadonlyDeep`: a function is a value that is cleared as a whole, and rebuilding it to reach its properties would lose generic signatures.
-			: Type extends NonRecursiveLeaf | Function
+			: Type extends NonRecursiveLeaf | FunctionValue
 				? Type | undefined
 				: Type extends Map<infer KeyType, infer ValueType>
 					? Map<_UndefinableDeep<KeyType, Keep>, _UndefinableDeep<ValueType, Keep>>

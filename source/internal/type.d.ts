@@ -7,6 +7,7 @@ import type {UnknownArray} from '../unknown-array.d.ts';
 import type {ExtendsStrict} from '../extends-strict.d.ts';
 import type {FindGlobalInstanceType} from '../find-global-type.d.ts';
 import type {ReadonlyDate} from '../readonly-date.d.ts';
+import type {FunctionValue} from './function.d.ts';
 
 /**
 Matches any primitive, `void`, `Date`, or `RegExp` value.
@@ -32,8 +33,10 @@ export type NonRecursiveLeaf =
 
 /**
 Matches non-recursive types: {@link NonRecursiveLeaf} plus thenables (`PromiseLike`), which `await` unwraps rather than walks, and functions.
+
+An own property can make a callable incompatible with `Function`, so include its call signature as well.
 */
-export type NonRecursiveType = NonRecursiveLeaf | PromiseLike<unknown> | Function;
+export type NonRecursiveType = NonRecursiveLeaf | PromiseLike<unknown> | FunctionValue;
 
 /**
 Returns a boolean for whether the two given types extend the base type.

@@ -197,3 +197,11 @@ expectTypeOf<ValueOfDeep<IndexedSymbolLeaves>>().toBe<'entry' | number | undefin
 expectTypeOf<ValueOfDeep<{values: FixedLengthArray<{value: 1}, 2>; status: 'ready'}>>().toBe<1 | 'ready'>();
 expectTypeOf<ValueOfDeep<FixedLengthArray<{value: 1}, 0>>>().toBe<never>();
 expectTypeOf<ValueOfDeep<FixedLengthArray<{value: 1}, 0 | 2> | readonly [{value: 2}]>>().toBe<1 | 2>();
+
+// A callable's own fields do not replace the callable itself in the leaf union.
+type LookupHandler = {
+	(input: string): number;
+	readonly toString: 'lookup';
+	metadata?: {id: 1};
+};
+expectTypeOf<ValueOfDeep<{handler: LookupHandler; enabled: true}>>().toBe<LookupHandler | true>();

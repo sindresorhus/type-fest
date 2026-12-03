@@ -2,6 +2,7 @@ import type {JsonPrimitive, JsonValue} from './json-value.d.ts';
 import type {EmptyObject} from './empty-object.d.ts';
 import type {IsArrayOfUnknownLength, JsonifyObjectProperties} from './internal/index.d.ts';
 import type {ArrayWithoutMetadata} from './internal/array.d.ts';
+import type {FunctionValue} from './internal/function.d.ts';
 import type {IsAny} from './is-any.d.ts';
 import type {IsEqual} from './is-equal.d.ts';
 import type {IsNever} from './is-never.d.ts';
@@ -13,8 +14,8 @@ import type {TypedArray} from './typed-array.d.ts';
 import type {UnionMember} from './union-member.d.ts';
 import type {UnknownArray} from './unknown-array.d.ts';
 
-// `Function` matches a call signature, both construct signatures, and the `Function` interface itself, none of which `JSON.stringify` writes.
-type NotJsonable = Function | void | symbol;
+// `JSON.stringify` omits functions, including constructors, as well as undefined and symbols.
+type NotJsonable = FunctionValue | void | symbol;
 
 type NeverToNull<T> = IsNever<T> extends true ? null : T;
 
@@ -136,7 +137,7 @@ type ToJsonResult<T> = T extends {toJSON(...arguments_: any[]): infer Result} ? 
 // `JSON.stringify` calls `toJSON` only once per value, so the `toJSON` method of a `toJSON` result is ignored. A `Date` returned by `toJSON` becomes `{}`, not a string. Calling it again would also recurse forever when the result can be the same type, as with `Jsonifiable`.
 type WithoutToJson<T> = T extends {toJSON(...arguments_: any[]): unknown}
 	// Removing properties from a function also removes its call signature. Keep it classified as a function so the returned value is still omitted.
-	? T extends Function ? Function
+	? T extends FunctionValue ? Function
 		// `Omit` turns a tuple into an object type without tuple inference. Recover the underlying array when possible.
 		: T extends UnknownArray
 			? ArrayWithoutMetadata<T> extends infer List

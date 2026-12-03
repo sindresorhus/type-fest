@@ -1,4 +1,5 @@
 import type {IsArrayOfUnknownLength, IsReadonlyProperty, KeyAliases, NormalizedKeys} from './internal/index.d.ts';
+import type {FunctionValue} from './internal/function.d.ts';
 import type {PropertyValue} from './property-value.d.ts';
 import type {RequireNone} from './require-none.d.ts';
 import type {ArrayElement} from './array-element.d.ts';
@@ -48,6 +49,8 @@ type ExactIndexSignatureProperties<ParameterType, InputObject, Properties = {
 Create a type from `ParameterType` and `InputType` and change keys exclusive to `InputType` to `never`.
 - Generate a list of keys that exists in `InputType` but not in `ParameterType`.
 - Mark these excess keys as `never`.
+
+`InputObject` excludes `Function` and not `FunctionValue`, so a callable whose own members shadow `Function` stays in the object check, and its extra properties are still rejected.
 */
 type ExactObject<ParameterType, InputType, InputObject = Exclude<InputType, Primitive | Function | readonly unknown[]>> = ([keyof PickIndexSignature<ParameterType>] extends [never]
 	// Without an index signature, each input key is a declared key or an excess key.
@@ -119,7 +122,7 @@ export type Exact<ParameterType, InputType> =
 			// If the parameter is an unknown, return it as is immediately to avoid it being converted to a complex type
 			: IsUnknown<ParameterType> extends true ? unknown
 				// If the parameter is a Function, return it as is because this type is not capable of handling function, leave it to TypeScript
-				: ParameterType extends Function ? ParameterType
+				: ParameterType extends FunctionValue ? ParameterType
 					: ParameterType extends readonly unknown[]
 						? IsArrayOfUnknownLength<ParameterType> extends true
 							// Convert union of array to array of union: A[] & B[] => (A & B)[]

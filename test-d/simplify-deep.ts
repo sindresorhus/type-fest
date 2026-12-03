@@ -61,3 +61,10 @@ expectTypeOf<SimplifyDeep<CollectionWithMetadata>>().toBe<CollectionWithMetadata
 expectTypeOf<SimplifyDeep<{collection: CollectionWithMetadata; plain: CollectionPayload}>>()
 	.toBe<{collection: CollectionWithMetadata; plain: {id: string; label?: string}}>();
 expectTypeOf<SimplifyDeep<Array<{collection: CollectionWithMetadata} & {id: string}>>>().toBe<Array<{collection: CollectionWithMetadata; id: string}>>();
+
+// A callback with its own toString property retains its call signature.
+type ConfigCallback = {
+	(input: string): void;
+	readonly toString: 'callback';
+};
+expectTypeOf<SimplifyDeep<{callback: ConfigCallback}>>().toBe<{callback: ConfigCallback}>();

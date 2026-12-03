@@ -209,9 +209,9 @@ expectTypeOf<OverridePropertiesDeep<{a: Set<number>}, {a: {x: string}}>>().toBe<
 expectTypeOf<OverridePropertiesDeep<{a: Promise<{x: number}>}, {a: {y: string}}>>().toBe<{a: {y: string}}>();
 expectTypeOf<OverridePropertiesDeep<{a: WeakMap<object, {x: number}>}, {a: {y: string}}>>().toBe<{a: {y: string}}>();
 expectTypeOf<OverridePropertiesDeep<{a: (() => void) & {prop: number}}, {a: {x: string}}>>().toBe<{a: {x: string}}>();
-// A callable whose own property conflicts with `Function` is still a function, so its keys are not checked. The underlying `MergeDeep` still merges its properties, dropping the call signature.
+// A callable whose own property conflicts with `Function` is still opaque to both key validation and merging.
 type CallableWithOwnBind = {(): void; bind: boolean};
-expectTypeOf<OverridePropertiesDeep<{a: CallableWithOwnBind}, {a: {missing: string}}>>().toBe<{a: {bind: boolean; missing: string}}>();
+expectTypeOf<OverridePropertiesDeep<{a: CallableWithOwnBind}, {a: {missing: string}}>>().toBe<{a: {missing: string}}>();
 
 // A class instance is a record-like object, so its keys are checked.
 declare class Instance {

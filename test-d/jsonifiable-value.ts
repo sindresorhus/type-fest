@@ -964,3 +964,22 @@ accept(badDeep);
 // It cannot be used as a type parameter constraint, because the constraint is circular.
 // @ts-expect-error Type parameter 'Value' has a circular constraint.
 declare function circularConstraint<Value extends JsonifiableValue<Value>>(value: Value): void;
+
+// A function remains unrepresentable when its own properties hide members of the Function interface.
+declare const callableWithOwnMembers: {
+	(value: number): void;
+	readonly toString: 'callback';
+};
+declare const constructorWithOwnMembers: {
+	new (): object;
+	readonly toString: 'constructor';
+};
+declare const callableWithOwnMembersAndJson: typeof callableWithOwnMembers & {toJSON(): 'ready'};
+// @ts-expect-error JSON.stringify omits a function without a hook.
+accept(callableWithOwnMembers);
+// @ts-expect-error An own property does not turn the constructor into a data object.
+accept({value: constructorWithOwnMembers});
+// @ts-expect-error An array position with no hook becomes null.
+accept([callableWithOwnMembers]);
+accept(callableWithOwnMembersAndJson);
+accept({toString: 'data'});

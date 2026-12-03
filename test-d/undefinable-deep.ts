@@ -236,6 +236,12 @@ expectTypeOf<UndefinableDeep<Counter>>().toBe<{count: number | undefined; increm
 // A function with properties inside an object is a leaf as well.
 expectTypeOf<UndefinableDeep<{handler: FunctionWithProperties}>>().toBe<{handler: FunctionWithProperties | undefined}>();
 
+// A function signature stays a leaf even when an own member shadows `Function`.
+type ShadowingCallback = {(): void; apply: number};
+type ShadowingConstructor = {new (): object; apply: number};
+expectTypeOf<UndefinableDeep<{callback: ShadowingCallback}>>().toBe<{callback: ShadowingCallback | undefined}>();
+expectTypeOf<UndefinableDeep<{constructor: ShadowingConstructor}>>().toBe<{constructor: ShadowingConstructor | undefined}>();
+
 // A class instance becomes an object of its public members, and its constructor is a leaf, with static members kept.
 class Point {
 	static origin = new Point(0, 0);

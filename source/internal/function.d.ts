@@ -1,7 +1,13 @@
+import type {AbstractConstructor, AnyFunction} from '../basic.d.ts';
 import type {IsEqual} from '../is-equal.d.ts';
 import type {FunctionParameters} from '../function-parameters.d.ts';
 import type {IsUnknown} from '../is-unknown.d.ts';
 import type {UnknownArray} from '../unknown-array.d.ts';
+
+/**
+Matches functions and constructors, even when their own members shadow properties of `Function`.
+*/
+export type FunctionValue = Function | AnyFunction | AbstractConstructor<unknown>;
 
 /*
 Internal documentation: TypeScript's overload enumeration behavior

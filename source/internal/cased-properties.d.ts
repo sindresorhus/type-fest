@@ -5,6 +5,7 @@ import type {ScreamingSnakeCase} from '../screaming-snake-case.d.ts';
 import type {UnknownArray} from '../unknown-array.d.ts';
 import type {WordsOptions} from '../words.d.ts';
 import type {IsArrayOfUnknownLength} from './array.d.ts';
+import type {FunctionValue} from './function.d.ts';
 import type {NonRecursiveType} from './type.d.ts';
 
 /**
@@ -30,7 +31,7 @@ type CaseKey<Key, Casing extends PropertyCasing, Options extends WordsOptions> =
 Converts top-level property keys while preserving their values. Functions, arrays, and objects with no public keys pass through unchanged.
 */
 export type CasedProperties<Value, Casing extends PropertyCasing, Options extends WordsOptions> =
-	Value extends Function | UnknownArray
+	Value extends FunctionValue | UnknownArray
 		? Value
 		// An object with no public keys passes through. Anything else goes through the homomorphic map, which also returns `null` and `undefined` as they are.
 		: (Value extends object ? [keyof Value] extends [never] ? true : false : false) extends true

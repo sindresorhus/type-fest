@@ -391,3 +391,12 @@ expectTypeOf<'/tuple/0/ready'>().not.toBeAssignableTo<JsonPointer<{tuple: NamedP
 type TaggedVariadicPointerTuple = Tagged<readonly [header: {summary: string}, ...rows: Array<{id: number}>], 'Rows'>;
 expectTypeOf<JsonPointer<TaggedVariadicPointerTuple>>().toBe<'' | '/0' | '/0/summary' | `/${number}` | `/${number}/id`>();
 expectTypeOf<'/1/summary'>().not.toBeAssignableTo<JsonPointer<TaggedVariadicPointerTuple>>();
+
+// A callable can shadow a Function member and still have no descendant pointers.
+type PointerCallback = {
+	(input: number): string;
+	readonly toString: 'callback';
+	metadata?: {id: 1};
+};
+expectTypeOf<JsonPointer<PointerCallback>>().toBe<''>();
+expectTypeOf<JsonPointer<{callback: PointerCallback}>>().toBe<'' | '/callback'>();

@@ -1334,3 +1334,21 @@ expectTypeOf<Jsonify<[{toJSON(): ReturnedArraySubclass}]>>().toBe<[string[]]>();
 // A hook may be defined on a variadic tuple returned from another hook.
 expectTypeOf<Jsonify<{toJSON(): readonly [...Date[], undefined] & {toJSON(): 'wrong'}}>>().toBe<[...string[], null]>();
 expectTypeOf<Jsonify<{toJSON(): readonly [Date?, ...number[]] & {toJSON(): 'wrong'}}>>().toBe<[] | [string | null, ...number[]]>();
+
+// Own properties can make a function unassignable to Function without changing its runtime serialization.
+type CallbackWithOwnMembers = {
+	(value: number): void;
+	readonly toString: 'callback';
+};
+type ConstructorWithOwnMembers = {
+	new (): object;
+	readonly toString: 'constructor';
+};
+type CallbackWithJsonHook = CallbackWithOwnMembers & {toJSON(): 'ready'};
+expectTypeOf<Jsonify<CallbackWithOwnMembers>>().toBe<never>();
+expectTypeOf<Jsonify<ConstructorWithOwnMembers>>().toBe<never>();
+expectTypeOf<Jsonify<{readonly value: CallbackWithOwnMembers | 'ready'}>>().toBe<{readonly value?: 'ready'}>();
+expectTypeOf<Jsonify<readonly [CallbackWithOwnMembers, ConstructorWithOwnMembers, CallbackWithJsonHook]>>().toBe<[null, null, 'ready']>();
+expectTypeOf<Jsonify<{toJSON(): CallbackWithJsonHook}>>().toBe<never>();
+expectTypeOf<Jsonify<{value: {toJSON(): CallbackWithJsonHook | 1}}>>().toBe<{value?: 1}>();
+expectTypeOf<Jsonify<{toString: 'data'}>>().toBe<{toString: 'data'}>();
