@@ -13,12 +13,12 @@ import type {UnionMember} from './union-member.d.ts';
 import type {UnknownArray} from './unknown-array.d.ts';
 
 // `Function` matches a call signature, both construct signatures, and the `Function` interface itself, none of which `JSON.stringify` writes.
-type NotJsonable = Function | undefined | symbol;
+type NotJsonable = Function | void | symbol;
 
 type NeverToNull<T> = IsNever<T> extends true ? null : T;
 
-// Symbol-valued and function-valued object properties disappear, just like undefined-valued properties.
-type OmittedValueToUndefined<Value> = Value extends symbol | Function ? undefined : Value;
+// Convert omitted values, including a void return from toJSON, to the undefined used by the object-property filter.
+type OmittedValueToUndefined<Value> = Value extends NotJsonable ? undefined : Value;
 
 // `JSON.stringify` turns array members that are not JSON-able into `null`. The `extends` is distributive so that each member of a union is handled on its own. Without it, a non-JSON-able member collapses the whole union, as `Jsonify<symbol | number>` would become `number`.
 type JsonifyListItem<T> = JsonifyListItemResult<ToJsonResult<T>>;

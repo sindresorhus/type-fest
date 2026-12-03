@@ -1306,3 +1306,11 @@ expectTypeOf<Jsonify<Symbol & {label: string; createdAt: Date}>>().toBe<{label?:
 expectTypeOf<Jsonify<Tagged<Map<string, number>, 'Cache'>>>().toBe<EmptyObject>();
 expectTypeOf<Jsonify<Map<string, number> & {debug: undefined}>>().toBe<EmptyObject>();
 expectTypeOf<{unexpected: true}>().not.toBeAssignableTo<Jsonify<Map<string, number> & {callback: () => void}>>();
+
+// A hook returning void drops the object property and writes null at an array position.
+type EmptyJsonHook = {toJSON(): void};
+expectTypeOf<Jsonify<EmptyJsonHook>>().toBe<never>();
+expectTypeOf<Jsonify<{value: 1; omitted: EmptyJsonHook; readonly optional?: EmptyJsonHook}>>().toBe<{value: 1}>();
+expectTypeOf<Jsonify<{omitted: void; readonly preserved: string | void}>>().toBe<{readonly preserved?: string}>();
+expectTypeOf<Jsonify<readonly [EmptyJsonHook, 1, void]>>().toBe<[null, 1, null]>();
+expectTypeOf<Jsonify<Array<{toJSON(): 'ready' | void}>>>().toBe<Array<'ready' | null>>();
