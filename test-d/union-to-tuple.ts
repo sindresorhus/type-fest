@@ -90,3 +90,9 @@ expectTypeOf<UnionToTuple<boolean | 0>['length']>().toBe<3>();
 type NullablePayload = null | undefined | {payload?: never} | {payload: undefined};
 expectTypeOf<UnionToTuple<NullablePayload>['length']>().toBe<4>();
 expectTypeOf<UnionToTuple<NullablePayload>[number]>().toBe<NullablePayload>();
+
+// Grouping a wide literal union retains every member, including keys with a common prefix.
+type SettingName = `setting-${IntClosedRange<100, 399>}`;
+type SettingNames = UnionToTuple<SettingName>;
+expectTypeOf<SettingNames['length']>().toBe<300>();
+expectTypeOf<SettingNames[number]>().toBe<SettingName>();

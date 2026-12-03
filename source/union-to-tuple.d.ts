@@ -1,5 +1,7 @@
 import type {ArrayUnique} from './array-unique.d.ts';
 import type {IsEqual} from './is-equal.d.ts';
+import type {IsStringLiteral} from './is-string-literal.d.ts';
+import type {IsUnion} from './is-union.d.ts';
 import type {IsNever} from './is-never.d.ts';
 import type {LiteralList} from './literal-list.d.ts'; // For `@link`
 import type {TupleToUnion} from './tuple-to-union.d.ts'; // For `@link`
@@ -47,7 +49,31 @@ The tuple order also does not correspond to the runtime order of `Object.keys()`
 @category Array
 */
 export type UnionToTuple<Union> =
-	_UnionToTuple<Union> extends infer Result extends UnknownArray ? Result : never; // Nudges the compiler that `UnionToTuple` always yields an array.
+	CollectUnion<Union> extends infer Result extends UnknownArray ? Result : never; // Nudges the compiler that `UnionToTuple` always yields an array.
+
+// A full batch of literal strings can be split into disjoint buckets before inferring their overloads again.
+type CollectUnion<Union> = [Union] extends [string]
+	? '7' extends keyof LastMembers<Union>
+		? IsStringLiteral<Union> extends true ? PartitionStringUnion<Union & string> : _UnionToTuple<Union>
+		: _UnionToTuple<Union>
+	: _UnionToTuple<Union>;
+
+type PartitionStringUnion<
+	Union extends string,
+	Prefix extends string = '',
+	Steps extends unknown[] = [],
+	Groups = {[Member in Union as Member extends `${Prefix}${infer Next}${string}` ? Next : '']: Member},
+> = IsUnion<keyof Groups> extends true
+	? CollectStringGroups<Groups, _UnionToTuple<keyof Groups>>
+	// With no early difference, let the general traversal handle arbitrarily long shared prefixes.
+	: Steps['length'] extends 16
+		? _UnionToTuple<Union>
+		: PartitionStringUnion<Union, `${Prefix}${keyof Groups & string}`, [...Steps, unknown]>;
+
+type CollectStringGroups<Groups, Keys extends UnknownArray, Result extends UnknownArray = []> =
+	Keys extends readonly [infer First extends keyof Groups, ...infer Rest]
+		? CollectStringGroups<Groups, Rest, [...Result, ..._UnionToTuple<Groups[First]>]>
+		: Result;
 
 type _UnionToTuple<Union, Accumulator extends UnknownArray = []> =
 	IsNever<Union> extends true
@@ -57,6 +83,7 @@ type _UnionToTuple<Union, Accumulator extends UnknownArray = []> =
 			: never;
 
 // Give each member its own return signature so the overloads can be inferred separately.
+// Sharing this helper with `UnionMember` makes the compiler instantiate many more types when it checks generic declarations.
 type MemberSignatures<Union> =
 	(Union extends unknown ? (callback: () => Union) => void : never) extends (callback: infer Signatures) => void ? Signatures : never;
 
