@@ -137,7 +137,7 @@ type _RequiredDeep<Value, Keep> =
 															: ReadonlyArray<_RequiredDeep<Value[number] extends Keep ? Value[number] : Required<Value>[number], Keep>>
 														: RequiredObjectDeep<Value, Keep>
 													: Value extends object
-														? RequiredObjectDeep<Value, Keep> // The terminal intersection expands the object without a second mapping.
+														? keyof Value extends never ? Value : RequiredObjectDeep<Value, Keep> // The terminal intersection expands the object without a second mapping.
 														: unknown;
 
 type RequiredObjectDeep<ObjectType extends object, Keep> = {

@@ -1,5 +1,5 @@
 import {expectTypeOf} from 'nz';
-import type {IsEqual, JsonValue, RequiredDeep} from '../index.d.ts';
+import type {IsEqual, JsonValue, NonNullableDeep, PartialDeep, ReadonlyDeep, RequiredDeep, WritableDeep} from '../index.d.ts';
 import type {BuiltIns} from '../source/internal/type.d.ts';
 
 declare const key: unique symbol;
@@ -300,3 +300,15 @@ type InvalidPositionalKeep = RequiredDeep<KeptSettings, KeptColor>;
 
 // @ts-expect-error The second argument must be an options object.
 type InvalidOptions = RequiredDeep<KeptSettings, string>;
+
+// A class with no public keys has nothing to transform, and its identity is still part of the type.
+declare class PrivateToken {
+	protected readonly secret: string;
+}
+
+expectTypeOf<RequiredDeep<{token?: PrivateToken}>>().toBe<{token: PrivateToken}>();
+expectTypeOf<PartialDeep<{token: PrivateToken}>>().toBe<{token?: PrivateToken}>();
+expectTypeOf<ReadonlyDeep<{token: PrivateToken}>>().toBe<{readonly token: PrivateToken}>();
+expectTypeOf<WritableDeep<{readonly token: PrivateToken}>>().toBe<{token: PrivateToken}>();
+expectTypeOf<NonNullableDeep<{token: PrivateToken | null}>>().toBe<{token: PrivateToken}>();
+expectTypeOf<{token: {}}>().not.toBeAssignableTo<RequiredDeep<{token?: PrivateToken}>>();

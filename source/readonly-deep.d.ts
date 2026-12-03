@@ -160,7 +160,7 @@ type _ReadonlyDeep<Value, Keep> =
 							: Value extends NonRecursiveType | WeakMap<WeakKey, unknown> | WeakSet<WeakKey>
 								? Value // These are a single value rather than a structure to recurse into, so their methods are not made readonly. The weak collections are separate because they are rebuilt rather than skipped by the sibling types.
 								: Value extends object
-									? _ReadonlyObjectDeep<Value, Keep>
+									? keyof Value extends never ? Value : _ReadonlyObjectDeep<Value, Keep>
 									: unknown;
 
 /**

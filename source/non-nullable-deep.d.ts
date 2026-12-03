@@ -196,7 +196,7 @@ type _NonNullableDeep<Value, Keep> =
 																? Array<_NonNullableDeep<Value[number], Keep>>
 																: ReadonlyArray<_NonNullableDeep<Value[number], Keep>>
 														: Value extends object
-															? {[P in keyof Value]: _NonNullableDeep<Value[P], Keep>}
+															? keyof Value extends never ? Value : {[P in keyof Value]: _NonNullableDeep<Value[P], Keep>}
 															: unknown;
 
 export {};

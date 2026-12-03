@@ -209,7 +209,7 @@ type _PartialDeep<T, Options extends Required<PartialDeepOptions>> =
 														? ReadonlyArray<_PartialDeep<ItemType, Options> | (Options['allowUndefinedInNonTupleArrays'] extends true ? undefined : never)>
 														: Array<_PartialDeep<ItemType, Options> | (Options['allowUndefinedInNonTupleArrays'] extends true ? undefined : never)>
 													: PartialObjectDeep<T, Options> // Tuples behave properly
-										: PartialObjectDeep<T, Options>
+										: keyof T extends never ? T : PartialObjectDeep<T, Options>
 									: unknown;
 
 /**

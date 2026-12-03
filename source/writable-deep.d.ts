@@ -121,7 +121,7 @@ type _WritableDeep<Value, Keep> =
 							: Value extends NonRecursiveType | WeakMap<WeakKey, unknown> | WeakSet<WeakKey>
 								? Value
 								: Value extends object
-									? _WritableObjectDeep<Value, Keep>
+									? keyof Value extends never ? Value : _WritableObjectDeep<Value, Keep>
 									: unknown;
 
 /**
