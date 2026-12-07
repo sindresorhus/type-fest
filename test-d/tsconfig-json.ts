@@ -1,5 +1,4 @@
 import {expectTypeOf} from 'nz';
-import type {PluginImport} from 'typescript';
 import type {Jsonifiable, TsConfigJson} from '../index.d.ts';
 
 const tsConfig: TsConfigJson = {};
@@ -124,8 +123,13 @@ expectTypeOf<{name: 'example-plugin'}>().toBeAssignableTo<TsConfigJson.CompilerO
 // @ts-expect-error Plugin configuration still needs a name.
 ({compilerOptions: {plugins: [{validate: false}]}}) satisfies TsConfigJson;
 
-// TypeScript's own plugin interface does not have a string index signature.
-declare const appPlugin: PluginImport & {validate?: boolean};
+// A typed plugin with no string index signature is also accepted.
+declare class AppPlugin {
+	name: string;
+	validate?: boolean;
+}
+
+declare const appPlugin: AppPlugin;
 ({compilerOptions: {plugins: [appPlugin]}}) satisfies TsConfigJson;
 
 ({
