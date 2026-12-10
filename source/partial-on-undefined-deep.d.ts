@@ -104,7 +104,7 @@ type PartialOnUndefinedDeepValue<T, Options extends Required<PartialOnUndefinedD
 							? ReadonlySet<PartialOnUndefinedDeepValue<ItemType, Options>>
 							: T extends WeakSet<infer ItemType extends WeakKey>
 								? WeakSet<PartialOnUndefinedDeepValue<ItemType, Options>>
-								: T extends Record<any, any> | undefined
+								: T extends Record<any, any>
 									? PartialOnUndefinedObject<T, {[Key in keyof T]: PartialOnUndefinedDeepValue<T[Key], Options>}>
 									: unknown;
 
